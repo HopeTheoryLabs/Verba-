@@ -1,0 +1,220 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLangCode(code) {
+      return code is string && code.size() >= 2 && code.size() <= 10 && code.matches('^[a-z]{2}(-[A-Z]{2})?$');
+    }
+
+    function isValidVoicePreset(preset) {
+      return preset is string && preset.size() >= 1 && preset.size() <= 32 &&
+        preset in ['mirror', 'Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir'];
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat.size() >= 1 && cat.size() <= 20 &&
+        cat in ['essentials', 'dining', 'transit', 'hotel', 'emergency', 'custom'];
+    }
+
+    function isValidTravelerProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'defaultSourceLang', 'defaultTargetLang',
+          'voicePreset', 'faceToFaceDefault', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'defaultSourceLang', 'defaultTargetLang',
+          'voicePreset', 'faceToFaceDefault', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidLangCode(data.defaultSourceLang) &&
+        isValidLangCode(data.defaultTargetLang) &&
+        isValidVoicePreset(data.voicePreset) &&
+        data.faceToFaceDefault is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedPhrase(data) {
+      return data.keys().hasAll([
+          'ownerId', 'sourceLang', 'targetLang', 'sourceText',
+          'translatedText', 'category', 'culturalNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'sourceLang', 'targetLang', 'sourceText',
+          'translatedText', 'category', 'culturalNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidLangCode(data.sourceLang) &&
+        isValidLangCode(data.targetLang) &&
+        data.sourceText is string && data.sourceText.size() >= 1 && data.sourceText.size() <= 500 &&
+        data.translatedText is string && data.translatedText.size() >= 1 && data.translatedText.size() <= 800 &&
+        isValidCategory(data.category) &&
+        data.culturalNote is string && data.culturalNote.size() <= 600 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInterpreterSession(data) {
+      return data.keys().hasAll([
+          'ownerId', 'sourceLang', 'targetLang', 'title',
+          'previewText', 'turnCount', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'sourceLang', 'targetLang', 'title',
+          'previewText', 'turnCount', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidLangCode(data.sourceLang) &&
+        isValidLangCode(data.targetLang) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.previewText is string && data.previewText.size() <= 300 &&
+        data.turnCount is int && data.turnCount >= 0 && data.turnCount <= 500 &&
+        data.status is string && data.status in ['active', 'archived'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSessionTurn(data, sessionId) {
+      return data.keys().hasAll([
+          'sessionId', 'ownerId', 'speaker', 'sourceLang',
+          'targetLang', 'sourceText', 'translatedText', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'sessionId', 'ownerId', 'speaker', 'sourceLang',
+          'targetLang', 'sourceText', 'translatedText', 'createdAt'
+        ]) &&
+        isValidId(data.sessionId) &&
+        data.sessionId == sessionId &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.speaker is string && data.speaker in ['a', 'b'] &&
+        isValidLangCode(data.sourceLang) &&
+        isValidLangCode(data.targetLang) &&
+        data.sourceText is string && data.sourceText.size() >= 1 && data.sourceText.size() <= 1000 &&
+        data.translatedText is string && data.translatedText.size() >= 1 && data.translatedText.size() <= 1500 &&
+        data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isValidTravelerProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidTravelerProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'defaultSourceLang', 'defaultTargetLang', 'voicePreset', 'faceToFaceDefault', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /phrases/{phraseId} {
+      allow get: if isSignedIn() && isValidId(phraseId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(phraseId) &&
+        isValidSavedPhrase(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(phraseId) &&
+        isValidSavedPhrase(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sourceText', 'translatedText', 'category', 'culturalNote', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(phraseId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(sessionId) &&
+        isValidInterpreterSession(incoming()) &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(sessionId) &&
+        isValidInterpreterSession(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        existing().status == 'active' &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().status == 'active' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'previewText', 'turnCount', 'updatedAt'])) ||
+          (incoming().status == 'archived' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+
+      match /turns/{turnId} {
+        allow get: if isSignedIn() &&
+          isValidId(sessionId) &&
+          isValidId(turnId) &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn() &&
+          isValidId(sessionId) &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid;
+        allow create: if isVerified() &&
+          isValidId(sessionId) &&
+          isValidId(turnId) &&
+          isValidSessionTurn(incoming(), sessionId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/sessions/$(sessionId)) &&
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'active';
+        allow update: if false;
+        allow delete: if isVerified() &&
+          isValidId(sessionId) &&
+          isValidId(turnId) &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

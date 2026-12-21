@@ -1,0 +1,6 @@
+{
+  "name": "Verba — Live Travel Interpreter",
+  "description": "Real-time speech-to-speech travel interpreter with live dual-language captions, face-to-face mode, live transcription, voice concierge, and synced phrasebook.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
