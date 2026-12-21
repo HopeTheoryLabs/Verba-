@@ -4,13 +4,22 @@
   --font-display: "Plus Jakarta Sans", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
   --font-sans: "DM Sans", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Hope Theory Labs brand tokens */
+  --color-htl-obsidian: #0b1220;
+  --color-htl-navy: #111c30;
+  --color-htl-slate: #1c2a42;
+  --color-htl-gold: #c59633;
+  --color-htl-gold-bright: #d9ac48;
+  --color-htl-gold-ink: #8f6814;
+  --color-htl-canvas: #f7f8fa;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #f8f9fa;
-    color: #0f172a;
+    background-color: var(--color-htl-canvas);
+    color: #0b1220;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -34,12 +43,48 @@
   }
 }
 
+@keyframes haptic-bump {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(197, 150, 51, 0.45);
+  }
+  35% {
+    transform: scale(0.985);
+    box-shadow: 0 0 0 6px rgba(197, 150, 51, 0.16);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 12px rgba(197, 150, 51, 0);
+  }
+}
+
+@keyframes acoustic-ping {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
 .animate-wave-bar {
   animation: wave-bar 0.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
+.animate-haptic-bump {
+  animation: haptic-bump 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-acoustic-ping {
+  animation: acoustic-ping 1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-wave-bar {
+  .animate-wave-bar,
+  .animate-haptic-bump,
+  .animate-acoustic-ping {
     animation: none;
   }
 }

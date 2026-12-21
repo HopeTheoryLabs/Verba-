@@ -1,53 +1,40 @@
-import type { User } from 'firebase/auth';
-import { AudioLines, BookMarked, Captions, HardDriveDownload, Languages } from 'lucide-react';
+import { Languages, WifiOff } from 'lucide-react';
+import { HtlMonogram } from './BrandMark';
+import { PWAInstallButton } from './PWAInstallButton';
 
-export type AppTab = 'interpret' | 'concierge' | 'transcribe' | 'phrasebook' | 'offline';
+export type AppTab = 'interpret' | 'offline';
 
 interface TopBarProps {
   activeTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
-  user: User | null;
-  authBusy: boolean;
-  onSignIn: () => void;
-  onSignOut: () => void;
+  downloadedCount: number;
 }
 
-const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string; icon: typeof Languages }[] = [
-  { id: 'interpret', label: 'Interpret', shortLabel: 'Interpret', icon: Languages },
-  { id: 'concierge', label: 'Voice Concierge', shortLabel: 'Concierge', icon: AudioLines },
-  { id: 'transcribe', label: 'Transcribe', shortLabel: 'Transcribe', icon: Captions },
-  { id: 'phrasebook', label: 'Phrasebook', shortLabel: 'Phrases', icon: BookMarked },
-  { id: 'offline', label: 'Offline Packs', shortLabel: 'Offline', icon: HardDriveDownload },
+const NAV_ITEMS: { id: AppTab; label: string; icon: typeof Languages }[] = [
+  { id: 'interpret', label: 'Interpret', icon: Languages },
+  { id: 'offline', label: 'Offline Packs', icon: WifiOff },
 ];
 
-export function TopBar({
-  activeTab,
-  onSelectTab,
-  user,
-  authBusy,
-  onSignIn,
-  onSignOut,
-}: TopBarProps) {
+export function TopBar({ activeTab, onSelectTab, downloadedCount }: TopBarProps) {
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-13 md:h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Single-element Brand Wordmark */}
+    <header className="sticky top-0 z-30 bg-[#0b1220]/95 backdrop-blur-md border-b border-slate-800/90 text-white">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-6">
         <a
           href="#interpret"
           onClick={(e) => {
             e.preventDefault();
             onSelectTab('interpret');
           }}
-          className="font-display text-xl font-extrabold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 rounded"
+          aria-label="Verba by Hope Theory Labs — Home"
+          className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c59633] rounded"
         >
-          Verba
+          <HtlMonogram size={24} variant="light" />
+          <span className="font-display text-lg font-extrabold tracking-tight text-white">
+            Verba
+          </span>
         </a>
 
-        {/* Zone 2: 5 concise single-line navigation links */}
-        <nav
-          aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-6"
-        >
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">
           {NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
             return (
@@ -56,17 +43,20 @@ export function TopBar({
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => onSelectTab(item.id)}
-                className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 rounded ${
-                  isActive
-                    ? 'text-slate-900 font-semibold'
-                    : 'text-slate-600 hover:text-slate-900'
+                className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c59633] rounded inline-flex items-center gap-1.5 ${
+                  isActive ? 'text-white font-semibold' : 'text-slate-300 hover:text-white'
                 }`}
               >
-                {item.label}
+                <span>{item.label}</span>
+                {item.id === 'offline' && downloadedCount > 0 && (
+                  <span className="font-mono text-[11px] text-[#d9ac48]">
+                    ({downloadedCount})
+                  </span>
+                )}
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute left-0 right-0 -bottom-[15px] h-0.5 bg-blue-700"
+                    className="absolute left-0 right-0 -bottom-[15px] h-0.5 bg-[#c59633]"
                   />
                 )}
               </button>
@@ -74,28 +64,8 @@ export function TopBar({
           })}
         </nav>
 
-        {/* Zone 3: 1 primary action */}
-        <div className="shrink-0">
-          {user ? (
-            <button
-              type="button"
-              onClick={onSignOut}
-              disabled={authBusy}
-              className="px-4 py-2 min-h-[40px] text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-              aria-label={`Sign out ${user.displayName || user.email || 'account'}`}
-            >
-              Sign out
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onSignIn}
-              disabled={authBusy}
-              className="px-4 py-2 min-h-[40px] text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-xl transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-60"
-            >
-              {authBusy ? 'Signing in...' : 'Sign in'}
-            </button>
-          )}
+        <div className="flex items-center gap-2 shrink-0">
+          <PWAInstallButton variant="header" />
         </div>
       </div>
     </header>
@@ -114,7 +84,7 @@ export function MobileBottomNav({
       aria-label="Mobile navigation"
       className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 h-14"
     >
-      <div className="grid grid-cols-5 h-full">
+      <div className="grid grid-cols-2 h-full">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -124,13 +94,13 @@ export function MobileBottomNav({
               type="button"
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelectTab(item.id)}
-              className={`flex flex-col items-center justify-center min-h-[44px] gap-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-blue-700 ${
-                isActive ? 'text-blue-700' : 'text-slate-500 hover:text-slate-800'
+              className={`flex flex-col items-center justify-center min-h-[44px] gap-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#c59633] ${
+                isActive ? 'text-[#8f6814]' : 'text-slate-500 hover:text-[#0b1220]'
               }`}
             >
-              <Icon className="w-5 h-5" strokeWidth={isActive ? 2.25 : 1.75} />
-              <span className="text-[10px] font-medium leading-none whitespace-nowrap">
-                {item.shortLabel}
+              <Icon className="w-4 h-4" strokeWidth={isActive ? 2.25 : 1.75} />
+              <span className="text-[11px] font-medium leading-none whitespace-nowrap">
+                {item.label}
               </span>
             </button>
           );

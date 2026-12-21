@@ -1,28 +1,35 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
-  Bookmark,
   Check,
   Copy,
   Download,
   FlipVertical2,
-  Lightbulb,
+  Hand,
   Mic,
   MicOff,
-  Save,
+  Radio,
+  RefreshCw,
   Send,
   Square,
+  Timer,
   Trash2,
+  Vibrate,
   Volume2,
   Wifi,
   WifiOff,
 } from 'lucide-react';
 import { LiveAudioBridge, playTravelTts, stopActiveTts } from '../lib/audioBridge';
 import {
+  detectSpeakerSideFromTranscript,
+  translateOfflineAutoDetect,
+} from '../utils/bilingualAutoDetect';
+import { triggerHapticCue, type HapticCue } from '../utils/haptics';
+import {
+  ESSENTIAL_TRAVEL_PHRASES,
   finalizeLiveDraftTurns,
   upsertLiveDraftTurn,
   type ConversationTurn,
-  type CulturalAnalysis,
   type SavedPhraseItem,
   type SpeakerSide,
 } from '../utils/interpreterState';
@@ -33,29 +40,38 @@ import {
   type VoicePreset,
 } from '../utils/languages';
 import { getOfflinePackByLang, translateOffline } from '../utils/offlinePacks';
-import { SoundWaveVisualizer } from './SoundWaveVisualizer';
+import {
+  getDelayPresetMeta,
+  TRANSLATION_DELAY_PRESETS,
+  type SpeechGateSnapshot,
+  type TranslationDelayPreset,
+} from '../utils/speechTurnGate';
+import { SoundWaveVisualizer, type WaveMode } from './SoundWaveVisualizer';
+
+type LiveSpeakerMode = SpeakerSide | 'auto';
+type TypedSpeakerMode = SpeakerSide | 'auto';
 
 interface InterpreterViewProps {
   sourceLang: string;
   targetLang: string;
   voicePreset: VoicePreset;
+  delayPreset: TranslationDelayPreset;
+  hapticsEnabled: boolean;
   faceToFace: boolean;
   offlineMode: boolean;
   deviceOnline: boolean;
   downloadedCodes: string[];
   turns: ConversationTurn[];
-  quickPhrases: SavedPhraseItem[];
   onChangeSourceLang: (code: string) => void;
   onChangeTargetLang: (code: string) => void;
   onSwapLanguages: () => void;
   onChangeVoicePreset: (voice: VoicePreset) => void;
+  onChangeDelayPreset: (preset: TranslationDelayPreset) => void;
+  onToggleHaptics: () => void;
   onToggleFaceToFace: () => void;
   onToggleOfflineMode: () => void;
   onOpenOfflinePacks: () => void;
   onUpdateTurns: (updater: (prev: ConversationTurn[]) => ConversationTurn[]) => void;
-  onSavePhraseFromTurn: (turn: ConversationTurn) => Promise<void>;
-  onSaveSession: () => Promise<void>;
-  sessionSaveStatus: string | null;
 }
 
 interface BrowserSpeechRecognitionEvent {
@@ -97,63 +113,90 @@ function nowTimeLabel(): string {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
+const DEFAULT_GATE_SNAPSHOT: SpeechGateSnapshot = {
+  phase: 'listening',
+  pauseRemainingMs: 1200,
+  pauseTotalMs: 1200,
+  pauseProgress: 0,
+  bufferedChunks: 0,
+  canCommitNow: false,
+};
+
 export function InterpreterView({
   sourceLang,
   targetLang,
   voicePreset,
+  delayPreset,
+  hapticsEnabled,
   faceToFace,
   offlineMode,
   deviceOnline,
   downloadedCodes,
   turns,
-  quickPhrases,
   onChangeSourceLang,
   onChangeTargetLang,
   onSwapLanguages,
   onChangeVoicePreset,
+  onChangeDelayPreset,
+  onToggleHaptics,
   onToggleFaceToFace,
   onToggleOfflineMode,
   onOpenOfflinePacks,
   onUpdateTurns,
-  onSavePhraseFromTurn,
-  onSaveSession,
-  sessionSaveStatus,
 }: InterpreterViewProps) {
-  const [activeSpeaker, setActiveSpeaker] = useState<SpeakerSide | null>(null);
-  const [connectingSpeaker, setConnectingSpeaker] = useState<SpeakerSide | null>(null);
+  const [activeSpeaker, setActiveSpeaker] = useState<LiveSpeakerMode | null>(null);
+  const [connectingSpeaker, setConnectingSpeaker] = useState<LiveSpeakerMode | null>(null);
+  const [detectedLiveSide, setDetectedLiveSide] = useState<SpeakerSide>('a');
+  const [muted, setMuted] = useState(false);
+  const [reconnectingMsg, setReconnectingMsg] = useState<string | null>(null);
   const [micLevel, setMicLevel] = useState(0);
   const [outputPlaying, setOutputPlaying] = useState(false);
   const [outputLevel, setOutputLevel] = useState(0);
+  const [gateSnapshot, setGateSnapshot] = useState<SpeechGateSnapshot>(DEFAULT_GATE_SNAPSHOT);
+  const [hapticPulseKey, setHapticPulseKey] = useState(0);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [missingOfflinePackPrompt, setMissingOfflinePackPrompt] = useState(false);
 
   const [typedText, setTypedText] = useState('');
-  const [typedSpeaker, setTypedSpeaker] = useState<SpeakerSide>('a');
+  const [typedSpeaker, setTypedSpeaker] = useState<TypedSpeakerMode>('auto');
   const [isTranslatingText, setIsTranslatingText] = useState(false);
 
   const [playingTurnId, setPlayingTurnId] = useState<string | null>(null);
   const [copiedTurnId, setCopiedTurnId] = useState<string | null>(null);
-  const [savedTurnIds, setSavedTurnIds] = useState<Record<string, boolean>>({});
-
-  const [culturalTargetTurn, setCulturalTargetTurn] = useState<ConversationTurn | null>(null);
-  const [culturalLoading, setCulturalLoading] = useState(false);
-  const [culturalError, setCulturalError] = useState<string | null>(null);
-  const [culturalResult, setCulturalResult] = useState<CulturalAnalysis | null>(null);
 
   const bridgeRef = useRef<LiveAudioBridge | null>(null);
   const speechRecRef = useRef<BrowserSpeechRecognition | null>(null);
-  const activeSpeakerRef = useRef<SpeakerSide | null>(null);
+  const activeSpeakerRef = useRef<LiveSpeakerMode | null>(null);
+  const autoDetectedSideRef = useRef<SpeakerSide>('a');
+  const autoInputBufferRef = useRef<string>('');
   const sourceLangRef = useRef(sourceLang);
   const targetLangRef = useRef(targetLang);
+  const hapticsEnabledRef = useRef(hapticsEnabled);
+  const wasOutputPlayingRef = useRef(false);
   const feedEndRef = useRef<HTMLDivElement | null>(null);
   const prevTurnCountRef = useRef(turns.length);
 
   sourceLangRef.current = sourceLang;
   targetLangRef.current = targetLang;
+  hapticsEnabledRef.current = hapticsEnabled;
 
   const langA = getLanguageByCode(sourceLang);
   const langB = getLanguageByCode(targetLang);
+  const delayMeta = getDelayPresetMeta(delayPreset);
   const effectiveOffline = offlineMode || !deviceOnline;
+
+  const fireHaptic = useCallback((cue: HapticCue) => {
+    triggerHapticCue(cue, {
+      enabled: hapticsEnabledRef.current,
+      onVisualPulse: () => {
+        setHapticPulseKey((prev) => prev + 1);
+      },
+    });
+  }, []);
+
+  useEffect(() => {
+    bridgeRef.current?.setDelayPreset(delayPreset);
+  }, [delayPreset]);
 
   useEffect(() => {
     if (turns.length > prevTurnCountRef.current) {
@@ -172,422 +215,635 @@ export function InterpreterView({
     };
   }, []);
 
-  const stopLiveSession = () => {
+  const stopLiveSession = (triggerFeedback = false) => {
+    const hadSession = Boolean(activeSpeakerRef.current || connectingSpeaker);
     bridgeRef.current?.stop();
     bridgeRef.current = null;
     if (speechRecRef.current) {
       try {
         speechRecRef.current.stop();
       } catch {
-        // Ignore already stopped recognition
+        // Ignore stop errors
       }
       speechRecRef.current = null;
     }
     activeSpeakerRef.current = null;
+    autoInputBufferRef.current = '';
+    wasOutputPlayingRef.current = false;
     setActiveSpeaker(null);
     setConnectingSpeaker(null);
+    setMuted(false);
+    setReconnectingMsg(null);
     setMicLevel(0);
-    setOutputPlaying(false);
     setOutputLevel(0);
+    setOutputPlaying(false);
+    setGateSnapshot(DEFAULT_GATE_SNAPSHOT);
+    if (triggerFeedback && hadSession) {
+      fireHaptic('recordingStop');
+    }
     onUpdateTurns((prev) => finalizeLiveDraftTurns(prev));
   };
 
-  const runOfflineTranslation = (clean: string, speakerSide: SpeakerSide): boolean => {
-    const fromLang = speakerSide === 'a' ? langA : langB;
-    const toLang = speakerSide === 'a' ? langB : langA;
-
-    const match = translateOffline({
-      text: clean,
-      sourceLang: fromLang.code,
-      targetLang: toLang.code,
-      downloadedCodes,
-    });
-
-    if (!match) {
-      const neededCodes = [fromLang.code, toLang.code].filter((c) => c !== 'en');
-      const missingPacks = neededCodes.filter(
-        (c) => Boolean(getOfflinePackByLang(c)) && !downloadedCodes.includes(c),
-      );
-      setMissingOfflinePackPrompt(true);
-      if (missingPacks.length > 0) {
-        const names = missingPacks.map((c) => getLanguageByCode(c).name).join(' and ');
-        setLiveError(
-          `Offline Mode requires the ${names} pack. Download it in Offline Packs for medical, emergency, and transit translations.`,
-        );
-      } else {
-        setLiveError(
-          `No matching phrase in your downloaded offline packs for "${clean}". Try core medical, emergency, transit, dining, or hotel phrases, or switch to Online mode.`,
-        );
-      }
-      return false;
-    }
-
-    setMissingOfflinePackPrompt(false);
-    const noteParts = [match.pronunciation, match.note, 'Offline pack'].filter(Boolean);
-    const newTurn: ConversationTurn = {
-      id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      speaker: speakerSide,
-      sourceLang: fromLang.code,
-      targetLang: toLang.code,
-      sourceText: clean,
-      translatedText: match.translatedText,
-      timestamp: nowTimeLabel(),
-      culturalNote: noteParts.join(' · '),
-    };
-    onUpdateTurns((prev) => [...finalizeLiveDraftTurns(prev), newTurn]);
-    setTypedText('');
-    return true;
+  const handleToggleMute = () => {
+    const nextMuted = !muted;
+    setMuted(nextMuted);
+    bridgeRef.current?.setMuted(nextMuted);
+    if (nextMuted) setMicLevel(0);
+    fireHaptic('buttonTap');
   };
 
-  const startLiveSession = async (speaker: SpeakerSide) => {
-    setLiveError(null);
-    setMissingOfflinePackPrompt(false);
+  const handleInterruptSpeech = () => {
+    bridgeRef.current?.interruptPlayback();
+    stopActiveTts();
+    setOutputPlaying(false);
+    setOutputLevel(0);
+    setPlayingTurnId(null);
+    fireHaptic('buttonTap');
+  };
 
-    if (activeSpeaker === speaker || connectingSpeaker === speaker) {
-      stopLiveSession();
+  const handleCommitNow = () => {
+    const committed = bridgeRef.current?.commitCurrentTurn();
+    if (committed) {
+      fireHaptic('turnCommitted');
+    }
+  };
+
+  const handleExportTranscript = () => {
+    const lines = turns.map((t) => {
+      const from = getLanguageByCode(t.sourceLang).name;
+      const to = getLanguageByCode(t.targetLang).name;
+      return `[${t.timestamp}] ${from} → ${to}\n${t.sourceText}\n${t.translatedText}\n`;
+    });
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `verba-${sourceLang}-${targetLang}.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+    fireHaptic('buttonTap');
+  };
+
+  const startOfflineVoiceRecognition = (mode: LiveSpeakerMode) => {
+    const Ctor = getBrowserSpeechRecognition();
+    if (!Ctor) {
+      fireHaptic('error');
+      setLiveError(
+        'Offline voice capture is not available in this browser. Type a phrase below to translate with your downloaded language packs.',
+      );
       return;
     }
-    if (bridgeRef.current || speechRecRef.current) {
-      stopLiveSession();
-    }
 
-    const fromCode = speaker === 'a' ? sourceLangRef.current : targetLangRef.current;
-    const toCode = speaker === 'a' ? targetLangRef.current : sourceLangRef.current;
+    const fromCode = mode === 'b' ? targetLang : sourceLang;
+    const toCode = mode === 'b' ? sourceLang : targetLang;
 
-    // Offline speech path: use on-device Web SpeechRecognition when available
-    if (effectiveOffline) {
-      const SpeechRec = getBrowserSpeechRecognition();
-      if (!SpeechRec) {
-        setMissingOfflinePackPrompt(true);
-        setLiveError(
-          'Offline microphone capture is unavailable in this browser. Type a phrase below or pick a downloaded phrase in Offline Packs.',
-        );
-        return;
-      }
+    try {
+      const rec = new Ctor();
+      rec.lang = getLanguageByCode(fromCode).bcp47;
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.onresult = (event) => {
+        const lastIdx = event.results.length - 1;
+        const result = event.results[lastIdx];
+        if (!result?.isFinal) return;
+        const spokenText = result[0]?.transcript?.trim();
+        if (!spokenText) return;
 
-      try {
-        const rec = new SpeechRec();
-        rec.lang = getLanguageByCode(fromCode).bcp47;
-        rec.continuous = false;
-        rec.interimResults = false;
-        speechRecRef.current = rec;
-        activeSpeakerRef.current = speaker;
-        setActiveSpeaker(speaker);
-        setMicLevel(0.45);
+        let resolvedSide: SpeakerSide = mode === 'b' ? 'b' : 'a';
+        let resolvedFrom = fromCode;
+        let resolvedTo = toCode;
+        let match = null;
 
-        rec.onresult = (event) => {
-          const latest = event.results[event.results.length - 1];
-          const transcript = latest?.[0]?.transcript?.trim();
-          if (transcript) {
-            runOfflineTranslation(transcript, speaker);
+        if (mode === 'auto') {
+          const autoMatch = translateOfflineAutoDetect({
+            text: spokenText,
+            langA: sourceLangRef.current,
+            langB: targetLangRef.current,
+            downloadedCodes,
+          });
+          if (autoMatch) {
+            resolvedSide = autoMatch.speaker;
+            resolvedFrom = autoMatch.sourceLang;
+            resolvedTo = autoMatch.targetLang;
+            match = autoMatch.match;
           }
+        } else {
+          match = translateOffline({
+            text: spokenText,
+            sourceLang: fromCode,
+            targetLang: toCode,
+            downloadedCodes,
+          });
+        }
+
+        if (!match) {
+          const missingPack =
+            (sourceLangRef.current !== 'en' && !downloadedCodes.includes(sourceLangRef.current)) ||
+            (targetLangRef.current !== 'en' && !downloadedCodes.includes(targetLangRef.current));
+          setMissingOfflinePackPrompt(missingPack);
+          fireHaptic('error');
+          setLiveError(
+            missingPack
+              ? 'Download the offline language pack for this pair to translate without internet.'
+              : 'No matching phrase found in your downloaded offline packs. Try medical, emergency, or transit keywords.',
+          );
+          return;
+        }
+
+        setDetectedLiveSide(resolvedSide);
+        setLiveError(null);
+        setMissingOfflinePackPrompt(false);
+        fireHaptic('turnCommitted');
+        const turn: ConversationTurn = {
+          id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          speaker: resolvedSide,
+          sourceLang: resolvedFrom,
+          targetLang: resolvedTo,
+          sourceText: spokenText,
+          translatedText: match.translatedText,
+          timestamp: nowTimeLabel(),
+          culturalNote: [match.pronunciation, match.note, 'Offline pack']
+            .filter(Boolean)
+            .join(' · '),
         };
-        rec.onerror = (event) => {
-          setLiveError(`Offline speech recognition stopped (${event.error}). Try typing below.`);
-          stopLiveSession();
-        };
-        rec.onend = () => {
+        onUpdateTurns((prev) => [...prev, turn]);
+        setOutputPlaying(true);
+        void playTravelTts({
+          text: match.translatedText,
+          bcp47: getLanguageByCode(resolvedTo).bcp47,
+          voice: voicePreset,
+          preferOffline: true,
+          onStart: () => fireHaptic('playbackStart'),
+        })
+          .catch(() => undefined)
+          .finally(() => {
+            setOutputPlaying(false);
+            fireHaptic('playbackEnd');
+          });
+      };
+      rec.onerror = (ev) => {
+        fireHaptic('error');
+        setLiveError(
+          ev.error === 'not-allowed'
+            ? 'Microphone permission was denied. Allow mic access or type below.'
+            : `Offline speech recognition stopped (${ev.error}). You can still type phrases below.`,
+        );
+        stopLiveSession(false);
+      };
+      rec.onend = () => {
+        if (speechRecRef.current === rec) {
           speechRecRef.current = null;
           activeSpeakerRef.current = null;
           setActiveSpeaker(null);
-          setMicLevel(0);
-        };
-        rec.start();
-      } catch {
-        setLiveError('Could not start on-device speech recognition. Type a phrase below instead.');
-        stopLiveSession();
-      }
+        }
+      };
+
+      speechRecRef.current = rec;
+      activeSpeakerRef.current = mode;
+      setActiveSpeaker(mode);
+      setLiveError(null);
+      fireHaptic('recordingStart');
+      rec.start();
+    } catch {
+      fireHaptic('error');
+      setLiveError('Could not start browser speech recognition in offline mode.');
+    }
+  };
+
+  const toggleLiveSpeaker = async (mode: LiveSpeakerMode) => {
+    setLiveError(null);
+    setMissingOfflinePackPrompt(false);
+
+    if (activeSpeakerRef.current === mode || connectingSpeaker === mode) {
+      stopLiveSession(true);
       return;
     }
 
-    setConnectingSpeaker(speaker);
-    activeSpeakerRef.current = speaker;
+    stopLiveSession(false);
+    stopActiveTts();
+    setPlayingTurnId(null);
+
+    if (effectiveOffline) {
+      startOfflineVoiceRecognition(mode);
+      return;
+    }
+
+    const isAuto = mode === 'auto';
+    const sessionSource = mode === 'b' ? targetLang : sourceLang;
+    const sessionTarget = mode === 'b' ? sourceLang : targetLang;
+
+    activeSpeakerRef.current = mode;
+    autoDetectedSideRef.current = 'a';
+    autoInputBufferRef.current = '';
+    setDetectedLiveSide(mode === 'b' ? 'b' : 'a');
+    setConnectingSpeaker(mode);
+    setReconnectingMsg(null);
+    fireHaptic('recordingStart');
 
     const bridge = new LiveAudioBridge();
     bridgeRef.current = bridge;
 
-    const qs = new URLSearchParams({
-      targetLang: toCode,
-      voice: voicePreset,
-    });
-
     try {
-      await bridge.start(`/ws/translate?${qs.toString()}`, {
-        onReady: () => {
-          setConnectingSpeaker(null);
-          setActiveSpeaker(speaker);
+      await bridge.start(
+        {
+          sourceLang: sessionSource,
+          targetLang: sessionTarget,
+          sourceLangName: getLanguageByCode(sessionSource).name,
+          targetLangName: getLanguageByCode(sessionTarget).name,
+          autoDetect: isAuto,
+          voicePreset,
+          delayPreset,
         },
-        onInputTranscript: (delta) => {
-          const sp = activeSpeakerRef.current ?? speaker;
-          onUpdateTurns((prev) =>
-            upsertLiveDraftTurn(prev, {
-              speaker: sp,
-              sourceLang: fromCode,
-              targetLang: toCode,
-              inputDelta: delta,
-              timestamp: nowTimeLabel(),
-            }),
-          );
+        {
+          onReady: () => {
+            setConnectingSpeaker(null);
+            setActiveSpeaker(mode);
+            setReconnectingMsg(null);
+          },
+          onSpeechGateChange: (snapshot) => {
+            setGateSnapshot(snapshot);
+          },
+          onTurnCommitted: () => {
+            fireHaptic('turnCommitted');
+          },
+          onInputTranscript: (text) => {
+            if (isAuto) {
+              autoInputBufferRef.current = `${autoInputBufferRef.current} ${text}`.trim();
+              const detectedSide = detectSpeakerSideFromTranscript(
+                autoInputBufferRef.current,
+                sourceLangRef.current,
+                targetLangRef.current,
+                autoDetectedSideRef.current,
+              );
+              autoDetectedSideRef.current = detectedSide;
+              setDetectedLiveSide(detectedSide);
+              const fromCode =
+                detectedSide === 'a' ? sourceLangRef.current : targetLangRef.current;
+              const toCode =
+                detectedSide === 'a' ? targetLangRef.current : sourceLangRef.current;
+              onUpdateTurns((prev) =>
+                upsertLiveDraftTurn(prev, {
+                  speaker: detectedSide,
+                  sourceLang: fromCode,
+                  targetLang: toCode,
+                  inputDelta: text,
+                  timestamp: nowTimeLabel(),
+                }),
+              );
+              return;
+            }
+            onUpdateTurns((prev) =>
+              upsertLiveDraftTurn(prev, {
+                speaker: mode,
+                sourceLang: sessionSource,
+                targetLang: sessionTarget,
+                inputDelta: text,
+                timestamp: nowTimeLabel(),
+              }),
+            );
+          },
+          onOutputTranscript: (text) => {
+            if (isAuto) {
+              const side = autoDetectedSideRef.current;
+              const fromCode = side === 'a' ? sourceLangRef.current : targetLangRef.current;
+              const toCode = side === 'a' ? targetLangRef.current : sourceLangRef.current;
+              onUpdateTurns((prev) =>
+                upsertLiveDraftTurn(prev, {
+                  speaker: side,
+                  sourceLang: fromCode,
+                  targetLang: toCode,
+                  outputDelta: text,
+                  timestamp: nowTimeLabel(),
+                }),
+              );
+              return;
+            }
+            onUpdateTurns((prev) =>
+              upsertLiveDraftTurn(prev, {
+                speaker: mode,
+                sourceLang: sessionSource,
+                targetLang: sessionTarget,
+                outputDelta: text,
+                timestamp: nowTimeLabel(),
+              }),
+            );
+          },
+          onTurnComplete: () => {
+            autoInputBufferRef.current = '';
+            onUpdateTurns((prev) => finalizeLiveDraftTurns(prev));
+          },
+          onMicLevel: setMicLevel,
+          onOutputLevel: setOutputLevel,
+          onOutputPlayingChange: (playing) => {
+            setOutputPlaying(playing);
+            if (playing && !wasOutputPlayingRef.current) {
+              fireHaptic('playbackStart');
+            } else if (!playing && wasOutputPlayingRef.current) {
+              fireHaptic('playbackEnd');
+            }
+            wasOutputPlayingRef.current = playing;
+          },
+          onReconnecting: (reason) => setReconnectingMsg(reason),
+          onReconnected: () => setReconnectingMsg(null),
+          onIdleTimeout: () => {
+            setLiveError('Live mic paused after 90 seconds of silence.');
+            stopLiveSession(true);
+          },
+          onError: (message) => {
+            fireHaptic('error');
+            setLiveError(message);
+            setConnectingSpeaker(null);
+            setActiveSpeaker(null);
+            setReconnectingMsg(null);
+            activeSpeakerRef.current = null;
+          },
+          onClose: () => {
+            setConnectingSpeaker(null);
+            setActiveSpeaker(null);
+            setMuted(false);
+            setReconnectingMsg(null);
+            setMicLevel(0);
+            setOutputLevel(0);
+            setOutputPlaying(false);
+            setGateSnapshot(DEFAULT_GATE_SNAPSHOT);
+            activeSpeakerRef.current = null;
+            onUpdateTurns((prev) => finalizeLiveDraftTurns(prev));
+          },
         },
-        onOutputTranscript: (delta) => {
-          const sp = activeSpeakerRef.current ?? speaker;
-          onUpdateTurns((prev) =>
-            upsertLiveDraftTurn(prev, {
-              speaker: sp,
-              sourceLang: fromCode,
-              targetLang: toCode,
-              outputDelta: delta,
-              timestamp: nowTimeLabel(),
-            }),
-          );
-        },
-        onTurnComplete: () => {
-          onUpdateTurns((prev) => finalizeLiveDraftTurns(prev));
-        },
-        onMicLevel: (level) => {
-          setMicLevel(level);
-        },
-        onOutputLevel: (level) => {
-          setOutputLevel(level);
-        },
-        onOutputPlayingChange: (playing) => {
-          setOutputPlaying(playing);
-        },
-        onError: (msg) => {
-          setLiveError(msg);
-          setConnectingSpeaker(null);
-          setActiveSpeaker(null);
-          setMicLevel(0);
-          setOutputPlaying(false);
-          setOutputLevel(0);
-          activeSpeakerRef.current = null;
-        },
-        onClose: () => {
-          setConnectingSpeaker(null);
-          setActiveSpeaker(null);
-          setMicLevel(0);
-          setOutputPlaying(false);
-          setOutputLevel(0);
-          activeSpeakerRef.current = null;
-          onUpdateTurns((prev) => finalizeLiveDraftTurns(prev));
-        },
-      });
-    } catch (err) {
-      setLiveError(
-        err instanceof Error
-          ? err.message
-          : 'Could not access microphone. Check browser permissions or use text input below.',
       );
-      setConnectingSpeaker(null);
-      setActiveSpeaker(null);
-      activeSpeakerRef.current = null;
+    } catch (err) {
+      fireHaptic('error');
+      setLiveError(err instanceof Error ? err.message : 'Unable to start live audio.');
+      stopLiveSession(false);
     }
   };
 
-  const handleQuickTypeTranslate = async (
-    textToTranslate: string,
-    speakerSide: SpeakerSide,
-  ) => {
-    const clean = textToTranslate.trim();
-    if (!clean) return;
+  const handleQuickTranslateSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const cleaned = typedText.trim();
+    if (!cleaned || isTranslatingText) return;
 
+    setIsTranslatingText(true);
     setLiveError(null);
     setMissingOfflinePackPrompt(false);
 
     if (effectiveOffline) {
-      runOfflineTranslation(clean, speakerSide);
+      let resolvedSide: SpeakerSide = typedSpeaker === 'b' ? 'b' : 'a';
+      let resolvedFrom = typedSpeaker === 'b' ? targetLang : sourceLang;
+      let resolvedTo = typedSpeaker === 'b' ? sourceLang : targetLang;
+      let match = null;
+
+      if (typedSpeaker === 'auto') {
+        const autoMatch = translateOfflineAutoDetect({
+          text: cleaned,
+          langA: sourceLang,
+          langB: targetLang,
+          downloadedCodes,
+        });
+        if (autoMatch) {
+          resolvedSide = autoMatch.speaker;
+          resolvedFrom = autoMatch.sourceLang;
+          resolvedTo = autoMatch.targetLang;
+          match = autoMatch.match;
+        }
+      } else {
+        match = translateOffline({
+          text: cleaned,
+          sourceLang: resolvedFrom,
+          targetLang: resolvedTo,
+          downloadedCodes,
+        });
+      }
+
+      if (match) {
+        const newTurn: ConversationTurn = {
+          id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          speaker: resolvedSide,
+          sourceLang: resolvedFrom,
+          targetLang: resolvedTo,
+          sourceText: cleaned,
+          translatedText: match.translatedText,
+          timestamp: nowTimeLabel(),
+          culturalNote:
+            [
+              match.pronunciation,
+              match.note,
+              typedSpeaker === 'auto' ? 'Auto-detected · Offline pack' : 'Offline pack',
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'Offline pack',
+        };
+        onUpdateTurns((prev) => [...prev, newTurn]);
+        setTypedText('');
+        fireHaptic('turnCommitted');
+      } else {
+        const missingPack =
+          (sourceLang !== 'en' && !downloadedCodes.includes(sourceLang)) ||
+          (targetLang !== 'en' && !downloadedCodes.includes(targetLang));
+        setMissingOfflinePackPrompt(missingPack);
+        fireHaptic('error');
+        setLiveError(
+          missingPack
+            ? 'Download the offline language pack for this pair in Offline Packs, or switch Online.'
+            : 'No offline pack match found for that phrase. Try emergency, medical, or transit keywords, or switch Online.',
+        );
+      }
+      setIsTranslatingText(false);
       return;
     }
 
-    const fromLang = speakerSide === 'a' ? langA : langB;
-    const toLang = speakerSide === 'a' ? langB : langA;
+    const isAutoTyped = typedSpeaker === 'auto';
+    const guessedSide: SpeakerSide = isAutoTyped
+      ? detectSpeakerSideFromTranscript(cleaned, sourceLang, targetLang, 'a')
+      : typedSpeaker;
+    const fromCode = guessedSide === 'b' ? targetLang : sourceLang;
+    const toCode = guessedSide === 'b' ? sourceLang : targetLang;
 
-    setIsTranslatingText(true);
     try {
       const res = await fetch('/api/translate/quick', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text: clean,
-          sourceLangName: fromLang.name,
-          targetLangName: toLang.name,
+          text: cleaned,
+          sourceLangName: getLanguageByCode(fromCode).name,
+          targetLangName: getLanguageByCode(toCode).name,
         }),
       });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || 'Translation request failed.');
+      }
       const data = (await res.json()) as {
-        translatedText?: string;
+        translatedText: string;
         pronunciation?: string;
         briefNote?: string;
-        error?: string;
       };
-      if (!res.ok) {
-        throw new Error(data.error || 'Translation request failed.');
-      }
 
-      const translated = data.translatedText || '';
-      const noteParts = [data.pronunciation, data.briefNote].filter(Boolean);
       const newTurn: ConversationTurn = {
         id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        speaker: speakerSide,
-        sourceLang: fromLang.code,
-        targetLang: toLang.code,
-        sourceText: clean,
-        translatedText: translated,
+        speaker: guessedSide,
+        sourceLang: fromCode,
+        targetLang: toCode,
+        sourceText: cleaned,
+        translatedText: data.translatedText,
         timestamp: nowTimeLabel(),
-        culturalNote: noteParts.length > 0 ? noteParts.join(' · ') : undefined,
+        culturalNote: [
+          isAutoTyped ? `Auto-detected ${getLanguageByCode(fromCode).name}` : null,
+          data.pronunciation,
+          data.briefNote,
+        ]
+          .filter(Boolean)
+          .join(' · '),
       };
-      onUpdateTurns((prev) => [...finalizeLiveDraftTurns(prev), newTurn]);
+      onUpdateTurns((prev) => [...prev, newTurn]);
       setTypedText('');
+      fireHaptic('turnCommitted');
     } catch (err) {
-      // Automatic fallback to downloaded offline pack on network outage
-      const fallbackWorked = runOfflineTranslation(clean, speakerSide);
-      if (!fallbackWorked) {
-        setLiveError(err instanceof Error ? err.message : 'Unable to translate right now.');
-      }
+      fireHaptic('error');
+      setLiveError(err instanceof Error ? err.message : 'Unable to translate message.');
     } finally {
       setIsTranslatingText(false);
     }
   };
 
-  const handleSpeakTurn = async (turn: ConversationTurn) => {
+  const handlePlayTurn = async (turn: ConversationTurn) => {
+    if (!turn.translatedText.trim()) return;
     if (playingTurnId === turn.id) {
       stopActiveTts();
       setPlayingTurnId(null);
+      fireHaptic('playbackEnd');
       return;
     }
-    const targetInfo = getLanguageByCode(turn.targetLang);
-    stopActiveTts();
     setPlayingTurnId(turn.id);
     setLiveError(null);
+    fireHaptic('playbackStart');
     try {
       await playTravelTts({
         text: turn.translatedText,
-        bcp47: targetInfo.bcp47,
+        bcp47: getLanguageByCode(turn.targetLang).bcp47,
         voice: voicePreset,
         preferOffline: effectiveOffline,
       });
     } catch (err) {
-      setLiveError(err instanceof Error ? err.message : 'Could not play spoken audio.');
+      fireHaptic('error');
+      setLiveError(err instanceof Error ? err.message : 'Unable to play spoken audio.');
     } finally {
       setPlayingTurnId((current) => (current === turn.id ? null : current));
+      fireHaptic('playbackEnd');
     }
   };
 
   const handleCopyTurn = async (turn: ConversationTurn) => {
     try {
-      await navigator.clipboard.writeText(`${turn.translatedText}\n(${turn.sourceText})`);
+      await navigator.clipboard.writeText(turn.translatedText);
       setCopiedTurnId(turn.id);
-      window.setTimeout(() => setCopiedTurnId(null), 1800);
+      fireHaptic('buttonTap');
+      window.setTimeout(() => setCopiedTurnId(null), 1500);
     } catch {
-      setLiveError('Clipboard access is unavailable in this browser context.');
+      setLiveError('Could not copy to clipboard.');
     }
   };
 
-  const handleCulturalInspect = async (turn: ConversationTurn) => {
-    if (effectiveOffline) {
-      setLiveError(
-        'Cultural etiquette analysis requires an internet connection. Offline packs still include pronunciation and etiquette notes.',
-      );
-      return;
-    }
-    setCulturalTargetTurn(turn);
-    setCulturalLoading(true);
-    setCulturalError(null);
-    setCulturalResult(null);
-    try {
-      const fromInfo = getLanguageByCode(turn.sourceLang);
-      const toInfo = getLanguageByCode(turn.targetLang);
-      const res = await fetch('/api/advisor/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: `Explain the cultural politeness, tone, and local etiquette around saying: "${turn.sourceText}" (translated as "${turn.translatedText}").`,
-          sourceLangName: fromInfo.name,
-          targetLangName: toInfo.name,
-          contextTurn: turn.translatedText,
-        }),
-      });
-      const data = (await res.json()) as CulturalAnalysis & { error?: string };
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not analyze cultural nuance.');
-      }
-      setCulturalResult(data);
-    } catch (err) {
-      setCulturalError(err instanceof Error ? err.message : 'Cultural analysis failed.');
-    } finally {
-      setCulturalLoading(false);
-    }
-  };
-
-  const handleSavePhraseClick = async (turn: ConversationTurn) => {
-    try {
-      await onSavePhraseFromTurn(turn);
-      setSavedTurnIds((prev) => ({ ...prev, [turn.id]: true }));
-    } catch (err) {
-      setLiveError(err instanceof Error ? err.message : 'Could not save phrase.');
-    }
+  const handleTapQuickPhrase = (phrase: SavedPhraseItem) => {
+    const newTurn: ConversationTurn = {
+      id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      speaker: 'a',
+      sourceLang: phrase.sourceLang,
+      targetLang: phrase.targetLang,
+      sourceText: phrase.sourceText,
+      translatedText: phrase.translatedText,
+      timestamp: nowTimeLabel(),
+      culturalNote: phrase.culturalNote || undefined,
+    };
+    onUpdateTurns((prev) => [...prev, newTurn]);
+    fireHaptic('buttonTap');
   };
 
   const latestTurn = turns[turns.length - 1] ?? null;
-  const isSpeakingAudio = outputPlaying || playingTurnId !== null;
-  const isListeningAudio = activeSpeaker !== null;
-  const activeWaveMode: 'idle' | 'listening' | 'speaking' = isSpeakingAudio
+  const topPartnerText = latestTurn
+    ? latestTurn.speaker === 'a'
+      ? latestTurn.translatedText
+      : latestTurn.sourceText
+    : `Ready in ${langB.name}`;
+  const bottomUserText = latestTurn
+    ? latestTurn.speaker === 'a'
+      ? latestTurn.sourceText
+      : latestTurn.translatedText
+    : `Tap Auto-Detect or speak in ${langA.name}`;
+
+  const isAutoLive = activeSpeaker === 'auto' || connectingSpeaker === 'auto';
+  const hasPackForPair =
+    Boolean(getOfflinePackByLang(sourceLang) && downloadedCodes.includes(sourceLang)) ||
+    Boolean(getOfflinePackByLang(targetLang) && downloadedCodes.includes(targetLang));
+
+  // Derive live SoundWaveVisualizer state cleanly from playback, turn-delay gate, and mic capture
+  const isAnyPlaybackActive = outputPlaying || Boolean(playingTurnId);
+  const liveWaveMode: WaveMode = isAnyPlaybackActive
     ? 'speaking'
-    : isListeningAudio
-      ? 'listening'
-      : 'idle';
-  const activeWaveLevel = isSpeakingAudio ? Math.max(0.62, outputLevel) : micLevel;
+    : !activeSpeaker || muted
+      ? 'idle'
+      : effectiveOffline
+        ? 'recording'
+        : gateSnapshot.phase;
 
-  // Dual-View captions tailored for each side of the table:
-  // Top half (inverted 180 deg) faces the person across the table (Traveler B);
-  // Bottom half (upright) faces the user (Traveler A).
-  const partnerPanelPrimary = latestTurn
-    ? latestTurn.speaker === 'a'
-      ? latestTurn.translatedText || latestTurn.sourceText
-      : latestTurn.sourceText
-    : langB.sampleGreeting;
-  const partnerPanelSecondary = latestTurn
-    ? latestTurn.speaker === 'a'
-      ? `${langA.name}: ${latestTurn.sourceText}`
-      : `${langA.name}: ${latestTurn.translatedText}`
-    : `${langB.nativeName} · Across the table`;
+  const liveWaveLabel = isAnyPlaybackActive
+    ? 'Voice playback active'
+    : !activeSpeaker
+      ? `Ready · ${delayMeta.label}`
+      : muted
+        ? 'Microphone muted'
+        : gateSnapshot.phase === 'recording'
+          ? delayPreset === 'manual'
+            ? 'Recording speech — tap Translate Now when finished'
+            : 'Recording speech...'
+          : gateSnapshot.phase === 'waiting_pause'
+            ? `Pause detected · translating in ${(gateSnapshot.pauseRemainingMs / 1000).toFixed(1)}s`
+            : gateSnapshot.phase === 'translating'
+              ? 'Translating completed phrase...'
+              : 'Listening for speech...';
 
-  const userPanelPrimary = latestTurn
-    ? latestTurn.speaker === 'b'
-      ? latestTurn.translatedText || latestTurn.sourceText
-      : latestTurn.sourceText
-    : langA.sampleGreeting;
-  const userPanelSecondary = latestTurn
-    ? latestTurn.speaker === 'b'
-      ? `${langB.name}: ${latestTurn.sourceText}`
-      : `${langB.name}: ${latestTurn.translatedText}`
-    : `Tap Speak ${langA.name} below to start live translation`;
+  const liveWaveSublabel = isAnyPlaybackActive
+    ? 'Mic paused during playback to prevent echo'
+    : !activeSpeaker
+      ? delayMeta.description
+      : muted
+        ? 'Unmute to resume capturing speech'
+        : gateSnapshot.phase === 'waiting_pause'
+          ? 'Keep speaking to extend, or tap Translate Now'
+          : delayPreset === 'manual'
+            ? 'Your words are buffered until you tap Translate Now'
+            : `Auto-translates after ${delayMeta.shortLabel} of silence`;
+
+  const liveWaveLevel = isAnyPlaybackActive
+    ? Math.max(0.55, outputLevel)
+    : activeSpeaker && !muted
+      ? micLevel
+      : 0;
 
   return (
     <div className="space-y-5">
-      {/* Compact Workspace Toolbar: Language Pair + Dual-View + Offline Toggle + Voice + Session Actions */}
+      {/* Control Strip: Language Pair, Voice Output, Translation Timing, Dual-View, Haptics & Offline */}
       <section
-        aria-label="Interpreter language controls"
-        className={`bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 ${
-          faceToFace ? 'hidden sm:block' : ''
-        }`}
+        aria-label="Interpreter controls"
+        className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 sm:gap-4">
-          <div className="flex items-center gap-2 sm:gap-3 flex-1">
-            <div className="flex-1 min-w-0">
+        <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-[1fr_auto_1fr_170px_190px] lg:items-end lg:gap-3">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2 lg:contents">
+            <div className="min-w-0">
               <label
-                htmlFor="speaker-a-lang"
-                className="sr-only sm:not-sr-only sm:block text-xs font-medium text-slate-500 mb-1"
+                htmlFor="source-language-select"
+                className="block text-xs font-semibold text-slate-600 mb-1.5"
               >
-                Traveler A
+                Language A
               </label>
               <select
-                id="speaker-a-lang"
+                id="source-language-select"
                 value={sourceLang}
                 onChange={(e) => {
-                  if (activeSpeaker) stopLiveSession();
+                  stopLiveSession(false);
                   onChangeSourceLang(e.target.value);
                 }}
-                className="w-full min-h-[44px] px-2.5 sm:px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
+                className="w-full min-h-[44px] px-2.5 sm:px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
               >
                 {TRAVEL_LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
@@ -600,30 +856,31 @@ export function InterpreterView({
             <button
               type="button"
               onClick={() => {
-                if (activeSpeaker) stopLiveSession();
+                stopLiveSession(false);
                 onSwapLanguages();
+                fireHaptic('buttonTap');
               }}
-              aria-label="Swap languages"
-              className="sm:mt-5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-blue-700"
+              aria-label={`Swap ${langA.name} and ${langB.name}`}
+              className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 inline-flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-[#c59633]"
             >
               <ArrowLeftRight className="w-4 h-4" />
             </button>
 
-            <div className="flex-1 min-w-0">
+            <div className="min-w-0">
               <label
-                htmlFor="speaker-b-lang"
-                className="sr-only sm:not-sr-only sm:block text-xs font-medium text-slate-500 mb-1"
+                htmlFor="target-language-select"
+                className="block text-xs font-semibold text-slate-600 mb-1.5"
               >
-                Traveler B
+                Language B
               </label>
               <select
-                id="speaker-b-lang"
+                id="target-language-select"
                 value={targetLang}
                 onChange={(e) => {
-                  if (activeSpeaker) stopLiveSession();
+                  stopLiveSession(false);
                   onChangeTargetLang(e.target.value);
                 }}
-                className="w-full min-h-[44px] px-2.5 sm:px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-700"
+                className="w-full min-h-[44px] px-2.5 sm:px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
               >
                 {TRAVEL_LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
@@ -634,22 +891,19 @@ export function InterpreterView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-end gap-2 sm:gap-2.5">
-            <div className="shrink-0">
+          <div className="grid grid-cols-2 gap-2.5 lg:contents">
+            <div className="min-w-0">
               <label
                 htmlFor="voice-preset-select"
-                className="sr-only sm:not-sr-only sm:block text-xs font-medium text-slate-500 mb-1"
+                className="block text-xs font-semibold text-slate-600 mb-1.5"
               >
-                Voice output
+                Voice Output
               </label>
               <select
                 id="voice-preset-select"
                 value={voicePreset}
-                onChange={(e) => {
-                  if (activeSpeaker) stopLiveSession();
-                  onChangeVoicePreset(e.target.value as VoicePreset);
-                }}
-                className="min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-700"
+                onChange={(e) => onChangeVoicePreset(e.target.value as VoicePreset)}
+                className="w-full min-h-[44px] px-2.5 sm:px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
               >
                 {VOICE_OPTIONS.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -659,107 +913,162 @@ export function InterpreterView({
               </select>
             </div>
 
+            <div className="min-w-0">
+              <label
+                htmlFor="translation-delay-select"
+                className="flex items-center gap-1 text-xs font-semibold text-slate-600 mb-1.5"
+              >
+                <Timer className="w-3.5 h-3.5 text-[#8f6814] shrink-0" />
+                <span className="truncate">Translation Timing</span>
+              </label>
+              <select
+                id="translation-delay-select"
+                value={delayPreset}
+                onChange={(e) => {
+                  onChangeDelayPreset(e.target.value as TranslationDelayPreset);
+                  fireHaptic('buttonTap');
+                }}
+                className="w-full min-h-[44px] px-2.5 sm:px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
+              >
+                {TRANSLATION_DELAY_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Mode & Session Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              data-testid="toggle-dual-view"
-              onClick={onToggleFaceToFace}
+              onClick={() => {
+                onToggleFaceToFace();
+                fireHaptic('buttonTap');
+              }}
               aria-pressed={faceToFace}
-              className={`min-h-[40px] sm:min-h-[44px] px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 sm:gap-2 border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-blue-700 ${
+              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
                 faceToFace
-                  ? 'bg-slate-900 text-white border-slate-900'
+                  ? 'bg-[#0b1220] text-white border-[#0b1220]'
                   : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
               }`}
             >
-              <FlipVertical2 className="w-4 h-4" />
+              <FlipVertical2 className="w-3.5 h-3.5" />
               <span>Dual-View</span>
             </button>
 
             <button
               type="button"
-              data-testid="toggle-offline-mode"
               onClick={() => {
-                if (activeSpeaker) stopLiveSession();
+                stopLiveSession(false);
                 onToggleOfflineMode();
+                fireHaptic('buttonTap');
               }}
               aria-pressed={offlineMode}
-              className={`min-h-[40px] sm:min-h-[44px] px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 sm:gap-2 border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-blue-700 ${
+              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
                 effectiveOffline
-                  ? 'bg-amber-700 text-white border-amber-700'
+                  ? 'bg-[#0b1220] text-white border-[#0b1220]'
                   : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
               }`}
             >
-              {effectiveOffline ? <WifiOff className="w-4 h-4" /> : <Wifi className="w-4 h-4" />}
-              <span>{effectiveOffline ? 'Offline' : 'Online'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void onSaveSession()}
-              disabled={turns.length === 0}
-              className="min-h-[40px] sm:min-h-[44px] px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 sm:gap-2 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 disabled:opacity-45"
-            >
-              <Save className="w-4 h-4" />
-              <span>Save</span>
+              {effectiveOffline ? (
+                <WifiOff className="w-3.5 h-3.5" />
+              ) : (
+                <Wifi className="w-3.5 h-3.5" />
+              )}
+              <span>{effectiveOffline ? 'Offline Mode' : 'Online'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => {
-                if (activeSpeaker) stopLiveSession();
-                onUpdateTurns(() => []);
-                setCulturalResult(null);
-                setCulturalTargetTurn(null);
+                const nextEnabled = !hapticsEnabled;
+                onToggleHaptics();
+                if (nextEnabled) {
+                  triggerHapticCue('buttonTap', {
+                    enabled: true,
+                    onVisualPulse: () => setHapticPulseKey((prev) => prev + 1),
+                  });
+                }
               }}
-              disabled={turns.length === 0}
-              aria-label="Clear conversation captions"
-              className="min-h-[40px] sm:min-h-[44px] min-w-[40px] sm:min-w-[44px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-sm font-medium flex items-center justify-center border border-slate-200 bg-white text-slate-600 hover:text-red-700 hover:bg-red-50 transition-colors shrink-0 disabled:opacity-45"
+              aria-pressed={hapticsEnabled}
+              data-testid="haptics-toggle-btn"
+              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
+                hapticsEnabled
+                  ? 'bg-amber-50 text-[#8f6814] border-amber-200'
+                  : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+              }`}
             >
-              <Trash2 className="w-4 h-4" />
+              <Vibrate className="w-3.5 h-3.5" />
+              <span>{hapticsEnabled ? 'Haptics On' : 'Haptics Off'}</span>
+            </button>
+
+            {effectiveOffline && (
+              <button
+                type="button"
+                onClick={onOpenOfflinePacks}
+                className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium text-[#8f6814] hover:bg-amber-50 transition-colors"
+              >
+                {hasPackForPair
+                  ? `${downloadedCodes.length} pack${downloadedCodes.length === 1 ? '' : 's'} ready`
+                  : 'Download offline packs'}
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={turns.length === 0}
+              onClick={handleExportTranscript}
+              aria-label="Export conversation transcript as text file"
+              className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 disabled:opacity-45"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export</span>
+            </button>
+            <button
+              type="button"
+              disabled={turns.length === 0}
+              onClick={() => {
+                onUpdateTurns(() => []);
+                fireHaptic('buttonTap');
+              }}
+              aria-label="Clear conversation history"
+              className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-red-50 hover:text-red-700 text-xs font-medium text-slate-600 inline-flex items-center gap-1.5 disabled:opacity-45"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear</span>
             </button>
           </div>
         </div>
-
-        {effectiveOffline && (
-          <div
-            className={`mt-3 pt-3 border-t border-slate-100 flex-wrap items-center justify-between gap-2 text-xs text-slate-600 ${
-              faceToFace ? 'hidden sm:flex' : 'flex'
-            }`}
-          >
-            <span>
-              Offline Mode active ({downloadedCodes.length}{' '}
-              {downloadedCodes.length === 1 ? 'pack' : 'packs'} saved on device). Translations use
-              downloaded core medical, emergency, transit, dining, and hotel packs.
-            </span>
-            <button
-              type="button"
-              onClick={onOpenOfflinePacks}
-              className="font-semibold text-blue-700 hover:text-blue-800 inline-flex items-center gap-1 whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Manage packs</span>
-            </button>
-          </div>
-        )}
-
-        {sessionSaveStatus && (
-          <p className="mt-2.5 text-xs font-medium text-emerald-700" role="status">
-            {sessionSaveStatus}
-          </p>
-        )}
       </section>
+
+      {reconnectingMsg && (
+        <div
+          role="status"
+          className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900 flex items-center gap-2.5"
+        >
+          <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+          <span>{reconnectingMsg}</span>
+        </div>
+      )}
 
       {liveError && (
         <div
           role="alert"
           className="px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 flex flex-wrap items-center justify-between gap-3"
         >
-          <span className="flex-1 min-w-[200px]">{liveError}</span>
+          <span>{liveError}</span>
           <div className="flex items-center gap-3 shrink-0">
             {missingOfflinePackPrompt && (
               <button
                 type="button"
                 onClick={onOpenOfflinePacks}
-                className="px-3 py-1.5 rounded-lg bg-red-800 text-white text-xs font-semibold hover:bg-red-900"
+                className="text-xs font-semibold text-[#0b1220] underline"
               >
                 Open Offline Packs
               </button>
@@ -770,7 +1079,7 @@ export function InterpreterView({
                 setLiveError(null);
                 setMissingOfflinePackPrompt(false);
               }}
-              className="text-xs font-semibold text-red-900 underline"
+              className="text-xs font-semibold underline"
             >
               Dismiss
             </button>
@@ -778,738 +1087,515 @@ export function InterpreterView({
         </div>
       )}
 
-      {/* DUAL-VIEW SPLIT MODE: Top half inverted 180 deg for person across the table (Traveler B), Bottom half upright for user (Traveler A) */}
+      {/* Dual-View 180° Face-to-Face Split Mode */}
       {faceToFace ? (
         <section
-          aria-label="Dual-view split screen interpreter"
+          aria-label="Dual-View face-to-face split interpreter"
           data-testid="dual-view-stage"
-          className="space-y-4"
+          className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm"
         >
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
-            {/* TOP HALF — INVERTED 180 DEG (Person sitting across the table / Traveler B) */}
-            <div
-              data-dual-panel="top"
-              data-inverted="true"
-              className="min-h-[185px] sm:min-h-[265px] p-4 sm:p-7 bg-slate-900 text-white rotate-180 select-text flex flex-col justify-between gap-3 sm:gap-4"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="text-xs font-medium text-slate-300">
-                  <span className="font-semibold text-white">{langB.name}</span>{' '}
-                  <span>({langB.nativeName})</span>
-                  <span aria-hidden="true" className="mx-1.5">
-                    ·
-                  </span>
-                  <span>Across the table</span>
-                  {latestTurn?.isLiveDraft && (
-                    <>
-                      <span aria-hidden="true" className="mx-1.5">
-                        ·
-                      </span>
-                      <span className="text-amber-300 font-medium">Translating live</span>
-                    </>
-                  )}
-                </div>
-
-                {(activeSpeaker === 'b' || isSpeakingAudio) && (
-                  <SoundWaveVisualizer
-                    mode={isSpeakingAudio ? 'speaking' : 'listening'}
-                    level={activeWaveLevel}
-                    accent="light"
-                    label={isSpeakingAudio ? 'Speaking audio' : `Listening (${langB.name})`}
-                    barCount={12}
-                    compact
-                  />
-                )}
-              </div>
-
-              <div className="my-auto py-2">
-                <p className="font-display text-2xl sm:text-3xl font-bold text-white leading-snug tracking-tight">
-                  {partnerPanelPrimary}
-                </p>
-                <p className="mt-2 text-sm text-slate-300 leading-relaxed">
-                  {partnerPanelSecondary}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => void startLiveSession('b')}
-                  aria-pressed={activeSpeaker === 'b'}
-                  className={`min-h-[48px] px-5 py-2.5 rounded-xl font-semibold text-sm inline-flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-amber-400 ${
-                    activeSpeaker === 'b'
-                      ? 'bg-white text-slate-900 ring-2 ring-amber-400'
-                      : 'bg-amber-600 hover:bg-amber-700 text-white'
-                  }`}
-                >
-                  {activeSpeaker === 'b' ? (
-                    <>
-                      <MicOff className="w-4 h-4" />
-                      <span>Stop {langB.name}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="w-4 h-4" />
-                      <span>
-                        {connectingSpeaker === 'b' ? 'Connecting...' : `Speak ${langB.name}`}
-                      </span>
-                    </>
-                  )}
-                </button>
-
-                {latestTurn && latestTurn.translatedText && (
-                  <button
-                    type="button"
-                    onClick={() => void handleSpeakTurn(latestTurn)}
-                    aria-label={`Play opposite-side audio for ${latestTurn.translatedText}`}
-                    className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-sm font-medium text-white inline-flex items-center gap-2 transition-colors"
-                  >
-                    {playingTurnId === latestTurn.id ? (
-                      <>
-                        <Square className="w-3.5 h-3.5 fill-current" />
-                        <span>Stop audio</span>
-                      </>
-                    ) : (
-                      <>
-                        <Volume2 className="w-4 h-4" />
-                        <span>Listen</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* CENTER TABLE DIVIDER */}
-            <div className="px-4 sm:px-6 py-2 sm:py-2.5 bg-slate-100 border-y border-slate-200 flex items-center justify-between gap-3 text-xs">
-              <span className="font-medium text-slate-600">
-                <span className="sm:hidden">Top half inverted 180°</span>
-                <span className="hidden sm:inline">
-                  Split table view · Top half rotated 180° for across-table reading
-                </span>
+          {/* Partner Side (Rotated 180° for across-the-table reading) */}
+          <div
+            data-testid="dual-view-top-panel"
+            className="rotate-180 bg-[#0b1220] text-white p-6 sm:p-8 min-h-[220px] flex flex-col justify-between gap-4"
+          >
+            <div className="flex items-center justify-between gap-3 text-xs text-slate-300">
+              <span className="font-semibold text-[#d9ac48]">
+                {langB.name} ({langB.nativeName})
               </span>
-              <div className="flex items-center gap-2 shrink-0">
+              <SoundWaveVisualizer
+                mode={liveWaveMode}
+                level={liveWaveLevel}
+                accent="light"
+                label={liveWaveLabel}
+                barCount={12}
+                compact
+                hapticPulseKey={hapticPulseKey}
+              />
+            </div>
+            <p className="font-display text-2xl sm:text-3xl font-bold leading-snug text-white">
+              {topPartnerText}
+            </p>
+          </div>
+
+          {/* Center Controls */}
+          <div className="bg-slate-50 border-y border-slate-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void toggleLiveSpeaker('auto')}
+                className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition-colors ${
+                  isAutoLive
+                    ? 'bg-red-600 hover:bg-red-700 text-white'
+                    : 'bg-[#0b1220] hover:bg-[#162238] text-white'
+                }`}
+              >
+                {isAutoLive ? (
+                  <>
+                    <Square className="w-4 h-4 fill-current" />
+                    <span>Stop Auto-Detect</span>
+                  </>
+                ) : (
+                  <>
+                    <Radio className="w-4 h-4 text-[#d9ac48]" />
+                    <span>Hands-Free Auto-Detect</span>
+                  </>
+                )}
+              </button>
+
+              {activeSpeaker && gateSnapshot.canCommitNow && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (activeSpeaker) stopLiveSession();
-                    onSwapLanguages();
-                  }}
-                  className="min-h-[34px] px-3 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium hover:bg-slate-50 inline-flex items-center gap-1.5"
+                  onClick={handleCommitNow}
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#c59633] hover:bg-[#b58626] text-[#0b1220] text-xs font-bold inline-flex items-center gap-1.5"
                 >
-                  <ArrowLeftRight className="w-3.5 h-3.5" />
-                  <span>Swap</span>
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Translate Now</span>
                 </button>
+              )}
+
+              {activeSpeaker && (
                 <button
                   type="button"
-                  onClick={onToggleFaceToFace}
-                  className="min-h-[34px] px-3 py-1 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-800"
+                  onClick={handleToggleMute}
+                  aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
+                  className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
                 >
-                  Exit Dual-View
+                  {muted ? (
+                    <MicOff className="w-4 h-4 text-red-600" />
+                  ) : (
+                    <Mic className="w-4 h-4" />
+                  )}
+                  <span>{muted ? 'Muted' : 'Mute'}</span>
                 </button>
-              </div>
+              )}
             </div>
 
-            {/* BOTTOM HALF — UPRIGHT (User / Traveler A) */}
-            <div
-              data-dual-panel="bottom"
-              data-inverted="false"
-              className="min-h-[185px] sm:min-h-[265px] p-4 sm:p-7 bg-white flex flex-col justify-between gap-3 sm:gap-4"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="text-xs font-medium text-slate-500">
-                  <span className="font-semibold text-slate-900">{langA.name}</span>{' '}
-                  <span>({langA.nativeName})</span>
-                  <span aria-hidden="true" className="mx-1.5">
-                    ·
-                  </span>
-                  <span>Your side</span>
-                  {latestTurn?.isLiveDraft && (
-                    <>
-                      <span aria-hidden="true" className="mx-1.5">
-                        ·
-                      </span>
-                      <span className="text-blue-700 font-medium">Translating live</span>
-                    </>
-                  )}
-                </div>
-
-                {(activeSpeaker === 'a' || isSpeakingAudio) && (
-                  <SoundWaveVisualizer
-                    mode={isSpeakingAudio ? 'speaking' : 'listening'}
-                    level={activeWaveLevel}
-                    accent="cobalt"
-                    label={isSpeakingAudio ? 'Speaking audio' : `Listening (${langA.name})`}
-                    barCount={12}
-                    compact
-                  />
-                )}
-              </div>
-
-              <div className="my-auto py-2">
-                <p className="font-display text-2xl sm:text-3xl font-bold text-slate-900 leading-snug tracking-tight">
-                  {userPanelPrimary}
-                </p>
-                <p className="mt-2 text-sm text-slate-500 leading-relaxed">{userPanelSecondary}</p>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => void startLiveSession('a')}
-                  aria-pressed={activeSpeaker === 'a'}
-                  className={`min-h-[48px] px-5 py-2.5 rounded-xl font-semibold text-sm inline-flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-blue-700 ${
-                    activeSpeaker === 'a'
-                      ? 'bg-slate-900 text-white ring-2 ring-blue-600'
-                      : 'bg-blue-700 hover:bg-blue-800 text-white'
-                  }`}
-                >
-                  {activeSpeaker === 'a' ? (
-                    <>
-                      <MicOff className="w-4 h-4" />
-                      <span>Stop {langA.name}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="w-4 h-4" />
-                      <span>
-                        {connectingSpeaker === 'a' ? 'Connecting...' : `Speak ${langA.name}`}
-                      </span>
-                    </>
-                  )}
-                </button>
-
-                {latestTurn && latestTurn.translatedText && (
-                  <button
-                    type="button"
-                    onClick={() => void handleSpeakTurn(latestTurn)}
-                    aria-label={`Listen to translation: ${latestTurn.translatedText}`}
-                    className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-sm font-medium text-slate-800 inline-flex items-center gap-2 transition-colors"
-                  >
-                    {playingTurnId === latestTurn.id ? (
-                      <>
-                        <Square className="w-3.5 h-3.5 fill-current" />
-                        <span>Stop audio</span>
-                      </>
-                    ) : (
-                      <>
-                        <Volume2 className="w-4 h-4" />
-                        <span>Listen</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  stopLiveSession(false);
+                  onSwapLanguages();
+                  fireHaptic('buttonTap');
+                }}
+                aria-label="Swap Dual-View languages"
+                className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5" />
+                <span>Swap</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleFaceToFace();
+                  fireHaptic('buttonTap');
+                }}
+                className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700"
+              >
+                Exit Dual-View
+              </button>
             </div>
           </div>
 
-          {/* Quick Type-to-Translate Bar in Dual-View Mode */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleQuickTypeTranslate(typedText, typedSpeaker);
-            }}
-            className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row gap-2"
+          {/* Your Upright Side */}
+          <div
+            data-testid="dual-view-bottom-panel"
+            className="bg-white p-6 sm:p-8 min-h-[220px] flex flex-col justify-between gap-4"
           >
-            <div className="flex rounded-xl bg-slate-50 border border-slate-200 p-1 shrink-0">
-              <button
-                type="button"
-                onClick={() => setTypedSpeaker('a')}
-                className={`px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
-                  typedSpeaker === 'a'
-                    ? 'bg-blue-700 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {langA.name}
-              </button>
-              <button
-                type="button"
-                onClick={() => setTypedSpeaker('b')}
-                className={`px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
-                  typedSpeaker === 'b'
-                    ? 'bg-amber-700 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {langB.name}
-              </button>
+            <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
+              <span className="font-semibold text-slate-900">
+                {langA.name} ({langA.nativeName})
+              </span>
+              {latestTurn && (
+                <button
+                  type="button"
+                  onClick={() => void handlePlayTurn(latestTurn)}
+                  className="inline-flex items-center gap-1.5 font-medium text-[#8f6814] hover:underline"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>{playingTurnId === latestTurn.id ? 'Stop audio' : 'Play audio'}</span>
+                </button>
+              )}
             </div>
-
-            <label htmlFor="dual-quick-translate-input" className="sr-only">
-              Type a phrase to display on both sides
-            </label>
-            <input
-              id="dual-quick-translate-input"
-              type="text"
-              value={typedText}
-              onChange={(e) => setTypedText(e.target.value)}
-              placeholder={`Type in ${typedSpeaker === 'a' ? langA.name : langB.name} to show on both sides...`}
-              className="flex-1 min-h-[44px] px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-700"
-            />
-
-            <button
-              type="submit"
-              disabled={isTranslatingText || !typedText.trim()}
-              className="min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-xl inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors disabled:opacity-45"
-            >
-              <Send className="w-4 h-4" />
-              <span>{isTranslatingText ? 'Translating...' : 'Translate'}</span>
-            </button>
-          </form>
+            <p className="font-display text-2xl sm:text-3xl font-bold leading-snug text-slate-900">
+              {bottomUserText}
+            </p>
+            {gateSnapshot.phase === 'waiting_pause' && (
+              <div className="h-1.5 w-full rounded-full bg-amber-100 overflow-hidden">
+                <div
+                  className="h-full bg-[#c59633] transition-all duration-100 rounded-full"
+                  style={{ width: `${Math.round(gateSnapshot.pauseProgress * 100)}%` }}
+                />
+              </div>
+            )}
+          </div>
         </section>
       ) : (
-        /* STANDARD 2-COLUMN DESKTOP STAGE */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
-          {/* Primary Interpreter Stage (8 cols) */}
-          <section
-            aria-label="Live conversation captions"
-            className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl flex flex-col overflow-hidden"
-          >
-            {/* Caption Stream */}
-            <div
-              data-testid="caption-stream"
-              className="p-4 sm:p-5 overflow-y-auto space-y-4 min-h-[240px] max-h-[310px] sm:min-h-[340px] sm:max-h-[540px]"
+        /* Standard Two-Column Layout: Live Interpreter + One-Tap Phrases */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Primary Live Voice + Conversation Stream (8 cols) */}
+          <div className="lg:col-span-8 space-y-5">
+            {/* Voice Controls Card */}
+            <section
+              aria-label="Live voice interpreter"
+              className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4"
             >
-              {turns.length === 0 ? (
-                <div className="py-14 text-center max-w-md mx-auto space-y-2">
-                  <h2 className="font-display text-lg font-semibold text-slate-900">
-                    Ready to interpret {langA.name} and {langB.name}
-                  </h2>
-                  <p className="text-sm text-slate-500 leading-relaxed">
-                    Tap either speaker button below for real-time voice translation with live
-                    captions, or type a message for silent environments.
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <h1 className="font-display text-lg font-bold text-slate-900">
+                    {langA.name} ↔ {langB.name} Interpreter
+                  </h1>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {effectiveOffline
+                      ? 'Offline mode active — translating locally with downloaded language packs.'
+                      : `${delayMeta.description}`}
                   </p>
                 </div>
-              ) : (
-                turns.map((turn) => {
-                  const isSpeakerA = turn.speaker === 'a';
-                  const fromInfo = getLanguageByCode(turn.sourceLang);
-                  const toInfo = getLanguageByCode(turn.targetLang);
-                  const isThisTurnPlaying = playingTurnId === turn.id;
 
-                  return (
-                    <article
-                      key={turn.id}
-                      className={`flex flex-col ${isSpeakerA ? 'items-start' : 'items-end'}`}
-                    >
-                      <div
-                        className={`w-full max-w-[92%] sm:max-w-[85%] rounded-2xl p-4 sm:p-5 border ${
-                          isSpeakerA
-                            ? 'bg-blue-50/55 border-blue-200/80'
-                            : 'bg-amber-50/55 border-amber-200/80'
+                {(activeSpeaker || isAnyPlaybackActive) && (
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {activeSpeaker && gateSnapshot.canCommitNow && (
+                      <button
+                        type="button"
+                        onClick={handleCommitNow}
+                        data-testid="translate-now-btn"
+                        className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#c59633] hover:bg-[#b58626] text-[#0b1220] text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Translate Now</span>
+                      </button>
+                    )}
+                    {activeSpeaker && (
+                      <button
+                        type="button"
+                        onClick={handleToggleMute}
+                        className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
+                          muted
+                            ? 'bg-red-50 border-red-200 text-red-700'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-3 text-xs text-slate-500 mb-2">
-                          <span className="font-medium text-slate-700">
-                            {fromInfo.name} → {toInfo.name}
-                            <span aria-hidden="true" className="mx-1.5">
-                              ·
-                            </span>
-                            <span className="font-mono text-slate-500">{turn.timestamp}</span>
-                            {turn.isLiveDraft && (
-                              <>
-                                <span aria-hidden="true" className="mx-1.5">
-                                  ·
-                                </span>
-                                <span className="text-blue-700 font-medium">Translating live</span>
-                              </>
-                            )}
-                          </span>
-                        </div>
-
-                        <p className="font-display text-xl sm:text-2xl font-semibold text-slate-900 leading-snug">
-                          {turn.translatedText || '...'}
-                        </p>
-
-                        {turn.sourceText && (
-                          <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                            {turn.sourceText}
-                          </p>
+                        {muted ? (
+                          <MicOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Mic className="w-3.5 h-3.5" />
                         )}
-
-                        {turn.culturalNote && (
-                          <p className="mt-2.5 pt-2.5 border-t border-slate-200/70 text-xs text-slate-600 leading-relaxed">
-                            {turn.culturalNote}
-                          </p>
-                        )}
-
-                        {!turn.isLiveDraft && turn.translatedText && (
-                          <div className="mt-3 pt-2.5 border-t border-slate-200/60 flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void handleSpeakTurn(turn)}
-                              aria-label={
-                                isThisTurnPlaying
-                                  ? `Stop audio playback for ${turn.translatedText}`
-                                  : `Play spoken audio for ${turn.translatedText}`
-                              }
-                              className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
-                                isThisTurnPlaying
-                                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                                  : 'text-slate-700 hover:bg-white/80'
-                              }`}
-                            >
-                              {isThisTurnPlaying ? (
-                                <>
-                                  <Square className="w-3 h-3 fill-current" />
-                                  <span>Speaking</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Volume2 className="w-3.5 h-3.5" />
-                                  <span>Listen</span>
-                                </>
-                              )}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => void handleSavePhraseClick(turn)}
-                              aria-label={`Save phrase "${turn.sourceText}" to phrasebook`}
-                              className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white/80 inline-flex items-center gap-1.5 transition-colors"
-                            >
-                              {savedTurnIds[turn.id] ? (
-                                <>
-                                  <Check className="w-3.5 h-3.5 text-emerald-700" />
-                                  <span className="text-emerald-700">Saved</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Bookmark className="w-3.5 h-3.5" />
-                                  <span>Save phrase</span>
-                                </>
-                              )}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => void handleCulturalInspect(turn)}
-                              aria-label={`Analyze cultural etiquette for "${turn.sourceText}"`}
-                              className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white/80 inline-flex items-center gap-1.5 transition-colors"
-                            >
-                              <Lightbulb className="w-3.5 h-3.5" />
-                              <span>Cultural tip</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => void handleCopyTurn(turn)}
-                              aria-label={`Copy translation "${turn.translatedText}"`}
-                              className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-white/80 inline-flex items-center gap-1.5 transition-colors"
-                            >
-                              {copiedTurnId === turn.id ? (
-                                <>
-                                  <Check className="w-3.5 h-3.5 text-emerald-700" />
-                                  <span className="text-emerald-700">Copied</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="w-3.5 h-3.5" />
-                                  <span>Copy</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })
-              )}
-              <div ref={feedEndRef} />
-            </div>
-
-            {/* Active Speech Recognition & Text-to-Speech Sound Wave Visualizer Bar */}
-            {activeWaveMode !== 'idle' && (
-              <div
-                data-testid="active-audio-bar"
-                className="px-4 sm:px-5 py-3 bg-slate-900 text-white border-t border-slate-800 flex items-center justify-between gap-4"
-              >
-                <SoundWaveVisualizer
-                  mode={activeWaveMode}
-                  level={activeWaveLevel}
-                  accent="light"
-                  label={
-                    activeWaveMode === 'speaking'
-                      ? effectiveOffline
-                        ? 'Speaking via on-device voice'
-                        : 'Speaking translated audio'
-                      : `Listening to ${activeSpeaker === 'a' ? langA.name : langB.name}`
-                  }
-                  barCount={18}
-                />
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (playingTurnId) {
-                      stopActiveTts();
-                      setPlayingTurnId(null);
-                    }
-                    if (activeSpeaker) {
-                      stopLiveSession();
-                    }
-                  }}
-                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white inline-flex items-center gap-1.5 shrink-0"
-                >
-                  <Square className="w-3 h-3 fill-current" />
-                  <span>Stop</span>
-                </button>
+                        <span>{muted ? 'Unmute' : 'Mute'}</span>
+                      </button>
+                    )}
+                    {isAnyPlaybackActive && (
+                      <button
+                        type="button"
+                        onClick={handleInterruptSpeech}
+                        className="min-h-[38px] px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold inline-flex items-center gap-1.5"
+                      >
+                        <Hand className="w-3.5 h-3.5" />
+                        <span>Stop Voice</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
-            )}
 
-            {/* Primary Voice Controls + Instant Type-to-Translate Dock */}
-            <div className="p-4 sm:p-5 bg-slate-50 border-t border-slate-200 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Animated Live Audio Wave Visualizer (Recording, Pause Delay Countdown & Voice Playback) */}
+              <SoundWaveVisualizer
+                mode={liveWaveMode}
+                level={liveWaveLevel}
+                label={liveWaveLabel}
+                sublabel={liveWaveSublabel}
+                pauseProgress={gateSnapshot.pauseProgress}
+                hapticPulseKey={hapticPulseKey}
+              />
+
+              {/* Primary CTA: Hands-Free Auto-Detect */}
+              <div className="space-y-2.5">
                 <button
                   type="button"
-                  onClick={() => void startLiveSession('a')}
-                  aria-pressed={activeSpeaker === 'a'}
-                  className={`min-h-[60px] px-5 py-3 rounded-xl font-medium text-left flex items-center justify-between gap-3 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
-                    activeSpeaker === 'a'
-                      ? 'bg-slate-900 text-white ring-2 ring-blue-600'
-                      : 'bg-blue-700 hover:bg-blue-800 text-white'
+                  onClick={() => void toggleLiveSpeaker('auto')}
+                  data-testid="hands-free-auto-detect-btn"
+                  className={`w-full min-h-[54px] px-5 py-3 rounded-xl font-semibold text-sm inline-flex items-center justify-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633] ${
+                    isAutoLive
+                      ? 'bg-red-600 hover:bg-red-700 text-white'
+                      : 'bg-[#0b1220] hover:bg-[#162238] text-white'
                   }`}
                 >
-                  <div className="min-w-0">
-                    <div className="text-xs opacity-85">
-                      {activeSpeaker === 'a'
-                        ? 'Listening live · Tap to stop'
-                        : connectingSpeaker === 'a'
-                          ? 'Connecting live audio...'
+                  {connectingSpeaker === 'auto' ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin text-[#d9ac48]" />
+                      <span>Connecting hands-free mic...</span>
+                    </>
+                  ) : activeSpeaker === 'auto' ? (
+                    <>
+                      <Square className="w-4 h-4 fill-current" />
+                      <span>
+                        Stop Hands-Free ({detectedLiveSide === 'a' ? langA.name : langB.name}{' '}
+                        detected)
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Radio className="w-4 h-4 text-[#d9ac48]" />
+                      <span>
+                        Hands-Free Auto-Detect ({langA.name} ↔ {langB.name})
+                      </span>
+                    </>
+                  )}
+                </button>
+
+                {/* Manual Directional Controls */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => void toggleLiveSpeaker('a')}
+                    className={`min-h-[46px] px-4 py-2.5 rounded-xl border text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors ${
+                      activeSpeaker === 'a' || connectingSpeaker === 'a'
+                        ? 'bg-red-50 border-red-300 text-red-700 font-semibold'
+                        : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100'
+                    }`}
+                  >
+                    {activeSpeaker === 'a' ? (
+                      <Square className="w-4 h-4 fill-current" />
+                    ) : (
+                      <Mic className="w-4 h-4 text-[#8f6814]" />
+                    )}
+                    <span>
+                      {connectingSpeaker === 'a'
+                        ? 'Connecting...'
+                        : activeSpeaker === 'a'
+                          ? `Stop ${langA.name}`
                           : `Speak ${langA.name}`}
-                    </div>
-                    <div className="font-display text-base font-semibold truncate">
-                      {langA.nativeName} → {langB.name}
-                    </div>
-                  </div>
-                  {activeSpeaker === 'a' ? (
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <SoundWaveVisualizer
-                        mode="listening"
-                        level={micLevel}
-                        accent="light"
-                        barCount={7}
-                        compact
-                      />
-                      <MicOff className="w-5 h-5" />
-                    </div>
-                  ) : (
-                    <Mic className="w-5 h-5 shrink-0" />
-                  )}
-                </button>
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => void startLiveSession('b')}
-                  aria-pressed={activeSpeaker === 'b'}
-                  className={`min-h-[60px] px-5 py-3 rounded-xl font-medium text-left flex items-center justify-between gap-3 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700 ${
-                    activeSpeaker === 'b'
-                      ? 'bg-slate-900 text-white ring-2 ring-amber-600'
-                      : 'bg-amber-700 hover:bg-amber-800 text-white'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs opacity-85">
-                      {activeSpeaker === 'b'
-                        ? 'Listening live · Tap to stop'
-                        : connectingSpeaker === 'b'
-                          ? 'Connecting live audio...'
+                  <button
+                    type="button"
+                    onClick={() => void toggleLiveSpeaker('b')}
+                    className={`min-h-[46px] px-4 py-2.5 rounded-xl border text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors ${
+                      activeSpeaker === 'b' || connectingSpeaker === 'b'
+                        ? 'bg-red-50 border-red-300 text-red-700 font-semibold'
+                        : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100'
+                    }`}
+                  >
+                    {activeSpeaker === 'b' ? (
+                      <Square className="w-4 h-4 fill-current" />
+                    ) : (
+                      <Mic className="w-4 h-4 text-[#8f6814]" />
+                    )}
+                    <span>
+                      {connectingSpeaker === 'b'
+                        ? 'Connecting...'
+                        : activeSpeaker === 'b'
+                          ? `Stop ${langB.name}`
                           : `Speak ${langB.name}`}
-                    </div>
-                    <div className="font-display text-base font-semibold truncate">
-                      {langB.nativeName} → {langA.name}
-                    </div>
-                  </div>
-                  {activeSpeaker === 'b' ? (
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <SoundWaveVisualizer
-                        mode="listening"
-                        level={micLevel}
-                        accent="light"
-                        barCount={7}
-                        compact
-                      />
-                      <MicOff className="w-5 h-5" />
-                    </div>
-                  ) : (
-                    <Mic className="w-5 h-5 shrink-0" />
-                  )}
-                </button>
-              </div>
-
-              {/* Quiet / Noisy Station Instant Type-to-Translate */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void handleQuickTypeTranslate(typedText, typedSpeaker);
-                }}
-                className="flex flex-col sm:flex-row gap-2"
-              >
-                <div className="flex rounded-xl bg-white border border-slate-200 p-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setTypedSpeaker('a')}
-                    className={`px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
-                      typedSpeaker === 'a'
-                        ? 'bg-blue-700 text-white'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {langA.name}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTypedSpeaker('b')}
-                    className={`px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
-                      typedSpeaker === 'b'
-                        ? 'bg-amber-700 text-white'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {langB.name}
+                    </span>
                   </button>
                 </div>
-
-                <label htmlFor="quick-translate-input" className="sr-only">
-                  Type a phrase to translate immediately
-                </label>
-                <input
-                  id="quick-translate-input"
-                  type="text"
-                  value={typedText}
-                  onChange={(e) => setTypedText(e.target.value)}
-                  placeholder={
-                    effectiveOffline
-                      ? `Type an offline phrase in ${typedSpeaker === 'a' ? langA.name : langB.name} (e.g. "I need a doctor")...`
-                      : `Type in ${typedSpeaker === 'a' ? langA.name : langB.name} for instant captions...`
-                  }
-                  className="flex-1 min-h-[44px] px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                />
-
-                <button
-                  type="submit"
-                  disabled={isTranslatingText || !typedText.trim()}
-                  className="min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-xl inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors disabled:opacity-45"
-                >
-                  <Send className="w-4 h-4" />
-                  <span>{isTranslatingText ? 'Translating...' : 'Translate'}</span>
-                </button>
-              </form>
-            </div>
-          </section>
-
-          {/* Side Rail (4 cols): Instant Tap Phrases & On-Demand Cultural Nuance */}
-          <aside className="lg:col-span-4 space-y-5">
-            {/* Cultural Insight Panel (shown when user inspects a turn) */}
-            {(culturalTargetTurn || culturalLoading || culturalResult || culturalError) && (
-              <section
-                aria-label="Cultural etiquette insight"
-                className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-display text-base font-bold text-slate-900">
-                    Cultural Context
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCulturalTargetTurn(null);
-                      setCulturalResult(null);
-                      setCulturalError(null);
-                    }}
-                    className="text-xs font-medium text-slate-500 hover:text-slate-900"
-                  >
-                    Close
-                  </button>
-                </div>
-
-                {culturalLoading && (
-                  <p className="text-sm text-slate-500">
-                    Analyzing local politeness, register, and etiquette...
-                  </p>
-                )}
-
-                {culturalError && <p className="text-sm text-red-700">{culturalError}</p>}
-
-                {culturalResult && (
-                  <div className="space-y-3 text-sm">
-                    <p className="text-slate-700 leading-relaxed">{culturalResult.summary}</p>
-                    {culturalResult.recommendedPhrase && (
-                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                        <p className="text-xs font-medium text-slate-500">Recommended phrasing</p>
-                        <p className="font-display text-base font-semibold text-slate-900">
-                          {culturalResult.recommendedPhrase}
-                        </p>
-                        {culturalResult.pronunciationGuide && (
-                          <p className="text-xs text-slate-600">
-                            {culturalResult.pronunciationGuide}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    {culturalResult.etiquetteTips.length > 0 && (
-                      <ul className="space-y-1.5 text-xs text-slate-700 list-disc pl-4">
-                        {culturalResult.etiquetteTips.map((tip, idx) => (
-                          <li key={idx}>{tip}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* One-Tap Quick Travel Phrases */}
-            <section
-              aria-label="Quick travel phrases"
-              className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4"
-            >
-              <div>
-                <h2 className="font-display text-base font-bold text-slate-900">
-                  One-Tap Travel Phrases
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Tap any card to translate into {langB.name} immediately
-                </p>
-              </div>
-
-              <div className="divide-y divide-slate-100">
-                {quickPhrases.slice(0, 5).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-label={`Translate travel phrase: ${item.sourceText}`}
-                    onClick={() => {
-                      if (item.sourceLang === sourceLang && item.targetLang === targetLang) {
-                        onUpdateTurns((prev) => [
-                          ...finalizeLiveDraftTurns(prev),
-                          {
-                            id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                            speaker: 'a',
-                            sourceLang: item.sourceLang,
-                            targetLang: item.targetLang,
-                            sourceText: item.sourceText,
-                            translatedText: item.translatedText,
-                            timestamp: nowTimeLabel(),
-                            culturalNote: item.culturalNote || undefined,
-                          },
-                        ]);
-                      } else {
-                        void handleQuickTypeTranslate(item.sourceText, 'a');
-                      }
-                    }}
-                    className="w-full py-3 text-left hover:bg-slate-50 -mx-2 px-2 rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-blue-700"
-                  >
-                    <p className="text-xs text-slate-500 capitalize mb-0.5">{item.category}</p>
-                    <p className="text-sm font-medium text-slate-900 leading-snug">
-                      {item.sourceText}
-                    </p>
-                  </button>
-                ))}
               </div>
             </section>
+
+            {/* Conversation Transcript Feed */}
+            <section
+              aria-label="Conversation transcript"
+              className="bg-white border border-slate-200 rounded-2xl overflow-hidden"
+            >
+              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+                <h2 className="font-display text-sm font-bold text-slate-900">
+                  Live Conversation
+                </h2>
+                <span className="text-xs font-mono text-slate-500">
+                  {turns.length} {turns.length === 1 ? 'turn' : 'turns'}
+                </span>
+              </div>
+
+              <div
+                data-testid="conversation-feed"
+                className="divide-y divide-slate-100 max-h-[440px] overflow-y-auto px-5"
+              >
+                {turns.length === 0 ? (
+                  <div className="py-12 text-center space-y-1">
+                    <p className="text-sm font-medium text-slate-700">
+                      Start speaking or type a phrase below
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Translations appear here in real time with one-tap voice playback.
+                    </p>
+                  </div>
+                ) : (
+                  turns.map((turn) => {
+                    const fromLang = getLanguageByCode(turn.sourceLang);
+                    const toLang = getLanguageByCode(turn.targetLang);
+                    const isPlayingThis = playingTurnId === turn.id;
+                    return (
+                      <article key={turn.id} className="py-4 space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                          <span className="font-medium text-slate-700">
+                            {fromLang.name} → {toLang.name}
+                          </span>
+                          <span className="font-mono">{turn.timestamp}</span>
+                        </div>
+
+                        <p className="font-display text-lg font-semibold text-slate-900 leading-snug">
+                          {turn.translatedText || '…'}
+                        </p>
+                        <p className="text-sm text-slate-600 leading-relaxed">{turn.sourceText}</p>
+
+                        {turn.culturalNote && (
+                          <p className="text-xs text-slate-500">{turn.culturalNote}</p>
+                        )}
+
+                        <div className="pt-1 flex flex-wrap items-center gap-2.5">
+                          <button
+                            type="button"
+                            disabled={!turn.translatedText.trim()}
+                            onClick={() => void handlePlayTurn(turn)}
+                            aria-label={
+                              isPlayingThis
+                                ? `Stop ${toLang.name} audio for turn ${turn.id}`
+                                : `Play ${toLang.name} audio for turn ${turn.id}`
+                            }
+                            className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-45 ${
+                              isPlayingThis
+                                ? 'bg-amber-50 border-amber-300 text-[#8f6814] font-semibold'
+                                : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            {isPlayingThis ? (
+                              <>
+                                <Square className="w-3 h-3 fill-current" />
+                                <span>Stop</span>
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 className="w-3.5 h-3.5" />
+                                <span>Listen</span>
+                              </>
+                            )}
+                          </button>
+
+                          {isPlayingThis && (
+                            <SoundWaveVisualizer
+                              mode="speaking"
+                              level={0.68}
+                              label="Speaking"
+                              barCount={10}
+                              compact
+                              hapticPulseKey={hapticPulseKey}
+                            />
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={!turn.translatedText.trim()}
+                            onClick={() => void handleCopyTurn(turn)}
+                            aria-label={`Copy ${toLang.name} translation`}
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 disabled:opacity-45"
+                          >
+                            {copiedTurnId === turn.id ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })
+                )}
+                <div ref={feedEndRef} />
+              </div>
+
+              {/* Quick Type-to-Translate Composer */}
+              <form
+                onSubmit={(e) => void handleQuickTranslateSubmit(e)}
+                className="p-4 bg-slate-50 border-t border-slate-200 space-y-2.5"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs text-slate-500 mr-1">Input:</span>
+                  {(['auto', 'a', 'b'] as const).map((mode) => {
+                    const label =
+                      mode === 'auto' ? 'Auto' : mode === 'a' ? langA.name : langB.name;
+                    const active = typedSpeaker === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setTypedSpeaker(mode)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                          active
+                            ? 'bg-[#0b1220] text-white'
+                            : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <label htmlFor="quick-translate-input" className="sr-only">
+                    Type a phrase to translate
+                  </label>
+                  <input
+                    id="quick-translate-input"
+                    type="text"
+                    value={typedText}
+                    onChange={(e) => setTypedText(e.target.value)}
+                    placeholder={
+                      effectiveOffline
+                        ? 'Type an emergency, medical, or transit phrase (offline)...'
+                        : `Type in ${langA.name} or ${langB.name}...`
+                    }
+                    className="flex-1 min-h-[44px] px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!typedText.trim() || isTranslatingText}
+                    aria-label="Translate typed phrase"
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0b1220] hover:bg-[#162238] text-white text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 shrink-0"
+                  >
+                    <Send className="w-4 h-4 text-[#d9ac48]" />
+                    <span>{isTranslatingText ? 'Translating...' : 'Translate'}</span>
+                  </button>
+                </div>
+              </form>
+            </section>
+          </div>
+
+          {/* One-Tap Essential Phrases Sidebar (4 cols) */}
+          <aside
+            aria-label="One-tap travel phrases"
+            className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 space-y-3"
+          >
+            <div>
+              <h2 className="font-display text-sm font-bold text-slate-900">One-Tap Phrases</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Tap any phrase to display it in the conversation stream immediately.
+              </p>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {ESSENTIAL_TRAVEL_PHRASES.map((phrase) => (
+                <button
+                  key={phrase.id}
+                  type="button"
+                  onClick={() => handleTapQuickPhrase(phrase)}
+                  className="w-full text-left py-3 hover:bg-slate-50 px-2 -mx-2 rounded-lg transition-colors space-y-1"
+                >
+                  <p className="text-xs font-semibold text-slate-900 leading-snug">
+                    {phrase.sourceText}
+                  </p>
+                  <p className="text-xs text-slate-600 leading-snug">{phrase.translatedText}</p>
+                </button>
+              ))}
+            </div>
           </aside>
         </div>
       )}

@@ -17,6 +17,7 @@ import {
   OFFLINE_LANGUAGE_PACKS,
   type OfflinePackCategory,
 } from '../utils/offlinePacks';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface OfflinePacksViewProps {
   offlineMode: boolean;
@@ -51,10 +52,10 @@ const ROADMAP_PHASES = [
       'Local medical, emergency, transit, dining, and hotel packs stored on-device with bidirectional lookup, two-pack pivoting, and browser speech fallback.',
   },
   {
-    phase: '02. Service Worker & IndexedDB Store',
-    status: 'Planned next',
+    phase: '02. Installable PWA & Service Worker Cache',
+    status: 'Available now',
     summary:
-      'Full cold-start airplane-mode app shell pre-caching with SHA-256 delta pack updates and expanded 50+ language packs in IndexedDB.',
+      'Cold-start airplane-mode app shell pre-caching via Workbox Service Worker with home-screen install support and local pack persistence.',
   },
   {
     phase: '03. On-Device Neural Translation',
@@ -146,19 +147,22 @@ export function OfflinePacksView({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onToggleOfflineMode}
-          aria-pressed={offlineMode}
-          className={`min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-blue-700 ${
-            offlineMode
-              ? 'bg-slate-900 text-white border-slate-900'
-              : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          {offlineMode ? <WifiOff className="w-4 h-4" /> : <Wifi className="w-4 h-4" />}
-          <span>{offlineMode ? 'Offline Mode Active' : 'Enable Offline Mode'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <PWAInstallButton variant="button" showGuideFallback />
+          <button
+            type="button"
+            onClick={onToggleOfflineMode}
+            aria-pressed={offlineMode}
+            className={`min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#c59633] ${
+              offlineMode
+                ? 'bg-[#0b1220] text-white border-[#0b1220]'
+                : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {offlineMode ? <WifiOff className="w-4 h-4" /> : <Wifi className="w-4 h-4" />}
+            <span>{offlineMode ? 'Offline Mode Active' : 'Enable Offline Mode'}</span>
+          </button>
+        </div>
       </section>
 
       {audioError && (
@@ -238,9 +242,9 @@ export function OfflinePacksView({
                       disabled={isDownloading}
                       onClick={() => handleInstallPack(pack.langCode)}
                       aria-label={`Download ${lang.name} offline pack`}
-                      className="min-h-[40px] px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
+                      className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0b1220] hover:bg-[#162238] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      <Download className="w-3.5 h-3.5 text-[#d9ac48]" />
                       <span>{isDownloading ? 'Saving...' : 'Download'}</span>
                     </button>
                   )}
@@ -276,7 +280,7 @@ export function OfflinePacksView({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search allergy, ambulance, passport, platform..."
-                className="w-full min-h-[44px] pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
+                className="w-full min-h-[44px] pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
               />
             </div>
 
@@ -390,7 +394,7 @@ export function OfflinePacksView({
                 Offline Architecture & Roadmap
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Phased rollout for full zero-connectivity interpreting (see docs/OFFLINE_ROADMAP.md).
+                Phased roadmap for zero-connectivity interpreting on device.
               </p>
             </div>
 
