@@ -131,17 +131,17 @@ export function OfflinePacksView({
       {/* Header Control Bar: Offline Translation Mode Toggle + Storage Summary */}
       <section
         aria-label="Offline mode controls"
-        className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4"
+        className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 transition-colors"
       >
         <div className="space-y-1">
-          <h1 className="font-display text-xl font-bold text-slate-900">
+          <h1 className="font-display text-xl font-bold text-slate-900 dark:text-white">
             Offline Translation & Language Packs
           </h1>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             Download core medical, emergency, and transit packs locally so Verba works on flights,
             subways, and roaming-free trips.
           </p>
-          <p className="text-xs text-slate-500 font-mono pt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono pt-0.5">
             {downloadedCodes.length} packs installed · {totalDownloadedEntries} phrases ·{' '}
             {totalDownloadedKb} KB local storage · {deviceOnline ? 'Network online' : 'Device offline'}
           </p>
@@ -155,8 +155,8 @@ export function OfflinePacksView({
             aria-pressed={offlineMode}
             className={`min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#c59633] ${
               offlineMode
-                ? 'bg-[#0b1220] text-white border-[#0b1220]'
-                : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'
+                ? 'bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220] border-[#0b1220] dark:border-[#c59633]'
+                : 'bg-white dark:bg-[#141f35] text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
             }`}
           >
             {offlineMode ? <WifiOff className="w-4 h-4" /> : <Wifi className="w-4 h-4" />}
@@ -168,7 +168,7 @@ export function OfflinePacksView({
       {audioError && (
         <div
           role="alert"
-          className="px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 flex items-center justify-between gap-4"
+          className="px-4 py-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 text-sm text-red-800 dark:text-red-200 flex items-center justify-between gap-4"
         >
           <span>{audioError}</span>
           <button
@@ -186,18 +186,21 @@ export function OfflinePacksView({
         {/* Core Language Pack Downloader (5 cols) */}
         <section
           aria-label="Downloadable language packs"
-          className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4"
+          className="lg:col-span-5 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 transition-colors"
         >
           <div>
-            <h2 className="font-display text-base font-bold text-slate-900">
+            <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
               Core Language Packs
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Each pack includes Medical, Emergency, Transit, Dining, and Hotel translations.
             </p>
           </div>
 
-          <div data-testid="offline-pack-list" className="divide-y divide-slate-100">
+          <div
+            data-testid="offline-pack-list"
+            className="divide-y divide-slate-100 dark:divide-slate-800"
+          >
             {OFFLINE_LANGUAGE_PACKS.map((pack) => {
               const lang = getLanguageByCode(pack.langCode);
               const isDownloaded = downloadedSet.has(pack.langCode);
@@ -210,20 +213,20 @@ export function OfflinePacksView({
                   className="py-3.5 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <p className="font-display text-sm font-semibold text-slate-900 truncate">
+                    <p className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                       {lang.name} ({lang.nativeName})
                     </p>
-                    <p className="text-xs text-slate-500 truncate mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                       {pack.regionLabel}
                     </p>
-                    <p className="text-xs text-slate-500 font-mono mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
                       {pack.entries.length} phrases · {sizeKb} KB · v{pack.version}
                     </p>
                   </div>
 
                   {isDownloaded ? (
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-xs font-medium text-emerald-700 inline-flex items-center gap-1 mr-1">
+                      <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 mr-1">
                         <Check className="w-3.5 h-3.5" />
                         <span>Saved</span>
                       </span>
@@ -231,7 +234,7 @@ export function OfflinePacksView({
                         type="button"
                         onClick={() => onRemovePack(pack.langCode)}
                         aria-label={`Remove ${lang.name} offline pack`}
-                        className="min-h-[40px] min-w-[40px] px-2.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:text-red-700 hover:bg-red-50 transition-colors flex items-center justify-center"
+                        className="min-h-[40px] min-w-[40px] px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors flex items-center justify-center"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -242,9 +245,9 @@ export function OfflinePacksView({
                       disabled={isDownloading}
                       onClick={() => handleInstallPack(pack.langCode)}
                       aria-label={`Download ${lang.name} offline pack`}
-                      className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0b1220] hover:bg-[#162238] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
+                      className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0b1220] dark:bg-[#c59633] hover:bg-[#162238] dark:hover:bg-[#d9ac48] text-white dark:text-[#0b1220] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
                     >
-                      <Download className="w-3.5 h-3.5 text-[#d9ac48]" />
+                      <Download className="w-3.5 h-3.5 text-[#d9ac48] dark:text-[#0b1220]" />
                       <span>{isDownloading ? 'Saving...' : 'Download'}</span>
                     </button>
                   )}
@@ -258,19 +261,19 @@ export function OfflinePacksView({
         <div className="lg:col-span-7 space-y-6">
           <section
             aria-label="Downloaded offline phrases"
-            className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4"
+            className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 transition-colors"
           >
             <div>
-              <h2 className="font-display text-base font-bold text-slate-900">
+              <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 Offline Medical, Emergency & Transit Reference
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Instant access from your downloaded packs — zero internet required.
               </p>
             </div>
 
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <label htmlFor="offline-phrase-search" className="sr-only">
                 Search downloaded offline phrases
               </label>
@@ -280,14 +283,14 @@ export function OfflinePacksView({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search allergy, ambulance, passport, platform..."
-                className="w-full min-h-[44px] pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
+                className="w-full min-h-[44px] pl-10 pr-4 py-2 bg-slate-50 dark:bg-[#141f35] border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
               />
             </div>
 
             <div
               role="tablist"
               aria-label="Filter offline phrases by category"
-              className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl overflow-x-auto"
+              className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#141f35] rounded-xl overflow-x-auto"
             >
               {OFFLINE_CATEGORIES.map((cat) => {
                 const active = selectedCategory === cat.id;
@@ -300,8 +303,8 @@ export function OfflinePacksView({
                     onClick={() => setSelectedCategory(cat.id)}
                     className={`px-3 py-2 min-h-[38px] text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors ${
                       active
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white dark:bg-[#0b1220] text-slate-900 dark:text-[#d9ac48] shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                     }`}
                   >
                     {cat.label}
@@ -312,22 +315,24 @@ export function OfflinePacksView({
 
             <div
               data-testid="offline-phrase-results"
-              className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto"
+              className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[420px] overflow-y-auto"
             >
               {downloadedCodes.length === 0 ? (
-                <div className="py-10 text-center text-sm text-slate-500">
+                <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                   No offline language packs installed yet. Download a pack on the left to enable
                   offline translations.
                 </div>
               ) : visibleEntries.length === 0 ? (
-                <div className="py-10 text-center text-sm text-slate-500">
+                <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                   No downloaded phrases match your current search or category filter.
                 </div>
               ) : (
                 visibleEntries.map((item) => (
                   <article key={item.id} className="py-4 space-y-2">
-                    <div className="text-xs text-slate-500">
-                      <span className="capitalize font-medium text-slate-800">{item.category}</span>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      <span className="capitalize font-medium text-slate-800 dark:text-slate-200">
+                        {item.category}
+                      </span>
                       <span aria-hidden="true" className="mx-1.5">
                         ·
                       </span>
@@ -336,15 +341,17 @@ export function OfflinePacksView({
                       </span>
                     </div>
 
-                    <p className="font-display text-lg font-semibold text-slate-900 leading-snug">
+                    <p className="font-display text-lg font-semibold text-slate-900 dark:text-white leading-snug">
                       {item.translated}
                     </p>
-                    <p className="text-sm text-slate-700">{item.english}</p>
+                    <p className="text-sm text-slate-700 dark:text-slate-300">{item.english}</p>
                     {item.pronunciation && (
-                      <p className="text-xs text-slate-500">{item.pronunciation}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {item.pronunciation}
+                      </p>
                     )}
                     {item.note && (
-                      <p className="text-xs text-slate-600">{item.note}</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">{item.note}</p>
                     )}
 
                     <div className="pt-1 flex flex-wrap gap-2">
@@ -355,7 +362,7 @@ export function OfflinePacksView({
                           void handlePlayOfflinePhrase(item.id, item.translated, item.langCode)
                         }
                         aria-label={`Speak offline translation for "${item.english}"`}
-                        className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5"
+                        className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5"
                       >
                         <Volume2 className="w-3.5 h-3.5" />
                         <span>{playingId === item.id ? 'Speaking...' : 'Listen'}</span>
@@ -372,7 +379,7 @@ export function OfflinePacksView({
                           })
                         }
                         aria-label={`Show "${item.english}" in Dual-View interpreter`}
-                        className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5"
+                        className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5"
                       >
                         <ArrowUpRight className="w-3.5 h-3.5" />
                         <span>Show in Interpreter</span>
@@ -387,27 +394,31 @@ export function OfflinePacksView({
           {/* Offline Architecture & Future Roadmap */}
           <section
             aria-label="Offline translation roadmap"
-            className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4"
+            className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 transition-colors"
           >
             <div>
-              <h2 className="font-display text-base font-bold text-slate-900">
+              <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 Offline Architecture & Roadmap
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Phased roadmap for zero-connectivity interpreting on device.
               </p>
             </div>
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {ROADMAP_PHASES.map((step) => (
                 <div key={step.phase} className="py-3 space-y-1">
                   <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-semibold text-slate-900">{step.phase}</h3>
-                    <span className="text-xs font-medium text-slate-500 shrink-0">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {step.phase}
+                    </h3>
+                    <span className="text-xs font-medium text-slate-500 dark:text-[#d9ac48] shrink-0">
                       {step.status}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">{step.summary}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    {step.summary}
+                  </p>
                 </div>
               ))}
             </div>

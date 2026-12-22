@@ -48,17 +48,22 @@ export function HtlMonogram({
  */
 export function HopeTheoryFooter() {
   return (
-    <footer className="border-t border-slate-200 bg-white mt-auto mb-14 md:mb-0">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+    <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1220] mt-auto mb-14 md:mb-0 transition-colors">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 gap-y-1">
-          <HtlMonogram size={18} variant="dark" />
-          <span className="font-display font-semibold text-slate-900">
+          <span className="dark:hidden inline-flex">
+            <HtlMonogram size={18} variant="dark" />
+          </span>
+          <span className="hidden dark:inline-flex">
+            <HtlMonogram size={18} variant="light" />
+          </span>
+          <span className="font-display font-semibold text-slate-900 dark:text-slate-100">
             © 2026 {HOPE_THEORY_BRAND.companyName}
           </span>
           <span aria-hidden="true">·</span>
           <span>{HOPE_THEORY_BRAND.tagline}</span>
         </div>
-        <span className="font-mono text-[11px] text-slate-500">
+        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
           {HOPE_THEORY_BRAND.productName} v{HOPE_THEORY_BRAND.version} · {HOPE_THEORY_BRAND.edition}
         </span>
       </div>

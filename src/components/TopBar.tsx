@@ -1,4 +1,5 @@
-import { Languages, WifiOff } from 'lucide-react';
+import { Languages, Moon, Sun, WifiOff } from 'lucide-react';
+import type { ThemeMode } from '../utils/theme';
 import { HtlMonogram } from './BrandMark';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -8,6 +9,8 @@ interface TopBarProps {
   activeTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
   downloadedCount: number;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
 }
 
 const NAV_ITEMS: { id: AppTab; label: string; icon: typeof Languages }[] = [
@@ -15,10 +18,18 @@ const NAV_ITEMS: { id: AppTab; label: string; icon: typeof Languages }[] = [
   { id: 'offline', label: 'Offline Packs', icon: WifiOff },
 ];
 
-export function TopBar({ activeTab, onSelectTab, downloadedCount }: TopBarProps) {
+export function TopBar({
+  activeTab,
+  onSelectTab,
+  downloadedCount,
+  theme,
+  onToggleTheme,
+}: TopBarProps) {
+  const isDark = theme === 'dark';
+
   return (
     <header className="sticky top-0 z-30 bg-[#0b1220]/95 backdrop-blur-md border-b border-slate-800/90 text-white">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-4 sm:gap-6">
         <a
           href="#interpret"
           onClick={(e) => {
@@ -65,6 +76,21 @@ export function TopBar({ activeTab, onSelectTab, downloadedCount }: TopBarProps)
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-pressed={isDark}
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            data-testid="theme-toggle-btn"
+            className="min-h-[40px] min-w-[40px] sm:px-3 py-2 rounded-xl border border-slate-700/90 bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 hover:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
+          >
+            {isDark ? (
+              <Sun className="w-4 h-4 text-[#d9ac48]" />
+            ) : (
+              <Moon className="w-4 h-4 text-[#d9ac48]" />
+            )}
+            <span className="hidden sm:inline">{isDark ? 'Light' : 'Dark'}</span>
+          </button>
           <PWAInstallButton variant="header" />
         </div>
       </div>
@@ -82,7 +108,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 h-14"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#0b1220]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 h-14 transition-colors"
     >
       <div className="grid grid-cols-2 h-full">
         {NAV_ITEMS.map((item) => {
@@ -95,7 +121,9 @@ export function MobileBottomNav({
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelectTab(item.id)}
               className={`flex flex-col items-center justify-center min-h-[44px] gap-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#c59633] ${
-                isActive ? 'text-[#8f6814]' : 'text-slate-500 hover:text-[#0b1220]'
+                isActive
+                  ? 'text-[#8f6814] dark:text-[#d9ac48]'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-[#0b1220] dark:hover:text-white'
               }`}
             >
               <Icon className="w-4 h-4" strokeWidth={isActive ? 2.25 : 1.75} />

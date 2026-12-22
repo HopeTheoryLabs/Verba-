@@ -86,32 +86,34 @@ export function SoundWaveVisualizer({
           ? 'bg-emerald-300'
           : 'bg-slate-400'
       : mode === 'speaking'
-        ? 'bg-[#c59633]'
+        ? 'bg-[#c59633] dark:bg-[#d9ac48]'
         : mode === 'recording'
-          ? 'bg-[#0b1220]'
+          ? 'bg-[#0b1220] dark:bg-slate-100'
           : mode === 'waiting_pause'
-            ? 'bg-amber-600'
+            ? 'bg-amber-600 dark:bg-amber-400'
             : mode === 'translating'
-              ? 'bg-emerald-600'
+              ? 'bg-emerald-600 dark:bg-emerald-400'
               : mode === 'listening'
-                ? 'bg-slate-500'
-                : 'bg-slate-300';
+                ? 'bg-slate-500 dark:bg-slate-400'
+                : 'bg-slate-300 dark:bg-slate-600';
 
   const dotColor =
     mode === 'speaking'
-      ? 'bg-[#c59633]'
+      ? 'bg-[#c59633] dark:bg-[#d9ac48]'
       : mode === 'recording'
         ? 'bg-red-500'
         : mode === 'waiting_pause'
-          ? 'bg-amber-500'
+          ? 'bg-amber-500 dark:bg-amber-400'
           : mode === 'translating'
-            ? 'bg-emerald-600'
+            ? 'bg-emerald-600 dark:bg-emerald-400'
             : mode === 'listening'
-              ? 'bg-[#0b1220]'
-              : 'bg-slate-300';
+              ? 'bg-[#0b1220] dark:bg-slate-200'
+              : 'bg-slate-300 dark:bg-slate-600';
 
-  const textColor = accent === 'light' ? 'text-slate-100' : 'text-slate-800';
-  const subColor = accent === 'light' ? 'text-slate-300' : 'text-slate-500';
+  const textColor =
+    accent === 'light' ? 'text-slate-100' : 'text-slate-800 dark:text-slate-100';
+  const subColor =
+    accent === 'light' ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400';
 
   const defaultLabel =
     mode === 'recording'
@@ -165,12 +167,12 @@ export function SoundWaveVisualizer({
         accent === 'light'
           ? 'bg-slate-900/70 border-slate-700/80'
           : mode === 'speaking'
-            ? 'bg-amber-50/70 border-amber-200'
+            ? 'bg-amber-50/70 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30'
             : mode === 'recording'
-              ? 'bg-slate-50 border-slate-300'
+              ? 'bg-slate-50 dark:bg-[#141f35] border-slate-300 dark:border-slate-700'
               : mode === 'waiting_pause'
-                ? 'bg-amber-50/50 border-amber-200/80'
-                : 'bg-slate-50/70 border-slate-200/80'
+                ? 'bg-amber-50/50 dark:bg-amber-500/10 border-amber-200/80 dark:border-amber-500/30'
+                : 'bg-slate-50/70 dark:bg-[#141f35]/90 border-slate-200/80 dark:border-slate-800'
       } ${hapticPulseKey > 0 ? 'animate-haptic-bump' : ''}`}
     >
       <div className="flex items-center justify-between gap-4">
@@ -210,10 +212,10 @@ export function SoundWaveVisualizer({
       {mode === 'waiting_pause' && (
         <div
           aria-label="Speech pause countdown"
-          className="mt-2.5 h-1.5 w-full rounded-full bg-amber-100 overflow-hidden"
+          className="mt-2.5 h-1.5 w-full rounded-full bg-amber-100 dark:bg-amber-950/70 overflow-hidden"
         >
           <div
-            className="h-full bg-[#c59633] transition-all duration-100 rounded-full"
+            className="h-full bg-[#c59633] dark:bg-[#d9ac48] transition-all duration-100 rounded-full"
             style={{ width: `${Math.round(Math.min(1, Math.max(0.05, pauseProgress)) * 100)}%` }}
           />
         </div>

@@ -825,14 +825,14 @@ export function InterpreterView({
       {/* Control Strip: Language Pair, Voice Output, Translation Timing, Dual-View, Haptics & Offline */}
       <section
         aria-label="Interpreter controls"
-        className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4"
+        className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 transition-colors"
       >
         <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-[1fr_auto_1fr_170px_190px] lg:items-end lg:gap-3">
           <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2 lg:contents">
             <div className="min-w-0">
               <label
                 htmlFor="source-language-select"
-                className="block text-xs font-semibold text-slate-600 mb-1.5"
+                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
               >
                 Language A
               </label>
@@ -843,7 +843,7 @@ export function InterpreterView({
                   stopLiveSession(false);
                   onChangeSourceLang(e.target.value);
                 }}
-                className="w-full min-h-[44px] px-2.5 sm:px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
+                className="w-full min-h-[44px] px-2.5 sm:px-3.5 py-2 bg-slate-50 dark:bg-[#141f35] border border-slate-200 dark:border-slate-700/90 rounded-xl text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
               >
                 {TRAVEL_LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
@@ -861,7 +861,7 @@ export function InterpreterView({
                 fireHaptic('buttonTap');
               }}
               aria-label={`Swap ${langA.name} and ${langB.name}`}
-              className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 inline-flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-[#c59633]"
+              className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-[#141f35] hover:bg-slate-50 dark:hover:bg-[#1c2a42] text-slate-700 dark:text-slate-200 inline-flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-[#c59633]"
             >
               <ArrowLeftRight className="w-4 h-4" />
             </button>
@@ -869,7 +869,7 @@ export function InterpreterView({
             <div className="min-w-0">
               <label
                 htmlFor="target-language-select"
-                className="block text-xs font-semibold text-slate-600 mb-1.5"
+                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
               >
                 Language B
               </label>
@@ -880,7 +880,7 @@ export function InterpreterView({
                   stopLiveSession(false);
                   onChangeTargetLang(e.target.value);
                 }}
-                className="w-full min-h-[44px] px-2.5 sm:px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
+                className="w-full min-h-[44px] px-2.5 sm:px-3.5 py-2 bg-slate-50 dark:bg-[#141f35] border border-slate-200 dark:border-slate-700/90 rounded-xl text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
               >
                 {TRAVEL_LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
@@ -895,7 +895,7 @@ export function InterpreterView({
             <div className="min-w-0">
               <label
                 htmlFor="voice-preset-select"
-                className="block text-xs font-semibold text-slate-600 mb-1.5"
+                className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
               >
                 Voice Output
               </label>
@@ -903,7 +903,7 @@ export function InterpreterView({
                 id="voice-preset-select"
                 value={voicePreset}
                 onChange={(e) => onChangeVoicePreset(e.target.value as VoicePreset)}
-                className="w-full min-h-[44px] px-2.5 sm:px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
+                className="w-full min-h-[44px] px-2.5 sm:px-3 py-2 bg-slate-50 dark:bg-[#141f35] border border-slate-200 dark:border-slate-700/90 rounded-xl text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
               >
                 {VOICE_OPTIONS.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -916,9 +916,9 @@ export function InterpreterView({
             <div className="min-w-0">
               <label
                 htmlFor="translation-delay-select"
-                className="flex items-center gap-1 text-xs font-semibold text-slate-600 mb-1.5"
+                className="flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
               >
-                <Timer className="w-3.5 h-3.5 text-[#8f6814] shrink-0" />
+                <Timer className="w-3.5 h-3.5 text-[#8f6814] dark:text-[#d9ac48] shrink-0" />
                 <span className="truncate">Translation Timing</span>
               </label>
               <select
@@ -928,7 +928,7 @@ export function InterpreterView({
                   onChangeDelayPreset(e.target.value as TranslationDelayPreset);
                   fireHaptic('buttonTap');
                 }}
-                className="w-full min-h-[44px] px-2.5 sm:px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
+                className="w-full min-h-[44px] px-2.5 sm:px-3 py-2 bg-slate-50 dark:bg-[#141f35] border border-slate-200 dark:border-slate-700/90 rounded-xl text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
               >
                 {TRANSLATION_DELAY_PRESETS.map((preset) => (
                   <option key={preset.id} value={preset.id}>
@@ -941,7 +941,7 @@ export function InterpreterView({
         </div>
 
         {/* Mode & Session Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -952,8 +952,8 @@ export function InterpreterView({
               aria-pressed={faceToFace}
               className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
                 faceToFace
-                  ? 'bg-[#0b1220] text-white border-[#0b1220]'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  ? 'bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220] border-[#0b1220] dark:border-[#c59633]'
+                  : 'bg-white dark:bg-[#141f35] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/90 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
               }`}
             >
               <FlipVertical2 className="w-3.5 h-3.5" />
@@ -970,8 +970,8 @@ export function InterpreterView({
               aria-pressed={offlineMode}
               className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
                 effectiveOffline
-                  ? 'bg-[#0b1220] text-white border-[#0b1220]'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  ? 'bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220] border-[#0b1220] dark:border-[#c59633]'
+                  : 'bg-white dark:bg-[#141f35] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/90 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
               }`}
             >
               {effectiveOffline ? (
@@ -998,8 +998,8 @@ export function InterpreterView({
               data-testid="haptics-toggle-btn"
               className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
                 hapticsEnabled
-                  ? 'bg-amber-50 text-[#8f6814] border-amber-200'
-                  : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+                  ? 'bg-amber-50 dark:bg-amber-500/15 text-[#8f6814] dark:text-[#d9ac48] border-amber-200 dark:border-amber-500/35'
+                  : 'bg-white dark:bg-[#141f35] text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700/90 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
               }`}
             >
               <Vibrate className="w-3.5 h-3.5" />
@@ -1010,7 +1010,7 @@ export function InterpreterView({
               <button
                 type="button"
                 onClick={onOpenOfflinePacks}
-                className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium text-[#8f6814] hover:bg-amber-50 transition-colors"
+                className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium text-[#8f6814] dark:text-[#d9ac48] hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors"
               >
                 {hasPackForPair
                   ? `${downloadedCodes.length} pack${downloadedCodes.length === 1 ? '' : 's'} ready`
@@ -1025,7 +1025,7 @@ export function InterpreterView({
               disabled={turns.length === 0}
               onClick={handleExportTranscript}
               aria-label="Export conversation transcript as text file"
-              className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 disabled:opacity-45"
+              className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-[#141f35] hover:bg-slate-50 dark:hover:bg-[#1c2a42] text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 disabled:opacity-45"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export</span>
@@ -1038,7 +1038,7 @@ export function InterpreterView({
                 fireHaptic('buttonTap');
               }}
               aria-label="Clear conversation history"
-              className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-red-50 hover:text-red-700 text-xs font-medium text-slate-600 inline-flex items-center gap-1.5 disabled:opacity-45"
+              className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-[#141f35] hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 dark:hover:text-red-300 text-xs font-medium text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 disabled:opacity-45"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear</span>
@@ -1050,7 +1050,7 @@ export function InterpreterView({
       {reconnectingMsg && (
         <div
           role="status"
-          className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900 flex items-center gap-2.5"
+          className="px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 text-sm text-amber-900 dark:text-amber-200 flex items-center gap-2.5"
         >
           <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
           <span>{reconnectingMsg}</span>
@@ -1060,7 +1060,7 @@ export function InterpreterView({
       {liveError && (
         <div
           role="alert"
-          className="px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 flex flex-wrap items-center justify-between gap-3"
+          className="px-4 py-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 text-sm text-red-800 dark:text-red-200 flex flex-wrap items-center justify-between gap-3"
         >
           <span>{liveError}</span>
           <div className="flex items-center gap-3 shrink-0">
@@ -1068,7 +1068,7 @@ export function InterpreterView({
               <button
                 type="button"
                 onClick={onOpenOfflinePacks}
-                className="text-xs font-semibold text-[#0b1220] underline"
+                className="text-xs font-semibold text-[#0b1220] dark:text-[#d9ac48] underline"
               >
                 Open Offline Packs
               </button>
@@ -1092,7 +1092,7 @@ export function InterpreterView({
         <section
           aria-label="Dual-View face-to-face split interpreter"
           data-testid="dual-view-stage"
-          className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm"
+          className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm"
         >
           {/* Partner Side (Rotated 180° for across-the-table reading) */}
           <div
@@ -1119,7 +1119,7 @@ export function InterpreterView({
           </div>
 
           {/* Center Controls */}
-          <div className="bg-slate-50 border-y border-slate-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-slate-50 dark:bg-[#141f35] border-y border-slate-200 dark:border-slate-800 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -1127,7 +1127,7 @@ export function InterpreterView({
                 className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition-colors ${
                   isAutoLive
                     ? 'bg-red-600 hover:bg-red-700 text-white'
-                    : 'bg-[#0b1220] hover:bg-[#162238] text-white'
+                    : 'bg-[#0b1220] dark:bg-[#c59633] hover:bg-[#162238] dark:hover:bg-[#d9ac48] text-white dark:text-[#0b1220]'
                 }`}
               >
                 {isAutoLive ? (
@@ -1137,7 +1137,7 @@ export function InterpreterView({
                   </>
                 ) : (
                   <>
-                    <Radio className="w-4 h-4 text-[#d9ac48]" />
+                    <Radio className="w-4 h-4 text-[#d9ac48] dark:text-[#0b1220]" />
                     <span>Hands-Free Auto-Detect</span>
                   </>
                 )}
@@ -1159,10 +1159,10 @@ export function InterpreterView({
                   type="button"
                   onClick={handleToggleMute}
                   aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
-                  className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
+                  className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5"
                 >
                   {muted ? (
-                    <MicOff className="w-4 h-4 text-red-600" />
+                    <MicOff className="w-4 h-4 text-red-600 dark:text-red-400" />
                   ) : (
                     <Mic className="w-4 h-4" />
                   )}
@@ -1180,7 +1180,7 @@ export function InterpreterView({
                   fireHaptic('buttonTap');
                 }}
                 aria-label="Swap Dual-View languages"
-                className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
+                className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] hover:bg-slate-100 dark:hover:bg-[#1c2a42] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
                 <span>Swap</span>
@@ -1191,7 +1191,7 @@ export function InterpreterView({
                   onToggleFaceToFace();
                   fireHaptic('buttonTap');
                 }}
-                className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700"
+                className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] hover:bg-slate-100 dark:hover:bg-[#1c2a42] text-xs font-semibold text-slate-700 dark:text-slate-200"
               >
                 Exit Dual-View
               </button>
@@ -1201,30 +1201,30 @@ export function InterpreterView({
           {/* Your Upright Side */}
           <div
             data-testid="dual-view-bottom-panel"
-            className="bg-white p-6 sm:p-8 min-h-[220px] flex flex-col justify-between gap-4"
+            className="bg-white dark:bg-[#0f172a] p-6 sm:p-8 min-h-[220px] flex flex-col justify-between gap-4"
           >
-            <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
-              <span className="font-semibold text-slate-900">
+            <div className="flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-semibold text-slate-900 dark:text-slate-100">
                 {langA.name} ({langA.nativeName})
               </span>
               {latestTurn && (
                 <button
                   type="button"
                   onClick={() => void handlePlayTurn(latestTurn)}
-                  className="inline-flex items-center gap-1.5 font-medium text-[#8f6814] hover:underline"
+                  className="inline-flex items-center gap-1.5 font-medium text-[#8f6814] dark:text-[#d9ac48] hover:underline"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
                   <span>{playingTurnId === latestTurn.id ? 'Stop audio' : 'Play audio'}</span>
                 </button>
               )}
             </div>
-            <p className="font-display text-2xl sm:text-3xl font-bold leading-snug text-slate-900">
+            <p className="font-display text-2xl sm:text-3xl font-bold leading-snug text-slate-900 dark:text-white">
               {bottomUserText}
             </p>
             {gateSnapshot.phase === 'waiting_pause' && (
-              <div className="h-1.5 w-full rounded-full bg-amber-100 overflow-hidden">
+              <div className="h-1.5 w-full rounded-full bg-amber-100 dark:bg-amber-950/70 overflow-hidden">
                 <div
-                  className="h-full bg-[#c59633] transition-all duration-100 rounded-full"
+                  className="h-full bg-[#c59633] dark:bg-[#d9ac48] transition-all duration-100 rounded-full"
                   style={{ width: `${Math.round(gateSnapshot.pauseProgress * 100)}%` }}
                 />
               </div>
@@ -1239,14 +1239,14 @@ export function InterpreterView({
             {/* Voice Controls Card */}
             <section
               aria-label="Live voice interpreter"
-              className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4"
+              className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 transition-colors"
             >
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                  <h1 className="font-display text-lg font-bold text-slate-900">
+                  <h1 className="font-display text-lg font-bold text-slate-900 dark:text-white">
                     {langA.name} ↔ {langB.name} Interpreter
                   </h1>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {effectiveOffline
                       ? 'Offline mode active — translating locally with downloaded language packs.'
                       : `${delayMeta.description}`}
@@ -1272,8 +1272,8 @@ export function InterpreterView({
                         onClick={handleToggleMute}
                         className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
                           muted
-                            ? 'bg-red-50 border-red-200 text-red-700'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300'
+                            : 'bg-white dark:bg-[#141f35] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
                         }`}
                       >
                         {muted ? (
@@ -1288,7 +1288,7 @@ export function InterpreterView({
                       <button
                         type="button"
                         onClick={handleInterruptSpeech}
-                        className="min-h-[38px] px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold inline-flex items-center gap-1.5"
+                        className="min-h-[38px] px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 text-amber-900 dark:text-amber-200 text-xs font-semibold inline-flex items-center gap-1.5"
                       >
                         <Hand className="w-3.5 h-3.5" />
                         <span>Stop Voice</span>
@@ -1317,12 +1317,12 @@ export function InterpreterView({
                   className={`w-full min-h-[54px] px-5 py-3 rounded-xl font-semibold text-sm inline-flex items-center justify-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633] ${
                     isAutoLive
                       ? 'bg-red-600 hover:bg-red-700 text-white'
-                      : 'bg-[#0b1220] hover:bg-[#162238] text-white'
+                      : 'bg-[#0b1220] dark:bg-[#c59633] hover:bg-[#162238] dark:hover:bg-[#d9ac48] text-white dark:text-[#0b1220]'
                   }`}
                 >
                   {connectingSpeaker === 'auto' ? (
                     <>
-                      <RefreshCw className="w-4 h-4 animate-spin text-[#d9ac48]" />
+                      <RefreshCw className="w-4 h-4 animate-spin text-[#d9ac48] dark:text-[#0b1220]" />
                       <span>Connecting hands-free mic...</span>
                     </>
                   ) : activeSpeaker === 'auto' ? (
@@ -1335,7 +1335,7 @@ export function InterpreterView({
                     </>
                   ) : (
                     <>
-                      <Radio className="w-4 h-4 text-[#d9ac48]" />
+                      <Radio className="w-4 h-4 text-[#d9ac48] dark:text-[#0b1220]" />
                       <span>
                         Hands-Free Auto-Detect ({langA.name} ↔ {langB.name})
                       </span>
@@ -1350,14 +1350,14 @@ export function InterpreterView({
                     onClick={() => void toggleLiveSpeaker('a')}
                     className={`min-h-[46px] px-4 py-2.5 rounded-xl border text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors ${
                       activeSpeaker === 'a' || connectingSpeaker === 'a'
-                        ? 'bg-red-50 border-red-300 text-red-700 font-semibold'
-                        : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100'
+                        ? 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 font-semibold'
+                        : 'bg-slate-50 dark:bg-[#141f35] border-slate-200 dark:border-slate-700/90 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#1c2a42]'
                     }`}
                   >
                     {activeSpeaker === 'a' ? (
                       <Square className="w-4 h-4 fill-current" />
                     ) : (
-                      <Mic className="w-4 h-4 text-[#8f6814]" />
+                      <Mic className="w-4 h-4 text-[#8f6814] dark:text-[#d9ac48]" />
                     )}
                     <span>
                       {connectingSpeaker === 'a'
@@ -1373,14 +1373,14 @@ export function InterpreterView({
                     onClick={() => void toggleLiveSpeaker('b')}
                     className={`min-h-[46px] px-4 py-2.5 rounded-xl border text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors ${
                       activeSpeaker === 'b' || connectingSpeaker === 'b'
-                        ? 'bg-red-50 border-red-300 text-red-700 font-semibold'
-                        : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100'
+                        ? 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 font-semibold'
+                        : 'bg-slate-50 dark:bg-[#141f35] border-slate-200 dark:border-slate-700/90 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#1c2a42]'
                     }`}
                   >
                     {activeSpeaker === 'b' ? (
                       <Square className="w-4 h-4 fill-current" />
                     ) : (
-                      <Mic className="w-4 h-4 text-[#8f6814]" />
+                      <Mic className="w-4 h-4 text-[#8f6814] dark:text-[#d9ac48]" />
                     )}
                     <span>
                       {connectingSpeaker === 'b'
@@ -1397,27 +1397,27 @@ export function InterpreterView({
             {/* Conversation Transcript Feed */}
             <section
               aria-label="Conversation transcript"
-              className="bg-white border border-slate-200 rounded-2xl overflow-hidden"
+              className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden transition-colors"
             >
-              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
-                <h2 className="font-display text-sm font-bold text-slate-900">
+              <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                   Live Conversation
                 </h2>
-                <span className="text-xs font-mono text-slate-500">
+                <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                   {turns.length} {turns.length === 1 ? 'turn' : 'turns'}
                 </span>
               </div>
 
               <div
                 data-testid="conversation-feed"
-                className="divide-y divide-slate-100 max-h-[440px] overflow-y-auto px-5"
+                className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[440px] overflow-y-auto px-5"
               >
                 {turns.length === 0 ? (
                   <div className="py-12 text-center space-y-1">
-                    <p className="text-sm font-medium text-slate-700">
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
                       Start speaking or type a phrase below
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Translations appear here in real time with one-tap voice playback.
                     </p>
                   </div>
@@ -1428,20 +1428,24 @@ export function InterpreterView({
                     const isPlayingThis = playingTurnId === turn.id;
                     return (
                       <article key={turn.id} className="py-4 space-y-2">
-                        <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                          <span className="font-medium text-slate-700">
+                        <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                          <span className="font-medium text-slate-700 dark:text-slate-300">
                             {fromLang.name} → {toLang.name}
                           </span>
                           <span className="font-mono">{turn.timestamp}</span>
                         </div>
 
-                        <p className="font-display text-lg font-semibold text-slate-900 leading-snug">
+                        <p className="font-display text-lg font-semibold text-slate-900 dark:text-white leading-snug">
                           {turn.translatedText || '…'}
                         </p>
-                        <p className="text-sm text-slate-600 leading-relaxed">{turn.sourceText}</p>
+                        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                          {turn.sourceText}
+                        </p>
 
                         {turn.culturalNote && (
-                          <p className="text-xs text-slate-500">{turn.culturalNote}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {turn.culturalNote}
+                          </p>
                         )}
 
                         <div className="pt-1 flex flex-wrap items-center gap-2.5">
@@ -1456,8 +1460,8 @@ export function InterpreterView({
                             }
                             className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-45 ${
                               isPlayingThis
-                                ? 'bg-amber-50 border-amber-300 text-[#8f6814] font-semibold'
-                                : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                                ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/40 text-[#8f6814] dark:text-[#d9ac48] font-semibold'
+                                : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
                             }`}
                           >
                             {isPlayingThis ? (
@@ -1489,11 +1493,11 @@ export function InterpreterView({
                             disabled={!turn.translatedText.trim()}
                             onClick={() => void handleCopyTurn(turn)}
                             aria-label={`Copy ${toLang.name} translation`}
-                            className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 disabled:opacity-45"
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5 disabled:opacity-45"
                           >
                             {copiedTurnId === turn.id ? (
                               <>
-                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                 <span>Copied</span>
                               </>
                             ) : (
@@ -1514,10 +1518,10 @@ export function InterpreterView({
               {/* Quick Type-to-Translate Composer */}
               <form
                 onSubmit={(e) => void handleQuickTranslateSubmit(e)}
-                className="p-4 bg-slate-50 border-t border-slate-200 space-y-2.5"
+                className="p-4 bg-slate-50 dark:bg-[#141f35] border-t border-slate-200 dark:border-slate-800 space-y-2.5"
               >
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-slate-500 mr-1">Input:</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 mr-1">Input:</span>
                   {(['auto', 'a', 'b'] as const).map((mode) => {
                     const label =
                       mode === 'auto' ? 'Auto' : mode === 'a' ? langA.name : langB.name;
@@ -1529,8 +1533,8 @@ export function InterpreterView({
                         onClick={() => setTypedSpeaker(mode)}
                         className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
                           active
-                            ? 'bg-[#0b1220] text-white'
-                            : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
+                            ? 'bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220]'
+                            : 'bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
                         {label}
@@ -1553,15 +1557,15 @@ export function InterpreterView({
                         ? 'Type an emergency, medical, or transit phrase (offline)...'
                         : `Type in ${langA.name} or ${langB.name}...`
                     }
-                    className="flex-1 min-h-[44px] px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
+                    className="flex-1 min-h-[44px] px-3.5 py-2 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
                   />
                   <button
                     type="submit"
                     disabled={!typedText.trim() || isTranslatingText}
                     aria-label="Translate typed phrase"
-                    className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0b1220] hover:bg-[#162238] text-white text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 shrink-0"
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0b1220] dark:bg-[#c59633] hover:bg-[#162238] dark:hover:bg-[#d9ac48] text-white dark:text-[#0b1220] text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 shrink-0"
                   >
-                    <Send className="w-4 h-4 text-[#d9ac48]" />
+                    <Send className="w-4 h-4 text-[#d9ac48] dark:text-[#0b1220]" />
                     <span>{isTranslatingText ? 'Translating...' : 'Translate'}</span>
                   </button>
                 </div>
@@ -1572,27 +1576,31 @@ export function InterpreterView({
           {/* One-Tap Essential Phrases Sidebar (4 cols) */}
           <aside
             aria-label="One-tap travel phrases"
-            className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 space-y-3"
+            className="lg:col-span-4 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 transition-colors"
           >
             <div>
-              <h2 className="font-display text-sm font-bold text-slate-900">One-Tap Phrases</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                One-Tap Phrases
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Tap any phrase to display it in the conversation stream immediately.
               </p>
             </div>
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {ESSENTIAL_TRAVEL_PHRASES.map((phrase) => (
                 <button
                   key={phrase.id}
                   type="button"
                   onClick={() => handleTapQuickPhrase(phrase)}
-                  className="w-full text-left py-3 hover:bg-slate-50 px-2 -mx-2 rounded-lg transition-colors space-y-1"
+                  className="w-full text-left py-3 hover:bg-slate-50 dark:hover:bg-[#141f35] px-2 -mx-2 rounded-lg transition-colors space-y-1"
                 >
-                  <p className="text-xs font-semibold text-slate-900 leading-snug">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">
                     {phrase.sourceText}
                   </p>
-                  <p className="text-xs text-slate-600 leading-snug">{phrase.translatedText}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                    {phrase.translatedText}
+                  </p>
                 </button>
               ))}
             </div>

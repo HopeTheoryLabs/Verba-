@@ -26,6 +26,13 @@ import {
   sanitizeDelayPreset,
   type TranslationDelayPreset,
 } from './utils/speechTurnGate';
+import {
+  applyThemeToDocument,
+  readInitialTheme,
+  THEME_STORAGE_KEY,
+  toggleThemeMode,
+  type ThemeMode,
+} from './utils/theme';
 
 const SOURCE_LANG_KEY = 'verba_source_lang';
 const TARGET_LANG_KEY = 'verba_target_lang';
@@ -62,6 +69,7 @@ function VerbaApp() {
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() =>
     readLocalJson<boolean>(HAPTICS_STORAGE_KEY, true),
   );
+  const [theme, setTheme] = useState<ThemeMode>(() => readInitialTheme());
   const [faceToFace, setFaceToFace] = useState(false);
   const [turns, setTurns] = useState<ConversationTurn[]>(SEED_CONVERSATION_TURNS);
 
@@ -96,6 +104,15 @@ function VerbaApp() {
   }, [downloadedCodes]);
 
   useEffect(() => {
+    applyThemeToDocument(theme);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
+
+  useEffect(() => {
     try {
       window.localStorage.setItem(OFFLINE_MODE_STORAGE_KEY, JSON.stringify(offlineMode));
     } catch {
@@ -121,11 +138,13 @@ function VerbaApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f8fa] text-[#0b1220] flex flex-col">
+    <div className="min-h-screen bg-[#f7f8fa] dark:bg-[#070c16] text-[#0b1220] dark:text-slate-100 flex flex-col transition-colors">
       <TopBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         downloadedCount={downloadedCodes.length}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => toggleThemeMode(prev))}
       />
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-6 pb-20 md:pb-10">
@@ -159,7 +178,7 @@ function VerbaApp() {
             fallback={
               <div
                 role="status"
-                className="bg-white border border-slate-200 rounded-2xl p-8 text-sm text-slate-500 text-center"
+                className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-8 text-sm text-slate-500 dark:text-slate-400 text-center"
               >
                 Loading offline language packs…
               </div>

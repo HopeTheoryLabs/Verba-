@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Plus Jakarta Sans", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
@@ -20,8 +21,15 @@
     font-family: var(--font-sans);
     background-color: var(--color-htl-canvas);
     color: #0b1220;
+    color-scheme: light;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  html.dark {
+    background-color: #070c16;
+    color: #f1f5f9;
+    color-scheme: dark;
   }
 
   h1, h2, h3, h4, .font-display {
