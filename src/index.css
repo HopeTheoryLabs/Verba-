@@ -77,6 +77,28 @@
   }
 }
 
+@keyframes mic-breathe {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.18;
+  }
+}
+
+@keyframes mic-ripple {
+  0% {
+    transform: scale(0.94);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1.62);
+    opacity: 0;
+  }
+}
+
 .animate-wave-bar {
   animation: wave-bar 0.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
@@ -89,10 +111,30 @@
   animation: acoustic-ping 1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
+.animate-mic-breathe {
+  animation: mic-breathe 3.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.animate-mic-breathe-delayed {
+  animation: mic-breathe 3.4s cubic-bezier(0.37, 0, 0.63, 1) 1.7s infinite;
+}
+
+.animate-mic-ripple {
+  animation: mic-ripple 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-mic-ripple-delayed {
+  animation: mic-ripple 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.9s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-wave-bar,
   .animate-haptic-bump,
-  .animate-acoustic-ping {
+  .animate-acoustic-ping,
+  .animate-mic-breathe,
+  .animate-mic-breathe-delayed,
+  .animate-mic-ripple,
+  .animate-mic-ripple-delayed {
     animation: none;
   }
 }

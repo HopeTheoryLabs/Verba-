@@ -1,9 +1,9 @@
-import { Languages, Moon, Sun, WifiOff } from 'lucide-react';
+import { Languages, Mic, Moon, Sun, WifiOff } from 'lucide-react';
 import type { ThemeMode } from '../utils/theme';
 import { HtlMonogram } from './BrandMark';
 import { PWAInstallButton } from './PWAInstallButton';
 
-export type AppTab = 'interpret' | 'offline';
+export type AppTab = 'speak' | 'interpret' | 'offline';
 
 interface TopBarProps {
   activeTab: AppTab;
@@ -14,6 +14,7 @@ interface TopBarProps {
 }
 
 const NAV_ITEMS: { id: AppTab; label: string; icon: typeof Languages }[] = [
+  { id: 'speak', label: 'Speak', icon: Mic },
   { id: 'interpret', label: 'Interpret', icon: Languages },
   { id: 'offline', label: 'Offline Packs', icon: WifiOff },
 ];
@@ -31,10 +32,10 @@ export function TopBar({
     <header className="sticky top-0 z-30 bg-[#0b1220]/95 backdrop-blur-md border-b border-slate-800/90 text-white">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-4 sm:gap-6">
         <a
-          href="#interpret"
+          href="#speak"
           onClick={(e) => {
             e.preventDefault();
-            onSelectTab('interpret');
+            onSelectTab('speak');
           }}
           aria-label="Verba by Hope Theory Labs — Home"
           className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c59633] rounded"
@@ -110,7 +111,7 @@ export function MobileBottomNav({
       aria-label="Mobile navigation"
       className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#0b1220]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 h-14 transition-colors"
     >
-      <div className="grid grid-cols-2 h-full">
+      <div className="grid grid-cols-3 h-full">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;

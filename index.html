@@ -2,27 +2,38 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b1220" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Verba" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <script>
       (function () {
+        function isExtensionError(src, stack) {
+          return (
+            src.indexOf('chrome-extension://') === 0 ||
+            src.indexOf('moz-extension://') === 0 ||
+            (stack.indexOf('chrome-extension://') !== -1 &&
+              stack.indexOf('Cannot set property fetch') !== -1) ||
+            (stack.indexOf('moz-extension://') !== -1 &&
+              stack.indexOf('Cannot set property fetch') !== -1)
+          );
+        }
         window.addEventListener(
           'error',
           function (ev) {
             var src = (ev && ev.filename) || '';
-            var stack = (ev && ev.error && ev.error.stack) || '';
-            if (
-              src.indexOf('chrome-extension://') === 0 ||
-              src.indexOf('moz-extension://') === 0 ||
-              stack.indexOf('chrome-extension://') !== -1 ||
-              stack.indexOf('moz-extension://') !== -1
-            ) {
+            var stack =
+              ((ev && ev.message) || '') + '\n' + ((ev && ev.error && ev.error.stack) || '');
+            if (isExtensionError(src, stack)) {
+              ev.preventDefault();
+              ev.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+        window.addEventListener(
+          'unhandledrejection',
+          function (ev) {
+            var reason = ev && ev.reason;
+            var stack =
+              ((reason && reason.message) || '') + '\n' + ((reason && reason.stack) || '');
+            if (isExtensionError('', stack)) {
               ev.preventDefault();
               ev.stopImmediatePropagation();
             }
@@ -43,6 +54,14 @@
         } catch (e) {}
       })();
     </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1220" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Verba" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Verba by Hope Theory Labs — Live Voice Interpreter</title>
     <meta
       name="description"

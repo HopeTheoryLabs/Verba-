@@ -58,3 +58,215 @@ export function isSupportedLanguageCode(code: string): boolean {
   const normalized = code.trim().toLowerCase().split('-')[0];
   return TRAVEL_LANGUAGES.some((lang) => lang.code === normalized);
 }
+
+const REGION_TO_LANGUAGE: Record<string, string> = {
+  BD: 'bn',
+  JP: 'ja',
+  KR: 'ko',
+  CN: 'zh',
+  TW: 'zh',
+  HK: 'zh',
+  MO: 'zh',
+  IN: 'hi',
+  TH: 'th',
+  VN: 'vi',
+  TR: 'tr',
+  FR: 'fr',
+  DE: 'de',
+  AT: 'de',
+  IT: 'it',
+  ES: 'es',
+  MX: 'es',
+  AR: 'es',
+  CO: 'es',
+  CL: 'es',
+  PE: 'es',
+  VE: 'es',
+  EC: 'es',
+  UY: 'es',
+  BO: 'es',
+  PY: 'es',
+  GT: 'es',
+  CR: 'es',
+  DO: 'es',
+  PA: 'es',
+  CU: 'es',
+  BR: 'pt',
+  PT: 'pt',
+  SA: 'ar',
+  AE: 'ar',
+  EG: 'ar',
+  QA: 'ar',
+  KW: 'ar',
+  BH: 'ar',
+  OM: 'ar',
+  JO: 'ar',
+  LB: 'ar',
+  IQ: 'ar',
+  MA: 'ar',
+  DZ: 'ar',
+  TN: 'ar',
+  NL: 'nl',
+  GR: 'el',
+  ID: 'id',
+  PL: 'pl',
+};
+
+const TIMEZONE_TO_LANGUAGE: Record<string, string> = {
+  'Asia/Dhaka': 'bn',
+  'Asia/Dacca': 'bn',
+  'Asia/Tokyo': 'ja',
+  'Asia/Seoul': 'ko',
+  'Asia/Shanghai': 'zh',
+  'Asia/Chongqing': 'zh',
+  'Asia/Harbin': 'zh',
+  'Asia/Urumqi': 'zh',
+  'Asia/Taipei': 'zh',
+  'Asia/Hong_Kong': 'zh',
+  'Asia/Macau': 'zh',
+  'Asia/Kolkata': 'hi',
+  'Asia/Calcutta': 'hi',
+  'Asia/Bangkok': 'th',
+  'Asia/Ho_Chi_Minh': 'vi',
+  'Asia/Saigon': 'vi',
+  'Europe/Istanbul': 'tr',
+  'Asia/Istanbul': 'tr',
+  'Europe/Paris': 'fr',
+  'Europe/Berlin': 'de',
+  'Europe/Vienna': 'de',
+  'Europe/Busingen': 'de',
+  'Europe/Rome': 'it',
+  'Europe/Madrid': 'es',
+  'Atlantic/Canary': 'es',
+  'America/Mexico_City': 'es',
+  'America/Bogota': 'es',
+  'America/Lima': 'es',
+  'America/Argentina/Buenos_Aires': 'es',
+  'America/Santiago': 'es',
+  'America/Caracas': 'es',
+  'America/Guayaquil': 'es',
+  'America/Montevideo': 'es',
+  'America/Guatemala': 'es',
+  'America/Costa_Rica': 'es',
+  'America/Havana': 'es',
+  'America/Panama': 'es',
+  'America/Santo_Domingo': 'es',
+  'America/La_Paz': 'es',
+  'America/Asuncion': 'es',
+  'America/Sao_Paulo': 'pt',
+  'America/Fortaleza': 'pt',
+  'America/Recife': 'pt',
+  'America/Bahia': 'pt',
+  'America/Manaus': 'pt',
+  'America/Belem': 'pt',
+  'Europe/Lisbon': 'pt',
+  'Atlantic/Azores': 'pt',
+  'Atlantic/Madeira': 'pt',
+  'Asia/Riyadh': 'ar',
+  'Asia/Dubai': 'ar',
+  'Africa/Cairo': 'ar',
+  'Asia/Qatar': 'ar',
+  'Asia/Kuwait': 'ar',
+  'Asia/Bahrain': 'ar',
+  'Asia/Muscat': 'ar',
+  'Asia/Amman': 'ar',
+  'Asia/Beirut': 'ar',
+  'Asia/Baghdad': 'ar',
+  'Africa/Casablanca': 'ar',
+  'Africa/Algiers': 'ar',
+  'Africa/Tunis': 'ar',
+  'Europe/Amsterdam': 'nl',
+  'Europe/Athens': 'el',
+  'Asia/Jakarta': 'id',
+  'Asia/Makassar': 'id',
+  'Asia/Jayapura': 'id',
+  'Asia/Pontianak': 'id',
+  'Europe/Warsaw': 'pl',
+};
+
+export interface LocaleDetectionOptions {
+  locales?: readonly string[];
+  timeZone?: string;
+}
+
+function parseLocaleTag(tag: string): { lang: string; region: string } {
+  const parts = tag.trim().replace(/_/g, '-').split('-').filter(Boolean);
+  const lang = (parts[0] ?? '').toLowerCase();
+  // Region subtag is a 2-letter uppercase ISO 3166-1 code (may follow a 4-letter script subtag like zh-Hans-CN)
+  const regionPart = parts.slice(1).find((part) => /^[a-zA-Z]{2}$/.test(part));
+  return {
+    lang,
+    region: regionPart ? regionPart.toUpperCase() : '',
+  };
+}
+
+function getRuntimeLocales(): readonly string[] {
+  if (typeof navigator === 'undefined') return [];
+  if (Array.isArray(navigator.languages) && navigator.languages.length > 0) {
+    return navigator.languages;
+  }
+  return navigator.language ? [navigator.language] : [];
+}
+
+function getRuntimeTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Resolves the best default Language A code for the user based on their browser locales
+ * and system IANA timezone (so users in Bangladesh with an en-US browser UI still default to Bengali).
+ */
+export function detectDefaultLanguageCode(options?: LocaleDetectionOptions): string {
+  const locales = options?.locales ?? getRuntimeLocales();
+  const timeZone = options?.timeZone ?? getRuntimeTimeZone();
+
+  const parsedLocales = locales.map(parseLocaleTag);
+
+  // 1. Primary browser language if non-English and supported
+  if (parsedLocales.length > 0) {
+    const primary = parsedLocales[0];
+    if (primary.lang && primary.lang !== 'en' && isSupportedLanguageCode(primary.lang)) {
+      return primary.lang;
+    }
+  }
+
+  // 2. Any secondary preferred non-English language configured in browser preferences
+  for (let i = 1; i < parsedLocales.length; i += 1) {
+    const candidate = parsedLocales[i];
+    if (candidate.lang && candidate.lang !== 'en' && isSupportedLanguageCode(candidate.lang)) {
+      return candidate.lang;
+    }
+  }
+
+  // 3. Explicit country/region subtag on any locale (e.g. en-BD -> bn, en-JP -> ja)
+  for (const candidate of parsedLocales) {
+    if (candidate.region && REGION_TO_LANGUAGE[candidate.region]) {
+      return REGION_TO_LANGUAGE[candidate.region];
+    }
+  }
+
+  // 4. System IANA timezone (e.g. Asia/Dhaka -> bn, Asia/Tokyo -> ja)
+  const cleanTz = timeZone.trim();
+  if (cleanTz && TIMEZONE_TO_LANGUAGE[cleanTz]) {
+    return TIMEZONE_TO_LANGUAGE[cleanTz];
+  }
+
+  return 'en';
+}
+
+/**
+ * Returns a non-colliding default [Language A, Language B] pair for first-time visitors.
+ * Non-English users get their local language paired with English; English users pair with Japanese.
+ */
+export function detectDefaultLanguagePair(options?: LocaleDetectionOptions): {
+  sourceLang: string;
+  targetLang: string;
+} {
+  const sourceLang = detectDefaultLanguageCode(options);
+  const targetLang = sourceLang === 'en' ? 'ja' : 'en';
+  return { sourceLang, targetLang };
+}

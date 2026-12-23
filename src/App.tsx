@@ -8,6 +8,7 @@ import { HopeTheoryFooter } from './components/BrandMark';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { InterpreterView } from './components/InterpreterView';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { QuickMicView } from './components/QuickMicView';
 import { MobileBottomNav, TopBar, type AppTab } from './components/TopBar';
 
 const OfflinePacksView = lazy(() =>
@@ -19,7 +20,11 @@ import {
   swapLanguagePair,
   type ConversationTurn,
 } from './utils/interpreterState';
-import type { VoicePreset } from './utils/languages';
+import {
+  detectDefaultLanguagePair,
+  isSupportedLanguageCode,
+  type VoicePreset,
+} from './utils/languages';
 import { OFFLINE_MODE_STORAGE_KEY, OFFLINE_PACK_STORAGE_KEY } from './utils/offlinePacks';
 import {
   DELAY_PRESET_STORAGE_KEY,
@@ -34,8 +39,8 @@ import {
   type ThemeMode,
 } from './utils/theme';
 
-const SOURCE_LANG_KEY = 'verba_source_lang';
-const TARGET_LANG_KEY = 'verba_target_lang';
+const SOURCE_LANG_KEY = 'verba_source_lang_v2';
+const TARGET_LANG_KEY = 'verba_target_lang_v2';
 const VOICE_PRESET_KEY = 'verba_voice_preset';
 
 function readLocalJson<T>(key: string, fallback: T): T {
@@ -56,10 +61,38 @@ function readLocalString(key: string, fallback: string): string {
   }
 }
 
+function readInitialLanguagePair(): { sourceLang: string; targetLang: string } {
+  const detected = detectDefaultLanguagePair();
+  try {
+    const savedSource = window.localStorage.getItem(SOURCE_LANG_KEY);
+    const savedTarget = window.localStorage.getItem(TARGET_LANG_KEY);
+    const sourceLang =
+      savedSource && isSupportedLanguageCode(savedSource) ? savedSource : detected.sourceLang;
+    let targetLang =
+      savedTarget && isSupportedLanguageCode(savedTarget) ? savedTarget : detected.targetLang;
+    if (targetLang === sourceLang) {
+      targetLang = sourceLang === 'en' ? 'ja' : 'en';
+    }
+    return { sourceLang, targetLang };
+  } catch {
+    return detected;
+  }
+}
+
+function persistLanguagePair(sourceLang: string, targetLang: string): void {
+  try {
+    window.localStorage.setItem(SOURCE_LANG_KEY, sourceLang);
+    window.localStorage.setItem(TARGET_LANG_KEY, targetLang);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function VerbaApp() {
-  const [activeTab, setActiveTab] = useState<AppTab>('interpret');
-  const [sourceLang, setSourceLang] = useState(() => readLocalString(SOURCE_LANG_KEY, 'en'));
-  const [targetLang, setTargetLang] = useState(() => readLocalString(TARGET_LANG_KEY, 'ja'));
+  const [activeTab, setActiveTab] = useState<AppTab>('speak');
+  const [initialPair] = useState(() => readInitialLanguagePair());
+  const [sourceLang, setSourceLang] = useState(initialPair.sourceLang);
+  const [targetLang, setTargetLang] = useState(initialPair.targetLang);
   const [voicePreset, setVoicePreset] = useState<VoicePreset>(
     () => readLocalString(VOICE_PRESET_KEY, 'mirror') as VoicePreset,
   );
@@ -85,15 +118,13 @@ function VerbaApp() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(SOURCE_LANG_KEY, sourceLang);
-      window.localStorage.setItem(TARGET_LANG_KEY, targetLang);
       window.localStorage.setItem(VOICE_PRESET_KEY, voicePreset);
       window.localStorage.setItem(DELAY_PRESET_STORAGE_KEY, delayPreset);
       window.localStorage.setItem(HAPTICS_STORAGE_KEY, JSON.stringify(hapticsEnabled));
     } catch {
       // Ignore storage errors
     }
-  }, [sourceLang, targetLang, voicePreset, delayPreset, hapticsEnabled]);
+  }, [voicePreset, delayPreset, hapticsEnabled]);
 
   useEffect(() => {
     try {
@@ -131,10 +162,25 @@ function VerbaApp() {
     };
   }, []);
 
+  const handleChangeSourceLang = (code: string) => {
+    const nextTarget = code === targetLang ? sourceLang : targetLang;
+    setSourceLang(code);
+    if (nextTarget !== targetLang) setTargetLang(nextTarget);
+    persistLanguagePair(code, nextTarget);
+  };
+
+  const handleChangeTargetLang = (code: string) => {
+    const nextSource = code === sourceLang ? targetLang : sourceLang;
+    if (nextSource !== sourceLang) setSourceLang(nextSource);
+    setTargetLang(code);
+    persistLanguagePair(nextSource, code);
+  };
+
   const handleSwapLanguages = () => {
     const [nextSource, nextTarget] = swapLanguagePair(sourceLang, targetLang);
     setSourceLang(nextSource);
     setTargetLang(nextTarget);
+    persistLanguagePair(nextSource, nextTarget);
   };
 
   return (
@@ -148,6 +194,24 @@ function VerbaApp() {
       />
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-6 pb-20 md:pb-10">
+        {activeTab === 'speak' && (
+          <QuickMicView
+            sourceLang={sourceLang}
+            targetLang={targetLang}
+            voicePreset={voicePreset}
+            delayPreset={delayPreset}
+            hapticsEnabled={hapticsEnabled}
+            offlineMode={offlineMode}
+            deviceOnline={deviceOnline}
+            onChangeSourceLang={handleChangeSourceLang}
+            onChangeTargetLang={handleChangeTargetLang}
+            onSwapLanguages={handleSwapLanguages}
+            onOpenInterpret={() => setActiveTab('interpret')}
+            onOpenOfflinePacks={() => setActiveTab('offline')}
+            onAppendTurn={(turn) => setTurns((prev) => [...prev, turn])}
+          />
+        )}
+
         {activeTab === 'interpret' && (
           <InterpreterView
             sourceLang={sourceLang}
@@ -160,8 +224,8 @@ function VerbaApp() {
             deviceOnline={deviceOnline}
             downloadedCodes={downloadedCodes}
             turns={turns}
-            onChangeSourceLang={setSourceLang}
-            onChangeTargetLang={setTargetLang}
+            onChangeSourceLang={handleChangeSourceLang}
+            onChangeTargetLang={handleChangeTargetLang}
             onSwapLanguages={handleSwapLanguages}
             onChangeVoicePreset={setVoicePreset}
             onChangeDelayPreset={setDelayPreset}
