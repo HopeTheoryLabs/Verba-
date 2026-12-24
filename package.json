@@ -11,7 +11,7 @@
     "start": "tsx server.ts",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "tsx --test src/utils/*.test.ts",
+    "test": "tsx --test src/utils/*.test.ts src/server/*.test.ts",
     "lint": "tsc --noEmit",
     "check": "npm run lint && npm test && npm run build",
     "clean": "rm -rf dist dev-dist server.js"

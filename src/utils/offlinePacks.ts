@@ -727,24 +727,87 @@ function tokenize(text: string): string[] {
   return normalized.split(' ').filter((w) => w.length >= 2);
 }
 
+const NEGATION_TOKENS = new Set([
+  'no',
+  'not',
+  'never',
+  'without',
+  'none',
+  'dont',
+  "don't",
+  'doesnt',
+  "doesn't",
+  'didnt',
+  "didn't",
+  'isnt',
+  "isn't",
+  'arent',
+  "aren't",
+  'cant',
+  "can't",
+  'cannot',
+  'wont',
+  "won't",
+  'neither',
+  'nor',
+  'nunca',
+  'sin',
+  'pas',
+  'jamais',
+  'sans',
+  'nicht',
+  'kein',
+  'keine',
+  'nie',
+  'না',
+  'নেই',
+  'নয়',
+  'নই',
+  'নি',
+  'لا',
+  'ليس',
+  'بدون',
+]);
+
+const CJK_NEGATION_PATTERN = /(ない|ません|不要|不|没|無|无)/;
+
+function hasNegation(text: string): boolean {
+  const normalized = normalizeForMatch(text);
+  if (!normalized) return false;
+  if (CJK_NEGATION_PATTERN.test(normalized)) return true;
+  const words = normalized.split(' ');
+  return words.some((w) => NEGATION_TOKENS.has(w));
+}
+
+function hasPolarityMismatch(queryText: string, candidateText: string): boolean {
+  return hasNegation(queryText) !== hasNegation(candidateText);
+}
+
 function scoreEntryMatch(queryText: string, candidateText: string, keywords: string[]): number {
   const qNorm = normalizeForMatch(queryText);
   const cNorm = normalizeForMatch(candidateText);
   if (!qNorm) return 0;
   if (qNorm === cNorm) return 1;
-  if (cNorm.includes(qNorm) || qNorm.includes(cNorm)) return 0.88;
+
+  // Safety guard: never match a negated query to a positive phrasebook entry (or vice versa)
+  if (hasPolarityMismatch(qNorm, cNorm)) return 0;
+
+  if (cNorm.includes(qNorm) && qNorm.length >= 6) return 0.9;
+  if (qNorm.includes(cNorm) && cNorm.length >= 6) return 0.86;
 
   const qTokens = tokenize(qNorm);
   if (qTokens.length === 0) return 0;
 
-  const cTokenSet = new Set([...tokenize(cNorm), ...keywords.map((k) => k.toLowerCase())]);
+  const cTokens = tokenize(cNorm);
+  const cTokenSet = new Set([...cTokens, ...keywords.map((k) => k.toLowerCase())]);
   let hits = 0;
   for (const token of qTokens) {
     if (cTokenSet.has(token)) {
       hits += 1;
-    } else {
+    } else if (token.length >= 4) {
       for (const kw of keywords) {
-        if (kw.toLowerCase().includes(token) || token.includes(kw.toLowerCase())) {
+        const kwLower = kw.toLowerCase();
+        if (kwLower.length >= 4 && (kwLower.includes(token) || token.includes(kwLower))) {
           hits += 0.85;
           break;
         }
@@ -752,9 +815,19 @@ function scoreEntryMatch(queryText: string, candidateText: string, keywords: str
     }
   }
   const precision = hits / qTokens.length;
-  const keywordHits = keywords.filter((kw) => qNorm.includes(kw.toLowerCase())).length;
-  const bonus = Math.min(0.35, keywordHits * 0.2);
-  return Math.min(0.95, precision * 0.75 + bonus);
+  // Require meaningful lexical overlap so unrelated sentences with one keyword never hijack medical/emergency entries
+  if (precision < 0.45) return 0;
+
+  const keywordHits = keywords.filter((kw) => {
+    const kwLower = kw.toLowerCase();
+    return kwLower.length >= 3 && qNorm.includes(kwLower);
+  }).length;
+  const bonus = Math.min(0.28, keywordHits * 0.14);
+  return Math.min(0.95, precision * 0.72 + bonus);
+}
+
+function minThresholdForCategory(category: OfflinePackCategory): number {
+  return category === 'medical' || category === 'emergency' ? 0.58 : 0.5;
 }
 
 export function translateOffline(params: {
@@ -789,17 +862,20 @@ export function translateOffline(params: {
     let best: { entry: OfflinePhraseEntry; score: number } | null = null;
     for (const entry of pack.entries) {
       const score = scoreEntryMatch(clean, entry.english, entry.keywords);
-      if (score >= 0.32 && (!best || score > best.score)) {
+      if (score >= minThresholdForCategory(entry.category) && (!best || score > best.score)) {
         best = { entry, score };
       }
     }
     if (!best) return null;
+    const isApprox = best.score < 0.99;
     return {
       translatedText: best.entry.translated,
       pronunciation: best.entry.pronunciation,
       matchedSource: best.entry.english,
       category: best.entry.category,
-      note: best.entry.note,
+      note: isApprox
+        ? `Offline phrasebook match for "${best.entry.english}". ${best.entry.note}`
+        : best.entry.note,
       confidence: Number(best.score.toFixed(2)),
       usedPackCodes: [tgt],
     };
@@ -814,17 +890,20 @@ export function translateOffline(params: {
       const sTranslated = scoreEntryMatch(clean, entry.translated, []);
       const sPron = scoreEntryMatch(clean, entry.pronunciation, []);
       const score = Math.max(sTranslated, sPron);
-      if (score >= 0.32 && (!best || score > best.score)) {
+      if (score >= minThresholdForCategory(entry.category) && (!best || score > best.score)) {
         best = { entry, score };
       }
     }
     if (!best) return null;
+    const isApprox = best.score < 0.99;
     return {
       translatedText: best.entry.english,
       pronunciation: '',
       matchedSource: best.entry.translated,
       category: best.entry.category,
-      note: best.entry.note,
+      note: isApprox
+        ? `Offline phrasebook match for "${best.entry.translated}". ${best.entry.note}`
+        : best.entry.note,
       confidence: Number(best.score.toFixed(2)),
       usedPackCodes: [src],
     };
@@ -841,19 +920,22 @@ export function translateOffline(params: {
         scoreEntryMatch(clean, entry.translated, []),
         scoreEntryMatch(clean, entry.pronunciation, []),
       );
-      if (score >= 0.32 && (!bestSrc || score > bestSrc.score)) {
+      if (score >= minThresholdForCategory(entry.category) && (!bestSrc || score > bestSrc.score)) {
         bestSrc = { entry, score };
       }
     }
     if (!bestSrc) return null;
     const pivotMatch = tgtPack.entries.find((e) => e.english === bestSrc!.entry.english);
     if (!pivotMatch) return null;
+    const isApprox = bestSrc.score < 0.99;
     return {
       translatedText: pivotMatch.translated,
       pronunciation: pivotMatch.pronunciation,
       matchedSource: bestSrc.entry.translated,
       category: pivotMatch.category,
-      note: pivotMatch.note,
+      note: isApprox
+        ? `Offline phrasebook match for "${bestSrc.entry.translated}". ${pivotMatch.note}`
+        : pivotMatch.note,
       confidence: Number(bestSrc.score.toFixed(2)),
       usedPackCodes: [src, tgt],
     };
@@ -919,4 +1001,99 @@ export function generateWaveBarHeights(
     bars.push(Number(Math.min(1, Math.max(0.18, dynamicHeight)).toFixed(3)));
   }
   return bars;
+}
+
+export interface DynamicQuickPhrase {
+  id: string;
+  sourceLang: string;
+  targetLang: string;
+  sourceText: string;
+  translatedText: string;
+  culturalNote: string;
+}
+
+/**
+ * Generates up to 6 one-tap everyday bilingual phrases dynamically synced to the active
+ * Language A <-> Language B pair using curated offline packs (directly or via English pivot).
+ */
+export function getQuickPhrasesForPair(
+  sourceLang: string,
+  targetLang: string,
+  maxItems = 6,
+): DynamicQuickPhrase[] {
+  const src = sourceLang.trim().toLowerCase().split('-')[0];
+  const tgt = targetLang.trim().toLowerCase().split('-')[0];
+
+  const srcPack = src === 'en' ? null : getOfflinePackByLang(src);
+  const tgtPack = tgt === 'en' ? null : getOfflinePackByLang(tgt);
+
+  const pickOrder = ['dining', 'transit', 'hotel', 'medical', 'emergency'] as const;
+  const pickEntries = (entries: OfflinePhraseEntry[]) => {
+    const selected: OfflinePhraseEntry[] = [];
+    for (const cat of pickOrder) {
+      const first = entries.find((e) => e.category === cat && !selected.includes(e));
+      if (first) selected.push(first);
+    }
+    for (const entry of entries) {
+      if (selected.length >= maxItems) break;
+      if (!selected.includes(entry)) selected.push(entry);
+    }
+    return selected.slice(0, maxItems);
+  };
+
+  // Case 1: English -> Target pack
+  if (src === 'en' && tgtPack) {
+    return pickEntries(tgtPack.entries).map((entry) => ({
+      id: `dyn_${src}_${tgt}_${entry.id}`,
+      sourceLang: 'en',
+      targetLang: tgt,
+      sourceText: entry.english,
+      translatedText: entry.translated,
+      culturalNote: entry.pronunciation || entry.note,
+    }));
+  }
+
+  // Case 2: Source pack -> English (e.g. Bengali -> English)
+  if (tgt === 'en' && srcPack) {
+    return pickEntries(srcPack.entries).map((entry) => ({
+      id: `dyn_${src}_${tgt}_${entry.id}`,
+      sourceLang: src,
+      targetLang: 'en',
+      sourceText: entry.translated,
+      translatedText: entry.english,
+      culturalNote: entry.note,
+    }));
+  }
+
+  // Case 3: Both non-English packs available (e.g. Bengali -> Arabic, Bengali -> Japanese, Bengali -> Chinese)
+  if (srcPack && tgtPack) {
+    const paired: DynamicQuickPhrase[] = [];
+    for (const srcEntry of pickEntries(srcPack.entries)) {
+      const tgtEntry = tgtPack.entries.find((e) => e.english === srcEntry.english);
+      if (!tgtEntry) continue;
+      paired.push({
+        id: `dyn_${src}_${tgt}_${srcEntry.id}`,
+        sourceLang: src,
+        targetLang: tgt,
+        sourceText: srcEntry.translated,
+        translatedText: tgtEntry.translated,
+        culturalNote: tgtEntry.pronunciation || tgtEntry.note,
+      });
+    }
+    if (paired.length > 0) return paired.slice(0, maxItems);
+  }
+
+  // Fallback: greeting pair from TRAVEL_LANGUAGES metadata
+  const langA = getLanguageByCode(src);
+  const langB = getLanguageByCode(tgt);
+  return [
+    {
+      id: `dyn_greet_${src}_${tgt}`,
+      sourceLang: src,
+      targetLang: tgt,
+      sourceText: langA.sampleGreeting,
+      translatedText: langB.sampleGreeting,
+      culturalNote: `${langA.name} ↔ ${langB.name} everyday greeting`,
+    },
+  ];
 }

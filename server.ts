@@ -1,9 +1,15 @@
 import 'dotenv/config';
-import express from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
+import {
+  extractBearerToken,
+  verifyFirebaseIdToken,
+  WsTicketStore,
+  type VerifiedFirebaseUser,
+} from './src/server/auth.ts';
 import {
   buildLiveTranslateConfig,
   liveAi,
@@ -11,16 +17,22 @@ import {
   synthesizeTravelSpeech,
   type LiveServerMessage,
 } from './src/server/gemini.ts';
+import { ConcurrentSessionTracker, SlidingWindowRateLimiter } from './src/server/rateLimit.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const STARTED_AT = Date.now();
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
+interface AuthenticatedRequest extends Request {
+  user?: VerifiedFirebaseUser;
+}
+
 const app = express();
+app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
 app.use((_req, res, next) => {
@@ -30,6 +42,22 @@ app.use((_req, res, next) => {
   next();
 });
 
+const translateLimiter = new SlidingWindowRateLimiter({ maxRequests: 30, windowMs: 60_000 });
+const ttsLimiter = new SlidingWindowRateLimiter({ maxRequests: 40, windowMs: 60_000 });
+const ticketLimiter = new SlidingWindowRateLimiter({ maxRequests: 15, windowMs: 60_000 });
+const ipLimiter = new SlidingWindowRateLimiter({ maxRequests: 90, windowMs: 60_000 });
+const wsTickets = new WsTicketStore({ ttlMs: 30_000, maxTickets: 500 });
+const wsSessions = new ConcurrentSessionTracker({ maxPerUser: 2, maxGlobal: 50 });
+
+const cleanupTimer = setInterval(() => {
+  translateLimiter.prune();
+  ttsLimiter.prune();
+  ticketLimiter.prune();
+  ipLimiter.prune();
+  wsTickets.prune();
+}, 60_000);
+cleanupTimer.unref();
+
 function getErrorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Unexpected server error.';
 }
@@ -38,6 +66,60 @@ function sendWsJson(ws: WebSocket, payload: Record<string, unknown>): void {
   if (ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(payload));
   }
+}
+
+function getClientIp(req: Request): string {
+  return req.ip || req.socket.remoteAddress || 'unknown';
+}
+
+async function requireFirebaseAuth(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const ipCheck = ipLimiter.check(`ip:${getClientIp(req)}`);
+  if (!ipCheck.allowed) {
+    res.setHeader('Retry-After', String(ipCheck.retryAfterSec));
+    res.status(429).json({
+      error: `Too many requests. Please wait ${ipCheck.retryAfterSec}s and try again.`,
+      retryAfterSec: ipCheck.retryAfterSec,
+    });
+    return;
+  }
+
+  const token = extractBearerToken(req.headers.authorization);
+  if (!token) {
+    res.status(401).json({ error: 'Please sign in with Google to use live translation.' });
+    return;
+  }
+
+  try {
+    req.user = await verifyFirebaseIdToken(token);
+    next();
+  } catch (err) {
+    res.status(401).json({ error: getErrorMessage(err) });
+  }
+}
+
+function enforceUserRateLimit(limiter: SlidingWindowRateLimiter) {
+  return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
+    const uid = req.user?.uid;
+    if (!uid) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    const result = limiter.check(`uid:${uid}`);
+    if (!result.allowed) {
+      res.setHeader('Retry-After', String(result.retryAfterSec));
+      res.status(429).json({
+        error: `Rate limit reached. Please wait ${result.retryAfterSec}s before trying again.`,
+        retryAfterSec: result.retryAfterSec,
+      });
+      return;
+    }
+    res.setHeader('X-RateLimit-Remaining', String(result.remaining));
+    next();
+  };
 }
 
 app.get('/healthz', (_req, res) => {
@@ -52,64 +134,90 @@ app.get('/healthz', (_req, res) => {
   });
 });
 
-app.post('/api/translate/quick', async (req, res) => {
-  try {
-    const { text, sourceLangName, targetLangName } = (req.body ?? {}) as {
-      text?: unknown;
-      sourceLangName?: unknown;
-      targetLangName?: unknown;
-    };
-    if (typeof text !== 'string' || !text.trim()) {
-      res.status(400).json({ error: 'Please enter text to translate.' });
-      return;
-    }
-    if (text.length > 1500) {
-      res.status(400).json({ error: 'Text exceeds maximum length of 1,500 characters.' });
-      return;
-    }
+app.post(
+  '/api/ws-ticket',
+  requireFirebaseAuth,
+  enforceUserRateLimit(ticketLimiter),
+  (req: AuthenticatedRequest, res: Response) => {
+    const uid = req.user!.uid;
+    const ticket = wsTickets.issue(uid);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ticket, expiresInSec: 30 });
+  },
+);
 
-    const result = await quickTranslateText({
-      text: text.trim(),
-      sourceLangName:
-        typeof sourceLangName === 'string' && sourceLangName.trim()
-          ? sourceLangName.trim().slice(0, 40)
-          : 'Auto-detect',
-      targetLangName:
-        typeof targetLangName === 'string' && targetLangName.trim()
-          ? targetLangName.trim().slice(0, 40)
-          : 'English',
-    });
-    res.json(result);
-  } catch (err) {
-    res.status(502).json({ error: getErrorMessage(err) });
-  }
-});
+app.post(
+  '/api/translate/quick',
+  requireFirebaseAuth,
+  enforceUserRateLimit(translateLimiter),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { text, sourceLangName, targetLangName } = (req.body ?? {}) as {
+        text?: unknown;
+        sourceLangName?: unknown;
+        targetLangName?: unknown;
+      };
+      if (typeof text !== 'string' || !text.trim()) {
+        res.status(400).json({ error: 'Please enter text to translate.' });
+        return;
+      }
+      if (text.length > 1500) {
+        res.status(400).json({ error: 'Text exceeds maximum length of 1,500 characters.' });
+        return;
+      }
 
-app.post('/api/tts', async (req, res) => {
-  try {
-    const { text, bcp47, voice } = (req.body ?? {}) as {
-      text?: unknown;
-      bcp47?: unknown;
-      voice?: unknown;
-    };
-    if (typeof text !== 'string' || !text.trim()) {
-      res.status(400).json({ error: 'Text is required for speech playback.' });
-      return;
+      const result = await quickTranslateText({
+        text: text.trim(),
+        sourceLangName:
+          typeof sourceLangName === 'string' && sourceLangName.trim()
+            ? sourceLangName.trim().slice(0, 40)
+            : 'Auto-detect',
+        targetLangName:
+          typeof targetLangName === 'string' && targetLangName.trim()
+            ? targetLangName.trim().slice(0, 40)
+            : 'English',
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(502).json({ error: getErrorMessage(err) });
     }
-    const result = await synthesizeTravelSpeech({
-      text: text.trim().slice(0, 800),
-      bcp47: typeof bcp47 === 'string' && bcp47.trim() ? bcp47.trim() : 'en-US',
-      voice: typeof voice === 'string' ? voice.trim() : undefined,
-    });
-    res.json(result);
-  } catch (err) {
-    res.status(502).json({ error: getErrorMessage(err) });
-  }
-});
+  },
+);
 
-async function handleLiveTranslateWs(clientWs: WebSocket, searchParams: URLSearchParams) {
-  const sourceLang = searchParams.get('sourceLang')?.trim().slice(0, 10) || 'en';
-  const targetLang = searchParams.get('targetLang')?.trim().slice(0, 10) || 'ja';
+app.post(
+  '/api/tts',
+  requireFirebaseAuth,
+  enforceUserRateLimit(ttsLimiter),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { text, bcp47, voice } = (req.body ?? {}) as {
+        text?: unknown;
+        bcp47?: unknown;
+        voice?: unknown;
+      };
+      if (typeof text !== 'string' || !text.trim()) {
+        res.status(400).json({ error: 'Text is required for speech playback.' });
+        return;
+      }
+      const result = await synthesizeTravelSpeech({
+        text: text.trim().slice(0, 800),
+        bcp47: typeof bcp47 === 'string' && bcp47.trim() ? bcp47.trim() : 'en-US',
+        voice: typeof voice === 'string' ? voice.trim() : undefined,
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(502).json({ error: getErrorMessage(err) });
+    }
+  },
+);
+
+async function handleLiveTranslateWs(
+  clientWs: WebSocket,
+  searchParams: URLSearchParams,
+  uid: string,
+) {
+  const sourceLang = searchParams.get('sourceLang')?.trim().slice(0, 10) || 'bn';
+  const targetLang = searchParams.get('targetLang')?.trim().slice(0, 10) || 'en';
   const sourceLangName = searchParams.get('sourceLangName')?.trim().slice(0, 40) || undefined;
   const targetLangName = searchParams.get('targetLangName')?.trim().slice(0, 40) || undefined;
   const autoDetect = searchParams.get('autoDetect') === '1';
@@ -132,8 +240,17 @@ async function handleLiveTranslateWs(clientWs: WebSocket, searchParams: URLSearc
 
   let session: Awaited<ReturnType<typeof liveAi.live.connect>> | null = null;
   let closed = false;
+  let released = false;
+
+  const releaseSessionSlot = () => {
+    if (!released) {
+      released = true;
+      wsSessions.release(uid);
+    }
+  };
 
   const cleanup = () => {
+    releaseSessionSlot();
     try {
       session?.close();
     } catch {
@@ -192,6 +309,7 @@ async function handleLiveTranslateWs(clientWs: WebSocket, searchParams: URLSearc
           sendWsJson(clientWs, { type: 'error', message: getErrorMessage(err) });
         },
         onclose: () => {
+          releaseSessionSlot();
           if (!closed && clientWs.readyState === WebSocket.OPEN) {
             closed = true;
             sendWsJson(clientWs, { type: 'closed' });
@@ -202,6 +320,7 @@ async function handleLiveTranslateWs(clientWs: WebSocket, searchParams: URLSearc
     });
   } catch (err) {
     closed = true;
+    releaseSessionSlot();
     sendWsJson(clientWs, { type: 'error', message: getErrorMessage(err) });
     clientWs.close(1011, 'Upstream connect failed');
     return;
@@ -225,7 +344,10 @@ async function handleLiveTranslateWs(clientWs: WebSocket, searchParams: URLSearc
   });
 
   clientWs.on('close', () => {
-    if (closed) return;
+    if (closed) {
+      releaseSessionSlot();
+      return;
+    }
     closed = true;
     cleanup();
   });
@@ -267,12 +389,26 @@ async function startServer() {
       return;
     }
 
+    const uid = wsTickets.consume(url.searchParams.get('ticket'));
+    if (!uid) {
+      socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    const slot = wsSessions.acquire(uid);
+    if (!slot.allowed) {
+      socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
     wss.handleUpgrade(request, socket, head, (ws) => {
       aliveSockets.add(ws);
       ws.on('pong', () => {
         aliveSockets.add(ws);
       });
-      void handleLiveTranslateWs(ws, url.searchParams);
+      void handleLiveTranslateWs(ws, url.searchParams, uid);
     });
   });
 
@@ -325,6 +461,7 @@ async function startServer() {
   const shutdown = (signal: string) => {
     console.log(`Received ${signal}, shutting down Verba server cleanly...`);
     clearInterval(heartbeat);
+    clearInterval(cleanupTimer);
     for (const client of wss.clients) {
       client.close(1001, 'Server shutting down');
     }

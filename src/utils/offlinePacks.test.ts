@@ -6,6 +6,7 @@ import {
   generateWaveBarHeights,
   getDownloadedPackEntries,
   getOfflinePackByLang,
+  getQuickPhrasesForPair,
   OFFLINE_LANGUAGE_PACKS,
   translateOffline,
 } from './offlinePacks';
@@ -120,4 +121,53 @@ test('Bengali is supported across language lookup, offline medical translation, 
   assert.ok(bnToJa);
   assert.match(bnToJa.translatedText, /医者/);
   assert.deepEqual(bnToJa.usedPackCodes, ['bn', 'ja']);
+});
+
+test('translateOffline rejects negated medical/allergy queries to prevent dangerous opposite-meaning matches', () => {
+  const negatedAllergy = translateOffline({
+    text: 'I do not have a peanut allergy',
+    sourceLang: 'en',
+    targetLang: 'ja',
+    downloadedCodes: ['ja'],
+  });
+  assert.equal(negatedAllergy, null);
+
+  const negatedAmbulance = translateOffline({
+    text: 'Do not call an ambulance',
+    sourceLang: 'en',
+    targetLang: 'bn',
+    downloadedCodes: ['bn'],
+  });
+  assert.equal(negatedAmbulance, null);
+
+  const negatedBengali = translateOffline({
+    text: 'আমার ডাক্তার দরকার না',
+    sourceLang: 'bn',
+    targetLang: 'en',
+    downloadedCodes: ['bn'],
+  });
+  assert.equal(negatedBengali, null);
+
+  const unrelatedSentence = translateOffline({
+    text: 'I enjoyed reading a novel about trains in the quiet park yesterday',
+    sourceLang: 'en',
+    targetLang: 'ja',
+    downloadedCodes: ['ja'],
+  });
+  assert.equal(unrelatedSentence, null);
+});
+
+test('getQuickPhrasesForPair syncs phrases dynamically to Bengali <-> English and Bengali <-> Japanese', () => {
+  const bnEn = getQuickPhrasesForPair('bn', 'en', 5);
+  assert.equal(bnEn.length, 5);
+  assert.equal(bnEn[0].sourceLang, 'bn');
+  assert.equal(bnEn[0].targetLang, 'en');
+  assert.match(bnEn[0].sourceText, /[\u0980-\u09FF]/);
+
+  const bnJa = getQuickPhrasesForPair('bn', 'ja', 5);
+  assert.ok(bnJa.length >= 3);
+  assert.equal(bnJa[0].sourceLang, 'bn');
+  assert.equal(bnJa[0].targetLang, 'ja');
+  assert.match(bnJa[0].sourceText, /[\u0980-\u09FF]/);
+  assert.match(bnJa[0].translatedText, /[\u3040-\u30FF\u4E00-\u9FFF]/);
 });

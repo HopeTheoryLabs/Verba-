@@ -54,16 +54,16 @@ test('resolves respective default languages for international countries via loca
   assert.equal(detectDefaultLanguageCode({ locales: ['en-US'], timeZone: 'Asia/Jakarta' }), 'id');
 });
 
-test('falls back to English -> Japanese for English-speaking regions', () => {
+test('defaults to Bengali -> English when no other non-English country locale is matched', () => {
   assert.deepEqual(
     detectDefaultLanguagePair({ locales: ['en-US'], timeZone: 'America/New_York' }),
     {
-      sourceLang: 'en',
-      targetLang: 'ja',
+      sourceLang: 'bn',
+      targetLang: 'en',
     },
   );
   assert.deepEqual(detectDefaultLanguagePair({ locales: ['en-GB'], timeZone: 'Europe/London' }), {
-    sourceLang: 'en',
-    targetLang: 'ja',
+    sourceLang: 'bn',
+    targetLang: 'en',
   });
 });

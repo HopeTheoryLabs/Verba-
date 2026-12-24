@@ -11,6 +11,7 @@ import {
   type SpeechGateSnapshot,
   type TranslationDelayPreset,
 } from '../utils/speechTurnGate';
+import { authPostJson } from './apiClient';
 
 export interface LiveSessionParams {
   sourceLang: string;
@@ -135,7 +136,7 @@ export class LiveAudioBridge {
 
     await this.setupInputCapture(inputCtx, stream);
     this.resetIdleTimer();
-    this.openSocket(false);
+    await this.openSocket(false);
   }
 
   setMuted(muted: boolean): void {
@@ -230,10 +231,29 @@ export class LiveAudioBridge {
     processor.connect(inputCtx.destination);
   }
 
-  private openSocket(isReconnect: boolean): void {
+  private async openSocket(isReconnect: boolean): Promise<void> {
+    if (this.stopped || !this.sessionParams) return;
+
+    let ticket: string;
+    try {
+      const ticketRes = await authPostJson<{ ticket: string }>('/api/ws-ticket', {});
+      ticket = ticketRes.ticket;
+    } catch (err) {
+      this.stopped = true;
+      this.cleanupAudioOnly();
+      const message =
+        err instanceof Error ? err.message : 'Sign in with Google to start live audio translation.';
+      if (isReconnect) {
+        this.callbacks.onError?.(message);
+        return;
+      }
+      throw new Error(message);
+    }
+
     if (this.stopped || !this.sessionParams) return;
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const qs = new URLSearchParams({
+      ticket,
       sourceLang: this.sessionParams.sourceLang,
       targetLang: this.sessionParams.targetLang,
     });
@@ -353,7 +373,7 @@ export class LiveAudioBridge {
 
     this.reconnectTimer = window.setTimeout(() => {
       if (!this.stopped) {
-        this.openSocket(true);
+        void this.openSocket(true);
       }
     }, Math.min(2500, 600 * this.reconnectAttempts));
   }
@@ -552,22 +572,11 @@ export async function playTravelTts(params: {
   }
 
   try {
-    const response = await fetch('/api/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: params.text,
-        bcp47: params.bcp47,
-        voice: params.voice,
-      }),
+    const data = await authPostJson<{ audioBase64: string; mimeType: string }>('/api/tts', {
+      text: params.text,
+      bcp47: params.bcp47,
+      voice: params.voice,
     });
-
-    if (!response.ok) {
-      const errBody = (await response.json().catch(() => ({}))) as { error?: string };
-      throw new Error(errBody.error || 'Could not generate spoken audio.');
-    }
-
-    const data = (await response.json()) as { audioBase64: string; mimeType: string };
     const audio = new Audio(`data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`);
     activeAudioEl = audio;
     params.onStart?.();

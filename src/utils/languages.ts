@@ -255,12 +255,13 @@ export function detectDefaultLanguageCode(options?: LocaleDetectionOptions): str
     return TIMEZONE_TO_LANGUAGE[cleanTz];
   }
 
-  return 'en';
+  // 5. Default fallback to Bengali as Verba's primary Language A
+  return 'bn';
 }
 
 /**
  * Returns a non-colliding default [Language A, Language B] pair for first-time visitors.
- * Non-English users get their local language paired with English; English users pair with Japanese.
+ * Defaults to Bengali (Language A) paired with English (Language B).
  */
 export function detectDefaultLanguagePair(options?: LocaleDetectionOptions): {
   sourceLang: string;
@@ -270,3 +271,16 @@ export function detectDefaultLanguagePair(options?: LocaleDetectionOptions): {
   const targetLang = sourceLang === 'en' ? 'ja' : 'en';
   return { sourceLang, targetLang };
 }
+
+export interface QuickPairShortcut {
+  code: string;
+  label: string;
+  nativeLabel: string;
+}
+
+export const QUICK_PAIR_SHORTCUTS: readonly QuickPairShortcut[] = [
+  { code: 'en', label: 'English', nativeLabel: 'EN' },
+  { code: 'zh', label: 'Chinese', nativeLabel: '中文' },
+  { code: 'ar', label: 'Arabic', nativeLabel: 'العربية' },
+  { code: 'ja', label: 'Japanese', nativeLabel: '日本語' },
+];

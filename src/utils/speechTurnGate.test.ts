@@ -129,3 +129,43 @@ test('createSilencePcm16Base64 generates valid non-empty zeroed PCM16 base64', (
   assert.equal(raw[0], 0);
   assert.equal(raw[raw.length - 1], 0);
 });
+
+test('SpeechTurnGate adapts noise floor in noisy rooms and commits cleanly when speaker pauses', () => {
+  const gate = new SpeechTurnGate({
+    preset: 'natural',
+    speechThreshold: 0.022,
+    minSpeechMs: 200,
+  });
+
+  // Calibrate to steady moderate-noisy cafe murmur (rms 0.020 -> rises cleanly)
+  for (let i = 0; i < 20; i++) {
+    gate.pushFrame(`amb_${i}`, 0.019, 100);
+  }
+  assert.equal(gate.getSnapshot().phase, 'listening');
+  assert.equal(gate.getSnapshot().ambientQuality, 'moderate');
+
+  // Now push ambient noise slightly higher (rms 0.036) which stays below adapted onset threshold
+  for (let i = 0; i < 20; i++) {
+    gate.pushFrame(`cafe_${i}`, 0.036, 100);
+  }
+  const adapted = gate.getSnapshot();
+  assert.equal(adapted.phase, 'listening');
+  assert.equal(adapted.ambientQuality, 'noisy');
+
+  // Active human speech clearly above noisy floor (rms 0.14 for 300ms)
+  gate.pushFrame('voice1', 0.14, 100);
+  gate.pushFrame('voice2', 0.15, 100);
+  const speaking = gate.pushFrame('voice3', 0.13, 100);
+  assert.equal(speaking.snapshot.phase, 'recording');
+
+  // Speaker stops while noisy cafe murmur continues at 0.036 -> gate detects pause and commits!
+  let committed = false;
+  for (let i = 0; i < 12; i++) {
+    const res = gate.pushFrame(`pause_cafe_${i}`, 0.036, 100);
+    if (res.commitTurn) {
+      committed = true;
+      break;
+    }
+  }
+  assert.equal(committed, true);
+});

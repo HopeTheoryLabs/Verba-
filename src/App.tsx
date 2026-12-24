@@ -3,23 +3,28 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { HopeTheoryFooter } from './components/BrandMark';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { InterpreterView } from './components/InterpreterView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { QuickMicView } from './components/QuickMicView';
 import { MobileBottomNav, TopBar, type AppTab } from './components/TopBar';
+import { auth, signInWithGoogle, signOutUser } from './lib/firebase';
+import {
+  clearConversationHistory,
+  loadRecentTurns,
+  loadUserPreferences,
+  saveConversationTurn,
+  saveUserPreferences,
+} from './lib/historyStore';
 
 const OfflinePacksView = lazy(() =>
   import('./components/OfflinePacksView').then((mod) => ({ default: mod.OfflinePacksView })),
 );
 import { HAPTICS_STORAGE_KEY } from './utils/haptics';
-import {
-  SEED_CONVERSATION_TURNS,
-  swapLanguagePair,
-  type ConversationTurn,
-} from './utils/interpreterState';
+import { swapLanguagePair, type ConversationTurn } from './utils/interpreterState';
 import {
   detectDefaultLanguagePair,
   isSupportedLanguageCode,
@@ -104,7 +109,12 @@ function VerbaApp() {
   );
   const [theme, setTheme] = useState<ThemeMode>(() => readInitialTheme());
   const [faceToFace, setFaceToFace] = useState(false);
-  const [turns, setTurns] = useState<ConversationTurn[]>(SEED_CONVERSATION_TURNS);
+  const [turns, setTurns] = useState<ConversationTurn[]>([]);
+
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const [downloadedCodes, setDownloadedCodes] = useState<string[]>(() =>
     readLocalJson<string[]>(OFFLINE_PACK_STORAGE_KEY, []),
@@ -115,6 +125,65 @@ function VerbaApp() {
   const [deviceOnline, setDeviceOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
+
+  const savedTurnIdsRef = useRef<Set<string>>(new Set());
+
+  // Subscribe to Firebase Auth readiness and hydrate cloud preferences + history once on sign-in
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+
+      if (!nextUser) {
+        savedTurnIdsRef.current.clear();
+        setTurns([]);
+        return;
+      }
+
+      const uid = nextUser.uid;
+      void (async () => {
+        try {
+          const [prefs, cloudTurns] = await Promise.all([
+            loadUserPreferences(uid),
+            loadRecentTurns(uid, 40),
+          ]);
+          if (prefs) {
+            setSourceLang(prefs.defaultSourceLang);
+            setTargetLang(
+              prefs.defaultTargetLang === prefs.defaultSourceLang
+                ? prefs.defaultSourceLang === 'en'
+                  ? 'ja'
+                  : 'en'
+                : prefs.defaultTargetLang,
+            );
+            setVoicePreset(prefs.voicePreset);
+            setDelayPreset(prefs.delayPreset);
+            setHapticsEnabled(prefs.hapticsEnabled);
+          }
+          savedTurnIdsRef.current = new Set(cloudTurns.map((t) => t.id));
+          setTurns(cloudTurns);
+        } catch {
+          // Structured error already logged by handleFirestoreError; keep local session usable
+        }
+      })();
+    });
+
+    return unsubscribe;
+  }, []);
+
+  // Persist finalized turns to Firestore once per turn ID
+  useEffect(() => {
+    const uid = user?.uid;
+    if (!uid) return;
+    for (const turn of turns) {
+      if (turn.isLiveDraft || savedTurnIdsRef.current.has(turn.id)) continue;
+      if (!turn.sourceText.trim() || !turn.translatedText.trim()) continue;
+      savedTurnIdsRef.current.add(turn.id);
+      void saveConversationTurn(uid, turn).catch(() => {
+        savedTurnIdsRef.current.delete(turn.id);
+      });
+    }
+  }, [turns, user]);
 
   useEffect(() => {
     try {
@@ -162,11 +231,56 @@ function VerbaApp() {
     };
   }, []);
 
+  const syncPreferencesToCloud = (next: {
+    defaultSourceLang: string;
+    defaultTargetLang: string;
+    voicePreset: VoicePreset;
+    delayPreset: TranslationDelayPreset;
+    hapticsEnabled: boolean;
+  }) => {
+    if (!user?.uid) return;
+    void saveUserPreferences(user.uid, next).catch(() => {
+      // Keep UI responsive even if offline
+    });
+  };
+
+  const handleSignIn = async () => {
+    if (signingIn) return;
+    setSigningIn(true);
+    setAuthError(null);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to complete Google sign-in.';
+      if (!msg.includes('popup-closed-by-user')) {
+        setAuthError(msg);
+      }
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAuthError(null);
+    try {
+      await signOutUser();
+    } catch {
+      setAuthError('Could not sign out right now.');
+    }
+  };
+
   const handleChangeSourceLang = (code: string) => {
     const nextTarget = code === targetLang ? sourceLang : targetLang;
     setSourceLang(code);
     if (nextTarget !== targetLang) setTargetLang(nextTarget);
     persistLanguagePair(code, nextTarget);
+    syncPreferencesToCloud({
+      defaultSourceLang: code,
+      defaultTargetLang: nextTarget,
+      voicePreset,
+      delayPreset,
+      hapticsEnabled,
+    });
   };
 
   const handleChangeTargetLang = (code: string) => {
@@ -174,6 +288,13 @@ function VerbaApp() {
     if (nextSource !== sourceLang) setSourceLang(nextSource);
     setTargetLang(code);
     persistLanguagePair(nextSource, code);
+    syncPreferencesToCloud({
+      defaultSourceLang: nextSource,
+      defaultTargetLang: code,
+      voicePreset,
+      delayPreset,
+      hapticsEnabled,
+    });
   };
 
   const handleSwapLanguages = () => {
@@ -181,7 +302,60 @@ function VerbaApp() {
     setSourceLang(nextSource);
     setTargetLang(nextTarget);
     persistLanguagePair(nextSource, nextTarget);
+    syncPreferencesToCloud({
+      defaultSourceLang: nextSource,
+      defaultTargetLang: nextTarget,
+      voicePreset,
+      delayPreset,
+      hapticsEnabled,
+    });
   };
+
+  const handleChangeVoicePreset = (nextVoice: VoicePreset) => {
+    setVoicePreset(nextVoice);
+    syncPreferencesToCloud({
+      defaultSourceLang: sourceLang,
+      defaultTargetLang: targetLang,
+      voicePreset: nextVoice,
+      delayPreset,
+      hapticsEnabled,
+    });
+  };
+
+  const handleChangeDelayPreset = (nextDelay: TranslationDelayPreset) => {
+    setDelayPreset(nextDelay);
+    syncPreferencesToCloud({
+      defaultSourceLang: sourceLang,
+      defaultTargetLang: targetLang,
+      voicePreset,
+      delayPreset: nextDelay,
+      hapticsEnabled,
+    });
+  };
+
+  const handleToggleHaptics = () => {
+    const nextHaptics = !hapticsEnabled;
+    setHapticsEnabled(nextHaptics);
+    syncPreferencesToCloud({
+      defaultSourceLang: sourceLang,
+      defaultTargetLang: targetLang,
+      voicePreset,
+      delayPreset,
+      hapticsEnabled: nextHaptics,
+    });
+  };
+
+  const handleClearHistory = () => {
+    setTurns([]);
+    savedTurnIdsRef.current.clear();
+    if (user?.uid) {
+      void clearConversationHistory(user.uid).catch(() => {
+        // Ignore if offline
+      });
+    }
+  };
+
+  const isAuthenticated = Boolean(user);
 
   return (
     <div className="min-h-screen bg-[#f7f8fa] dark:bg-[#070c16] text-[#0b1220] dark:text-slate-100 flex flex-col transition-colors">
@@ -191,9 +365,30 @@ function VerbaApp() {
         downloadedCount={downloadedCodes.length}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => toggleThemeMode(prev))}
+        user={user}
+        authReady={authReady}
+        signingIn={signingIn}
+        onSignIn={() => void handleSignIn()}
+        onSignOut={() => void handleSignOut()}
       />
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-6 pb-20 md:pb-10">
+        {authError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-4 py-2.5 text-xs text-red-700 dark:text-red-300 flex items-center justify-between gap-3"
+          >
+            <span>{authError}</span>
+            <button
+              type="button"
+              onClick={() => setAuthError(null)}
+              className="font-semibold hover:underline cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {activeTab === 'speak' && (
           <QuickMicView
             sourceLang={sourceLang}
@@ -203,6 +398,11 @@ function VerbaApp() {
             hapticsEnabled={hapticsEnabled}
             offlineMode={offlineMode}
             deviceOnline={deviceOnline}
+            isAuthenticated={isAuthenticated}
+            authReady={authReady}
+            signingIn={signingIn}
+            recentTurns={turns}
+            onSignIn={() => void handleSignIn()}
             onChangeSourceLang={handleChangeSourceLang}
             onChangeTargetLang={handleChangeTargetLang}
             onSwapLanguages={handleSwapLanguages}
@@ -224,15 +424,20 @@ function VerbaApp() {
             deviceOnline={deviceOnline}
             downloadedCodes={downloadedCodes}
             turns={turns}
+            isAuthenticated={isAuthenticated}
+            authReady={authReady}
+            signingIn={signingIn}
+            onSignIn={() => void handleSignIn()}
             onChangeSourceLang={handleChangeSourceLang}
             onChangeTargetLang={handleChangeTargetLang}
             onSwapLanguages={handleSwapLanguages}
-            onChangeVoicePreset={setVoicePreset}
-            onChangeDelayPreset={setDelayPreset}
-            onToggleHaptics={() => setHapticsEnabled((prev) => !prev)}
+            onChangeVoicePreset={handleChangeVoicePreset}
+            onChangeDelayPreset={handleChangeDelayPreset}
+            onToggleHaptics={handleToggleHaptics}
             onToggleFaceToFace={() => setFaceToFace((prev) => !prev)}
             onToggleOfflineMode={() => setOfflineMode((prev) => !prev)}
             onOpenOfflinePacks={() => setActiveTab('offline')}
+            onClearHistory={handleClearHistory}
             onUpdateTurns={setTurns}
           />
         )}

@@ -1,0 +1,129 @@
+{
+  "entities": {
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Private interpreter language and audio preferences for a signed-in Verba user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "defaultSourceLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+        },
+        "defaultTargetLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+        },
+        "voicePreset": {
+          "type": "string",
+          "enum": ["mirror", "Kore", "Zephyr", "Puck", "Charon", "Fenrir"]
+        },
+        "delayPreset": {
+          "type": "string",
+          "enum": ["natural", "thoughtful", "manual", "instant"]
+        },
+        "hapticsEnabled": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "defaultSourceLang",
+        "defaultTargetLang",
+        "voicePreset",
+        "delayPreset",
+        "hapticsEnabled",
+        "updatedAt"
+      ]
+    },
+    "ConversationTurn": {
+      "title": "ConversationTurn",
+      "description": "A single translated bilingual turn saved in a user's private conversation history.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "speaker": {
+          "type": "string",
+          "enum": ["a", "b"]
+        },
+        "sourceLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+        },
+        "targetLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+        },
+        "sourceText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "translatedText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "timestamp": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "culturalNote": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "speaker",
+        "sourceLang",
+        "targetLang",
+        "sourceText",
+        "translatedText",
+        "timestamp",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserPreferences"
+      },
+      "description": "Private interpreter preferences scoped strictly to the authenticated owner."
+    },
+    "/users/{userId}/turns/{turnId}": {
+      "schema": {
+        "$ref": "#/entities/ConversationTurn"
+      },
+      "description": "Private bilingual conversation turns belonging to the authenticated owner."
+    }
+  }
+}

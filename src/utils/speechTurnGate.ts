@@ -52,6 +52,8 @@ export function sanitizeDelayPreset(value: string | null | undefined): Translati
 
 export type SpeechGatePhase = 'listening' | 'recording' | 'waiting_pause' | 'translating';
 
+export type AmbientNoiseQuality = 'quiet' | 'moderate' | 'noisy';
+
 export interface SpeechGateSnapshot {
   phase: SpeechGatePhase;
   /** Remaining silence milliseconds before the buffered turn is committed. */
@@ -64,6 +66,10 @@ export interface SpeechGateSnapshot {
   bufferedChunks: number;
   /** True when user has recorded speech that can be manually sent right now. */
   canCommitNow: boolean;
+  /** Estimated ambient background RMS noise floor in [0, 1]. */
+  noiseFloor: number;
+  /** Simplified room noise classification for live speaker feedback. */
+  ambientQuality: AmbientNoiseQuality;
 }
 
 export interface SpeechGateFrameAction {
@@ -77,7 +83,7 @@ export interface SpeechGateFrameAction {
 
 export interface SpeechTurnGateOptions {
   preset: TranslationDelayPreset;
-  /** RMS threshold above which audio counts as active human speech. */
+  /** Minimum baseline RMS threshold above which audio counts as active human speech. */
   speechThreshold?: number;
   /** Maximum number of pre-roll frames kept before speech onset so first syllables aren't clipped. */
   preRollFrames?: number;
@@ -85,18 +91,22 @@ export interface SpeechTurnGateOptions {
   maxBufferedFrames?: number;
   /** Minimum speech duration (ms) required before a pause triggers translation (filters brief coughs/clicks). */
   minSpeechMs?: number;
+  /** Enable adaptive ambient noise-floor calibration for cafes, airports, and streets (default: true). */
+  adaptiveNoiseFloor?: boolean;
 }
 
 /**
- * Pure, deterministic client-side Voice Activity & Speech Pause Gate.
+ * Pure, deterministic client-side Voice Activity & Speech Pause Gate with Adaptive Noise Floor.
  *
- * Prevents Gemini Live from translating the instant a speaker starts talking by:
- * 1. Keeping a short pre-roll ring buffer before speech starts.
- * 2. Buffering the entire utterance locally while the speaker is talking.
- * 3. Starting a visible countdown when the speaker pauses (e.g. 1.2s or 2.2s); if they resume
+ * Prevents Gemini Live from translating the instant a speaker starts talking and resists
+ * false triggers in noisy environments by:
+ * 1. Continuously calibrating an adaptive ambient noise floor with onset/continuation hysteresis.
+ * 2. Keeping a short pre-roll ring buffer before speech starts so opening syllables aren't clipped.
+ * 3. Buffering the entire utterance locally while the speaker is talking.
+ * 4. Starting a visible countdown when the speaker pauses (e.g. 1.2s or 2.2s); if they resume
  *    speaking before the timer finishes, the countdown cancels seamlessly.
- * 4. Flushing the complete utterance + committing the turn once the pause completes (or on manual tap).
- * 5. Ignoring mic frames while translated voice playback is active (half-duplex echo guard).
+ * 5. Flushing the complete utterance + committing the turn once the pause completes (or on manual tap).
+ * 6. Ignoring mic frames while translated voice playback is active (half-duplex echo guard).
  */
 export class SpeechTurnGate {
   private preset: TranslationDelayPreset;
@@ -104,6 +114,7 @@ export class SpeechTurnGate {
   private preRollFrames: number;
   private maxBufferedFrames: number;
   private minSpeechMs: number;
+  private adaptiveNoiseFloor: boolean;
 
   private preRoll: string[] = [];
   private utteranceChunks: string[] = [];
@@ -111,6 +122,7 @@ export class SpeechTurnGate {
   private speechDurationMs = 0;
   private silenceDurationMs = 0;
   private awaitingModelResponse = false;
+  private noiseFloor = 0.006;
 
   constructor(options: SpeechTurnGateOptions) {
     this.preset = options.preset;
@@ -118,6 +130,7 @@ export class SpeechTurnGate {
     this.preRollFrames = options.preRollFrames ?? 4;
     this.maxBufferedFrames = options.maxBufferedFrames ?? 450; // ~30s safety cap
     this.minSpeechMs = options.minSpeechMs ?? 240;
+    this.adaptiveNoiseFloor = options.adaptiveNoiseFloor ?? true;
   }
 
   getPreset(): TranslationDelayPreset {
@@ -151,6 +164,38 @@ export class SpeechTurnGate {
     this.speechDurationMs = 0;
     this.silenceDurationMs = 0;
     this.awaitingModelResponse = false;
+    this.noiseFloor = 0.006;
+  }
+
+  private getEffectiveOnsetThreshold(): number {
+    if (!this.adaptiveNoiseFloor) return this.speechThreshold;
+    return Math.min(0.18, Math.max(this.speechThreshold, this.noiseFloor * 2.1 + 0.012));
+  }
+
+  private getEffectiveContinueThreshold(): number {
+    // Hysteresis keeps softer trailing syllables captured once speech has started
+    return Math.max(this.speechThreshold * 0.85, this.getEffectiveOnsetThreshold() * 0.78);
+  }
+
+  private classifyAmbientQuality(): AmbientNoiseQuality {
+    if (this.noiseFloor >= 0.028) return 'noisy';
+    if (this.noiseFloor >= 0.014) return 'moderate';
+    return 'quiet';
+  }
+
+  private updateNoiseFloor(rms: number, isCurrentlyRecording: boolean): void {
+    if (!this.adaptiveNoiseFloor) return;
+    const clampedRms = Math.max(0.002, Math.min(0.25, Number.isFinite(rms) ? rms : 0));
+    if (!isCurrentlyRecording) {
+      // Adapt smoothly upward for steady background noise, slightly faster downward when room quiets
+      const alpha = clampedRms < this.noiseFloor ? 0.14 : 0.09;
+      this.noiseFloor = Math.max(
+        0.003,
+        Math.min(0.085, this.noiseFloor * (1 - alpha) + clampedRms * alpha),
+      );
+    } else if (clampedRms < this.noiseFloor) {
+      this.noiseFloor = Math.max(0.003, this.noiseFloor * 0.94 + clampedRms * 0.06);
+    }
   }
 
   getSnapshot(): SpeechGateSnapshot {
@@ -174,6 +219,8 @@ export class SpeechTurnGate {
         this.preset !== 'instant' &&
         this.utteranceChunks.length > 0 &&
         this.speechDurationMs >= this.minSpeechMs,
+      noiseFloor: Number(this.noiseFloor.toFixed(4)),
+      ambientQuality: this.classifyAmbientQuality(),
     };
   }
 
@@ -199,9 +246,13 @@ export class SpeechTurnGate {
       };
     }
 
+    const onsetThreshold = this.getEffectiveOnsetThreshold();
+    const continueThreshold = this.getEffectiveContinueThreshold();
+
     // Instant mode streams live directly without client-side buffering
     if (this.preset === 'instant') {
-      const isSpeech = rms >= this.speechThreshold;
+      const isSpeech = rms >= onsetThreshold;
+      if (!isSpeech) this.updateNoiseFloor(rms, false);
       this.phase = isSpeech ? 'recording' : 'listening';
       return {
         chunksToSend: [base64Pcm],
@@ -210,11 +261,11 @@ export class SpeechTurnGate {
       };
     }
 
-    const isSpeech = rms >= this.speechThreshold;
-
     // If waiting for speaker to begin talking
     if (this.utteranceChunks.length === 0) {
+      const isSpeech = rms >= onsetThreshold;
       if (!isSpeech) {
+        this.updateNoiseFloor(rms, false);
         this.preRoll.push(base64Pcm);
         if (this.preRoll.length > this.preRollFrames) {
           this.preRoll.shift();
@@ -241,7 +292,8 @@ export class SpeechTurnGate {
       };
     }
 
-    // Actively capturing an utterance
+    // Actively capturing an utterance (hysteresis threshold prevents mid-word clipping)
+    const isSpeech = rms >= continueThreshold;
     this.utteranceChunks.push(base64Pcm);
 
     if (isSpeech) {
@@ -249,6 +301,7 @@ export class SpeechTurnGate {
       this.silenceDurationMs = 0;
       this.phase = 'recording';
     } else {
+      this.updateNoiseFloor(rms, true);
       this.silenceDurationMs += frameDurationMs;
       if (this.preset !== 'manual' && this.speechDurationMs >= this.minSpeechMs) {
         this.phase = 'waiting_pause';
@@ -264,7 +317,8 @@ export class SpeechTurnGate {
     const pauseTargetMs = getDelayPresetMeta(this.preset).pauseMs;
     if (this.preset !== 'manual' && pauseTargetMs > 0) {
       if (this.speechDurationMs < this.minSpeechMs && this.silenceDurationMs >= 500) {
-        // Brief noise burst (tap/cough) — discard cleanly without triggering translation
+        // Brief noise burst (tap/cough/ambient spike) — adapt noise floor slightly and discard cleanly
+        this.updateNoiseFloor(rms, false);
         this.utteranceChunks = [];
         this.speechDurationMs = 0;
         this.silenceDurationMs = 0;

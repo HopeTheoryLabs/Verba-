@@ -1,4 +1,5 @@
-import { Languages, Mic, Moon, Sun, WifiOff } from 'lucide-react';
+import { Languages, LogIn, LogOut, Mic, Moon, Sun, WifiOff } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import type { ThemeMode } from '../utils/theme';
 import { HtlMonogram } from './BrandMark';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -11,6 +12,11 @@ interface TopBarProps {
   downloadedCount: number;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  user: User | null;
+  authReady: boolean;
+  signingIn: boolean;
+  onSignIn: () => void;
+  onSignOut: () => void;
 }
 
 const NAV_ITEMS: { id: AppTab; label: string; icon: typeof Languages }[] = [
@@ -25,12 +31,18 @@ export function TopBar({
   downloadedCount,
   theme,
   onToggleTheme,
+  user,
+  authReady,
+  signingIn,
+  onSignIn,
+  onSignOut,
 }: TopBarProps) {
   const isDark = theme === 'dark';
+  const userInitial = (user?.displayName || user?.email || 'U').trim().charAt(0).toUpperCase();
 
   return (
     <header className="sticky top-0 z-30 bg-[#0b1220]/95 backdrop-blur-md border-b border-slate-800/90 text-white">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-4 sm:gap-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-3 sm:gap-6">
         <a
           href="#speak"
           onClick={(e) => {
@@ -55,7 +67,7 @@ export function TopBar({
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => onSelectTab(item.id)}
-                className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c59633] rounded inline-flex items-center gap-1.5 ${
+                className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c59633] rounded inline-flex items-center gap-1.5 cursor-pointer ${
                   isActive ? 'text-white font-semibold' : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -77,13 +89,45 @@ export function TopBar({
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          {authReady && (
+            user ? (
+              <button
+                type="button"
+                onClick={onSignOut}
+                title={`Signed in as ${user.email || user.displayName || 'Google user'} — Sign out`}
+                aria-label="Sign out"
+                data-testid="auth-signout-btn"
+                className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-700/90 bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 hover:text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
+              >
+                <span className="w-5 h-5 rounded-full bg-[#c59633]/25 border border-[#d9ac48]/60 text-[#f2cc70] text-[11px] font-bold inline-flex items-center justify-center shrink-0">
+                  {userInitial}
+                </span>
+                <span className="hidden sm:inline max-w-[110px] truncate">
+                  {user.displayName?.split(' ')[0] || 'Account'}
+                </span>
+                <LogOut className="w-3.5 h-3.5 text-slate-400" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={onSignIn}
+                data-testid="auth-signin-btn"
+                className="min-h-[40px] px-3 py-2 rounded-xl bg-[#c59633] hover:bg-[#d9ac48] text-[#0b1220] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>{signingIn ? 'Signing in…' : 'Sign in'}</span>
+              </button>
+            )
+          )}
+
           <button
             type="button"
             onClick={onToggleTheme}
             aria-pressed={isDark}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             data-testid="theme-toggle-btn"
-            className="min-h-[40px] min-w-[40px] sm:px-3 py-2 rounded-xl border border-slate-700/90 bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 hover:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
+            className="min-h-[40px] min-w-[40px] sm:px-3 py-2 rounded-xl border border-slate-700/90 bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 hover:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
           >
             {isDark ? (
               <Sun className="w-4 h-4 text-[#d9ac48]" />
