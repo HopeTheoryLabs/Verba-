@@ -24,6 +24,10 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   { id: 'Fenrir', label: 'Fenrir', detail: 'Steady, articulated tone' },
 ];
 
+export function sanitizeVoicePreset(value: unknown): VoicePreset {
+  return VOICE_OPTIONS.find((option) => option.id === value)?.id ?? 'mirror';
+}
+
 export const TRAVEL_LANGUAGES: TravelLanguage[] = [
   { code: 'en', bcp47: 'en-US', name: 'English', nativeName: 'English', regionHint: 'Global', sampleGreeting: 'Excuse me, could you help me?' },
   { code: 'ja', bcp47: 'ja-JP', name: 'Japanese', nativeName: '日本語', regionHint: 'Japan', sampleGreeting: 'すみません、助けていただけますか？' },
@@ -52,6 +56,13 @@ export function getLanguageByCode(code: string): TravelLanguage {
     TRAVEL_LANGUAGES.find((lang) => lang.code === normalized) ??
     TRAVEL_LANGUAGES[0]
   );
+}
+
+/** "Bengali (বাংলা)", but plain "English" when both names are the same. */
+export function languageLabel(language: TravelLanguage): string {
+  return language.name === language.nativeName
+    ? language.name
+    : `${language.name} (${language.nativeName})`;
 }
 
 export function isSupportedLanguageCode(code: string): boolean {
@@ -280,7 +291,18 @@ export interface QuickPairShortcut {
 
 export const QUICK_PAIR_SHORTCUTS: readonly QuickPairShortcut[] = [
   { code: 'en', label: 'English', nativeLabel: 'EN' },
-  { code: 'zh', label: 'Chinese', nativeLabel: '中文' },
+  { code: 'zh', label: 'Mandarin', nativeLabel: '中文' },
   { code: 'ar', label: 'Arabic', nativeLabel: 'العربية' },
   { code: 'ja', label: 'Japanese', nativeLabel: '日本語' },
 ];
+
+const RIGHT_TO_LEFT = new Set(['ar']);
+
+/**
+ * `lang` and `dir` attributes for text in a given language. Screen readers use `lang` to choose a
+ * voice, browsers use it to choose fonts, and Arabic needs `dir` for correct punctuation.
+ */
+export function textAttributes(code: string): { lang: string; dir: 'ltr' | 'rtl' } {
+  const language = getLanguageByCode(code);
+  return { lang: language.bcp47, dir: RIGHT_TO_LEFT.has(language.code) ? 'rtl' : 'ltr' };
+}

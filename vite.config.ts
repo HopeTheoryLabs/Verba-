@@ -11,7 +11,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
@@ -24,11 +24,10 @@ export default defineConfig(() => {
           name: 'Verba by Hope Theory Labs',
           short_name: 'Verba',
           description:
-            'Real-time hands-free voice interpreter by Hope Theory Labs with natural pause detection, dual-view split captions, and downloadable offline language packs.',
+            'A voice interpreter for conversations between two languages, with saved phrases for offline use.',
           theme_color: '#0b1220',
           background_color: '#0b1220',
           display: 'standalone',
-          orientation: 'portrait',
           scope: '/',
           start_url: '/',
           icons: [
@@ -55,6 +54,8 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpeg,jpg,woff2}'],
+          // Social-preview artwork is never shown in the app, so do not make every visitor cache it.
+          globIgnores: ['**/assets/aistudio/**'],
           navigateFallbackDenylist: [/^\/api\//, /^\/ws\//, /^\/healthz$/],
           runtimeCaching: [
             {
@@ -87,10 +88,6 @@ export default defineConfig(() => {
             },
           ],
         },
-        devOptions: {
-          enabled: true,
-          type: 'module',
-        },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
@@ -102,8 +99,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -135,7 +132,7 @@ export default defineConfig(() => {
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {

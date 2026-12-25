@@ -7,20 +7,16 @@ interface Props {
 
 interface State {
   hasError: boolean;
-  errorMessage: string;
 }
 
 export class ErrorBoundary extends React.Component<Props, State> {
   constructor(props: Props) {
     super(props);
-    this.state = { hasError: false, errorMessage: '' };
+    this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError(error: Error): State {
-    return {
-      hasError: true,
-      errorMessage: error.message || 'An unexpected application error occurred.',
-    };
+  static getDerivedStateFromError(): State {
+    return { hasError: true };
   }
 
   componentDidCatch(error: Error): void {
@@ -44,17 +40,15 @@ export class ErrorBoundary extends React.Component<Props, State> {
               </span>
             </div>
             <h1 className="font-display text-xl font-bold text-[#0b1220] dark:text-white">
-              Something interrupted the session
+              Something went wrong
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed break-words">
-              {this.state.errorMessage}
+              Verba hit an unexpected problem. Reloading usually fixes it, and your settings and offline
+              packs are kept.
             </p>
             <button
               type="button"
-              onClick={() => {
-                this.setState({ hasError: false, errorMessage: '' });
-                window.location.reload();
-              }}
+              onClick={() => window.location.reload()}
               className="px-4 py-2.5 text-sm font-semibold bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220] rounded-xl hover:bg-[#1c2a42] dark:hover:bg-[#d9ac48] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
             >
               Reload Verba

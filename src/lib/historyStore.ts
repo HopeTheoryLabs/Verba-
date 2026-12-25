@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getFirestore,
   limit,
   orderBy,
   query,
@@ -20,7 +21,18 @@ import {
 } from '../utils/interpreterState';
 import type { VoicePreset } from '../utils/languages';
 import { sanitizeDelayPreset, type TranslationDelayPreset } from '../utils/speechTurnGate';
-import { auth, db, handleFirestoreError, OperationType } from './firebase';
+import { auth, firebaseApp, firestoreDatabaseId } from './firebase';
+
+// This module pulls in the Firestore SDK, so import it dynamically and only for signed-in users.
+const db = getFirestore(firebaseApp, firestoreDatabaseId);
+const DELETE_BATCH_SIZE = 200;
+
+/** Logs the operation and error code only: no user ID, email address or transcript text. */
+function reportFailure(operation: string, error: unknown): never {
+  const code = (error as { code?: string }).code ?? 'unknown';
+  console.error(`Cloud history: ${operation} failed (${code})`);
+  throw new Error(`Cloud history: ${operation} failed.`, { cause: error });
+}
 
 export interface CloudUserPreferences {
   defaultSourceLang: string;
@@ -32,7 +44,6 @@ export interface CloudUserPreferences {
 
 export async function loadUserPreferences(uid: string): Promise<CloudUserPreferences | null> {
   const safeUid = sanitizeId(uid);
-  const docPath = `users/${safeUid}`;
   try {
     const snap = await getDoc(doc(db, 'users', safeUid));
     if (!snap.exists()) return null;
@@ -50,7 +61,7 @@ export async function loadUserPreferences(uid: string): Promise<CloudUserPrefere
       hapticsEnabled: typeof data.hapticsEnabled === 'boolean' ? data.hapticsEnabled : true,
     };
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, docPath);
+    reportFailure('load preferences', error);
   }
 }
 
@@ -61,7 +72,6 @@ export async function saveUserPreferences(
   const currentUser = auth.currentUser;
   if (!currentUser || currentUser.uid !== uid || !currentUser.emailVerified) return;
   const safeUid = sanitizeId(uid);
-  const docPath = `users/${safeUid}`;
   const voicePreset: VoicePreset = (
     BLUEPRINT_LIMITS.validVoices as readonly string[]
   ).includes(prefs.voicePreset)
@@ -81,13 +91,12 @@ export async function saveUserPreferences(
   try {
     await setDoc(doc(db, 'users', safeUid), payload, { merge: false });
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, docPath);
+    reportFailure('save preferences', error);
   }
 }
 
 export async function loadRecentTurns(uid: string, maxItems = 40): Promise<ConversationTurn[]> {
   const safeUid = sanitizeId(uid);
-  const path = `users/${safeUid}/turns`;
   try {
     const q = query(
       collection(db, 'users', safeUid, 'turns'),
@@ -109,9 +118,9 @@ export async function loadRecentTurns(uid: string, maxItems = 40): Promise<Conve
         culturalNote: typeof data.culturalNote === 'string' ? data.culturalNote : undefined,
       };
     });
-    return loaded.reverse();
+    return loaded.toReversed();
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
+    reportFailure('load history', error);
   }
 }
 
@@ -128,7 +137,6 @@ export async function saveConversationTurn(
   const translatedText = truncateText(turn.translatedText, BLUEPRINT_LIMITS.turnTranslatedMax);
   if (!sourceText || !translatedText) return;
 
-  const docPath = `users/${safeUid}/turns/${safeTurnId}`;
   const payload: Record<string, unknown> = {
     ownerId: safeUid,
     speaker: turn.speaker === 'b' ? 'b' : 'a',
@@ -150,30 +158,31 @@ export async function saveConversationTurn(
   try {
     await setDoc(doc(db, 'users', safeUid, 'turns', safeTurnId), payload);
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, docPath);
+    reportFailure('save turn', error);
   }
 }
 
+/** Permanently deletes every saved turn, in batches until none remain. */
 export async function clearConversationHistory(uid: string): Promise<void> {
   const currentUser = auth.currentUser;
   if (!currentUser || currentUser.uid !== uid || !currentUser.emailVerified) return;
 
   const safeUid = sanitizeId(uid);
-  const path = `users/${safeUid}/turns`;
+  const nextBatch = query(
+    collection(db, 'users', safeUid, 'turns'),
+    where('ownerId', '==', safeUid),
+    limit(DELETE_BATCH_SIZE),
+  );
   try {
-    const q = query(
-      collection(db, 'users', safeUid, 'turns'),
-      where('ownerId', '==', safeUid),
-      limit(50),
-    );
-    const snapshot = await getDocs(q);
-    if (snapshot.empty) return;
-    const batch = writeBatch(db);
-    for (const docSnap of snapshot.docs) {
-      batch.delete(docSnap.ref);
+    for (;;) {
+      const snapshot = await getDocs(nextBatch);
+      if (snapshot.empty) return;
+      const batch = writeBatch(db);
+      for (const docSnap of snapshot.docs) batch.delete(docSnap.ref);
+      await batch.commit();
+      if (snapshot.size < DELETE_BATCH_SIZE) return;
     }
-    await batch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    reportFailure('delete history', error);
   }
 }

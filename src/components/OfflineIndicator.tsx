@@ -1,14 +1,14 @@
 import { WifiOff } from 'lucide-react';
-import { useOnlineStatus } from '../hooks/useOnlineStatus';
 
 export function OfflineIndicator({
+  isOnline,
   downloadedCount,
   onOpenOfflinePacks,
 }: {
+  isOnline: boolean;
   downloadedCount: number;
   onOpenOfflinePacks: () => void;
 }) {
-  const isOnline = useOnlineStatus();
   if (isOnline) return null;
 
   return (
@@ -21,16 +21,17 @@ export function OfflineIndicator({
       <div className="flex items-center gap-2.5 min-w-0">
         <WifiOff className="w-4 h-4 text-[#d9ac48] shrink-0" />
         <span className="leading-snug">
-          Offline — using {downloadedCount} saved language{' '}
-          {downloadedCount === 1 ? 'pack' : 'packs'}.
+          {downloadedCount === 0
+            ? 'You are offline. Add a language pack to keep translating.'
+            : `You are offline. ${downloadedCount} language ${downloadedCount === 1 ? 'pack is' : 'packs are'} ready.`}
         </span>
       </div>
       <button
         type="button"
         onClick={onOpenOfflinePacks}
-        className="text-[#d9ac48] hover:text-amber-300 font-semibold whitespace-nowrap shrink-0 underline"
+        className="min-h-[44px] text-[#d9ac48] hover:text-amber-300 font-semibold whitespace-nowrap shrink-0 underline"
       >
-        Packs
+        Open packs
       </button>
     </div>
   );

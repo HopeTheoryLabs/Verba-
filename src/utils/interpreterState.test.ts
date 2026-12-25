@@ -10,6 +10,8 @@ import {
   sanitizeSessionPayload,
   swapLanguagePair,
   upsertLiveDraftTurn,
+  mergeTurns,
+  type ConversationTurn,
 } from './interpreterState';
 
 test('swapLanguagePair swaps source and target cleanly', () => {
@@ -98,4 +100,21 @@ test('sanitizeSessionPayload clamps turnCount and title length', () => {
   assert.equal(session.previewText.length, BLUEPRINT_LIMITS.sessionPreviewMax);
   assert.equal(session.turnCount, 500);
   assert.equal(session.status, 'active');
+});
+
+test('mergeTurns keeps guest turns, adds saved history before them and never duplicates', () => {
+  const turn = (id: string, translatedText = id): ConversationTurn => ({
+    id,
+    speaker: 'a',
+    sourceLang: 'en',
+    targetLang: 'bn',
+    sourceText: id,
+    translatedText,
+    timestamp: '10:00',
+  });
+  const merged = mergeTurns([turn('old'), turn('both', 'saved')], [turn('both', 'screen'), turn('guest')]);
+  assert.deepEqual(
+    merged.map((item) => [item.id, item.translatedText]),
+    [['old', 'old'], ['both', 'screen'], ['guest', 'guest']],
+  );
 });

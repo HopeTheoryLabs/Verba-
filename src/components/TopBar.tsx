@@ -97,7 +97,7 @@ export function TopBar({
                 title={`Signed in as ${user.email || user.displayName || 'Google user'} — Sign out`}
                 aria-label="Sign out"
                 data-testid="auth-signout-btn"
-                className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-700/90 bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 hover:text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
+                className="min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-700/90 bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 hover:text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
               >
                 <span className="w-5 h-5 rounded-full bg-[#c59633]/25 border border-[#d9ac48]/60 text-[#f2cc70] text-[11px] font-bold inline-flex items-center justify-center shrink-0">
                   {userInitial}
@@ -113,7 +113,7 @@ export function TopBar({
                 disabled={signingIn}
                 onClick={onSignIn}
                 data-testid="auth-signin-btn"
-                className="min-h-[40px] px-3 py-2 rounded-xl bg-[#c59633] hover:bg-[#d9ac48] text-[#0b1220] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-[#c59633] hover:bg-[#d9ac48] text-[#0b1220] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>{signingIn ? 'Signing in…' : 'Sign in'}</span>
@@ -127,7 +127,7 @@ export function TopBar({
             aria-pressed={isDark}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             data-testid="theme-toggle-btn"
-            className="min-h-[40px] min-w-[40px] sm:px-3 py-2 rounded-xl border border-slate-700/90 bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 hover:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
+            className="min-h-[44px] min-w-[44px] sm:px-3 py-2 rounded-xl border border-slate-700/90 bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 hover:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
           >
             {isDark ? (
               <Sun className="w-4 h-4 text-[#d9ac48]" />
@@ -153,9 +153,9 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#0b1220]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 h-14 transition-colors"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#0b1220]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)] transition-colors"
     >
-      <div className="grid grid-cols-3 h-full">
+      <div className="grid grid-cols-3 h-14">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -168,7 +168,7 @@ export function MobileBottomNav({
               className={`flex flex-col items-center justify-center min-h-[44px] gap-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#c59633] ${
                 isActive
                   ? 'text-[#8f6814] dark:text-[#d9ac48]'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-[#0b1220] dark:hover:text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-[#0b1220] dark:hover:text-white'
               }`}
             >
               <Icon className="w-4 h-4" strokeWidth={isActive ? 2.25 : 1.75} />

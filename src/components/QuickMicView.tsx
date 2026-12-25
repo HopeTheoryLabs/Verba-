@@ -11,13 +11,20 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { LiveAudioBridge, playTravelTts, stopActiveTts } from '../lib/audioBridge';
+import { createLiveBridge, type LiveAudioBridge } from '../lib/live';
+import { playTravelTts, stopActiveTts } from '../lib/tts';
 import { detectSpeakerSideFromTranscript } from '../utils/bilingualAutoDetect';
 import { triggerHapticCue, type HapticCue } from '../utils/haptics';
-import type { ConversationTurn, SpeakerSide } from '../utils/interpreterState';
+import {
+  mergeStreamingText,
+  type ConversationTurn,
+  type SpeakerSide,
+} from '../utils/interpreterState';
 import {
   getLanguageByCode,
+  languageLabel,
   QUICK_PAIR_SHORTCUTS,
+  textAttributes,
   TRAVEL_LANGUAGES,
   type VoicePreset,
 } from '../utils/languages';
@@ -26,7 +33,8 @@ import {
   type SpeechGateSnapshot,
   type TranslationDelayPreset,
 } from '../utils/speechTurnGate';
-import { SoundWaveVisualizer, type WaveMode } from './SoundWaveVisualizer';
+import { createTurn } from '../utils/turns';
+import { SoundWaveVisualizer, VoiceStatusAnnouncer, type WaveMode } from './SoundWaveVisualizer';
 
 interface QuickMicViewProps {
   sourceLang: string;
@@ -59,14 +67,6 @@ const DEFAULT_GATE_SNAPSHOT: SpeechGateSnapshot = {
   noiseFloor: 0.006,
   ambientQuality: 'quiet',
 };
-
-function nowStamp(): string {
-  return new Date().toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-}
 
 export function QuickMicView({
   sourceLang,
@@ -111,6 +111,8 @@ export function QuickMicView({
   const langB = getLanguageByCode(targetLang);
   const delayMeta = getDelayPresetMeta(delayPreset);
   const isEffectiveOffline = offlineMode || !deviceOnline;
+  // Offline phrases need no account, so do not ask for one while offline.
+  const needsSignIn = authReady && !isAuthenticated && !isEffectiveOffline;
 
   useEffect(() => {
     langPairRef.current = { sourceLang, targetLang };
@@ -155,9 +157,33 @@ export function QuickMicView({
     prevOutputPlayingRef.current = false;
   };
 
+  /** Moves the live caption into the transcript, so stopping mid-sentence never loses words. */
+  const commitDraft = () => {
+    const spoken = draftInputRef.current.trim();
+    const translated = draftOutputRef.current.trim();
+    if (translated) {
+      const { sourceLang: a, targetLang: b } = langPairRef.current;
+      const side = detectSpeakerSideFromTranscript(spoken, a, b, 'a');
+      onAppendTurn(
+        createTurn({
+          speaker: side,
+          sourceLang: side === 'a' ? a : b,
+          targetLang: side === 'a' ? b : a,
+          sourceText: spoken || '(voice)',
+          translatedText: translated,
+        }),
+      );
+    }
+    draftInputRef.current = '';
+    draftOutputRef.current = '';
+    setDraftInput('');
+    setDraftOutput('');
+  };
+
   const stopLiveSession = (announceHaptic = true) => {
     bridgeRef.current?.stop();
     bridgeRef.current = null;
+    commitDraft();
     setLiveState('idle');
     setStatusNotice(null);
     resetLiveBuffers();
@@ -170,24 +196,25 @@ export function QuickMicView({
     sourceCode: string;
     targetCode: string;
   }) => {
+    if (isEffectiveOffline) {
+      fireHaptic('error');
+      setErrorMessage(
+        offlineMode && deviceOnline
+          ? 'Offline mode is on. Turn it off to use live voice, or use your saved phrases.'
+          : 'Live voice needs the internet. You can still use your saved phrases.',
+      );
+      return;
+    }
+
     if (!isAuthenticated) {
       fireHaptic('buttonTap');
       onSignIn();
       return;
     }
 
-    if (isEffectiveOffline) {
-      fireHaptic('error');
-      setErrorMessage(
-        'Live voice auto-detect requires an internet connection. Switch to Offline Packs or Interpret.',
-      );
-      return;
-    }
-
     const activeSourceCode = overridePair?.sourceCode ?? sourceLang;
     const activeTargetCode = overridePair?.targetCode ?? targetLang;
-    const activeLangA = getLanguageByCode(activeSourceCode);
-    const activeLangB = getLanguageByCode(activeTargetCode);
+    langPairRef.current = { sourceLang: activeSourceCode, targetLang: activeTargetCode };
 
     stopActiveTts();
     setReplayingTurnId(null);
@@ -199,7 +226,7 @@ export function QuickMicView({
     setLiveState('connecting');
     fireHaptic('recordingStart');
 
-    const bridge = new LiveAudioBridge();
+    const bridge = createLiveBridge();
     bridgeRef.current = bridge;
 
     try {
@@ -207,8 +234,6 @@ export function QuickMicView({
         {
           sourceLang: activeSourceCode,
           targetLang: activeTargetCode,
-          sourceLangName: activeLangA.name,
-          targetLangName: activeLangB.name,
           autoDetect: true,
           voicePreset,
           delayPreset,
@@ -232,7 +257,7 @@ export function QuickMicView({
             prevOutputPlayingRef.current = playing;
           },
           onInputTranscript: (text) => {
-            draftInputRef.current = `${draftInputRef.current} ${text}`.replace(/\s+/g, ' ').trim();
+            draftInputRef.current = mergeStreamingText(draftInputRef.current, text);
             setDraftInput(draftInputRef.current);
             const { sourceLang: currentA, targetLang: currentB } = langPairRef.current;
             setDetectedDraftSide(
@@ -240,35 +265,15 @@ export function QuickMicView({
             );
           },
           onOutputTranscript: (text) => {
-            draftOutputRef.current = `${draftOutputRef.current} ${text}`.replace(/\s+/g, ' ').trim();
+            draftOutputRef.current = mergeStreamingText(draftOutputRef.current, text);
             setDraftOutput(draftOutputRef.current);
           },
-          onTurnComplete: () => {
-            const spoken = draftInputRef.current.trim();
-            const translated = draftOutputRef.current.trim();
-            if (spoken || translated) {
-              const { sourceLang: currentA, targetLang: currentB } = langPairRef.current;
-              const side = detectSpeakerSideFromTranscript(spoken, currentA, currentB, 'a');
-              const turn: ConversationTurn = {
-                id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                speaker: side,
-                sourceLang: side === 'a' ? currentA : currentB,
-                targetLang: side === 'a' ? currentB : currentA,
-                sourceText: spoken || '(Voice input)',
-                translatedText: translated || '(Spoken translation)',
-                timestamp: nowStamp(),
-              };
-              onAppendTurn(turn);
-            }
-            draftInputRef.current = '';
-            draftOutputRef.current = '';
-            setDraftInput('');
-            setDraftOutput('');
-          },
+          onTurnComplete: commitDraft,
           onReconnecting: (reason) => setStatusNotice(reason),
           onReconnected: () => setStatusNotice(null),
           onIdleTimeout: () => {
             bridgeRef.current = null;
+            commitDraft();
             setLiveState('idle');
             resetLiveBuffers();
             setStatusNotice('Paused automatically after 90s of quiet. Tap the mic to resume.');
@@ -276,20 +281,24 @@ export function QuickMicView({
           onError: (msg) => {
             fireHaptic('error');
             setErrorMessage(msg);
+            setStatusNotice(null);
             bridgeRef.current = null;
+            commitDraft();
             setLiveState('idle');
             resetLiveBuffers();
           },
           onClose: () => {
             bridgeRef.current = null;
+            commitDraft();
             setLiveState('idle');
             resetLiveBuffers();
           },
         },
       );
     } catch (err) {
+      if (bridgeRef.current !== bridge) return; // Stopped or restarted meanwhile.
       fireHaptic('error');
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to start microphone.');
+      setErrorMessage(err instanceof Error ? err.message : 'The microphone could not be started.');
       setLiveState('idle');
       bridgeRef.current = null;
     }
@@ -390,7 +399,7 @@ export function QuickMicView({
 
   const pauseCountdownSec = (speechGate.pauseRemainingMs / 1000).toFixed(1);
 
-  const primaryStatusLabel = !isAuthenticated && authReady
+  const primaryStatusLabel = needsSignIn
     ? 'Sign in to start live voice'
     : liveState === 'connecting'
       ? 'Connecting hands-free audio…'
@@ -406,17 +415,17 @@ export function QuickMicView({
               ? 'Translating…'
               : liveState === 'live'
                 ? `Listening · ${langA.name} ↔ ${langB.name}`
-                : 'Tap to speak';
+                : isEffectiveOffline
+                  ? 'Live voice is off while offline'
+                  : 'Tap to speak';
 
   const secondaryHint =
-    !isAuthenticated && authReady
-      ? 'Google sign-in protects live voice usage & syncs your conversation history'
-      : liveState === 'idle'
+    liveState === 'idle'
         ? `Hands-free auto-detect · ${langA.name} ↔ ${langB.name}`
         : waveMode === 'speaking'
           ? 'Tap button to stop · Microphone paused during playback'
           : speechGate.ambientQuality === 'noisy'
-            ? `Noisy room detected · Adaptive noise filter active · ${delayMeta.shortLabel}`
+            ? `Noisy place: hold the phone closer · ${delayMeta.shortLabel}`
             : waveMode === 'waiting_pause'
               ? 'Keep talking to continue, or wait for pause'
               : `Auto-detecting ${langA.name} and ${langB.name} · ${delayMeta.shortLabel}`;
@@ -434,20 +443,22 @@ export function QuickMicView({
   return (
     <section
       aria-label="Quick hands-free voice interpreter"
-      className="min-h-[calc(100vh-12.5rem)] flex flex-col items-center justify-between py-4 sm:py-6 gap-6"
+      className="min-h-[calc(100dvh-12.5rem)] flex flex-col items-center justify-between py-4 sm:py-6 gap-6"
     >
-      {/* Minimal Language Pair Selector (Bengali default Language A) */}
-      <div className="flex flex-col items-center gap-1.5 text-center">
-        <div className="inline-flex items-center gap-1.5 sm:gap-2.5 flex-wrap justify-center">
+      <VoiceStatusAnnouncer mode={waveMode} />
+
+      {/* Language pair */}
+      <div className="flex w-full flex-col items-center gap-2 text-center">
+        <div className="grid w-full max-w-md grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 sm:gap-2.5">
           <label className="sr-only" htmlFor="quick-lang-a">
-            Language A (Your default language)
+            Your language
           </label>
           <select
             id="quick-lang-a"
             data-testid="quick-lang-a"
             value={sourceLang}
             onChange={(e) => handleLanguageChange('a', e.target.value)}
-            className="min-h-[44px] bg-transparent hover:bg-white/70 dark:hover:bg-[#141f35]/80 border border-transparent hover:border-slate-200 dark:hover:border-slate-700/80 rounded-xl px-3 py-2 text-sm sm:text-base font-display font-semibold text-[#0b1220] dark:text-white cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
+            className="w-full min-w-0 text-ellipsis min-h-[48px] bg-white dark:bg-[#0f172a] hover:border-[#c59633]/60 dark:hover:border-[#d9ac48]/55 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm sm:text-base font-display font-semibold text-[#0b1220] dark:text-white cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
           >
             {TRAVEL_LANGUAGES.map((lang) => (
               <option
@@ -455,7 +466,7 @@ export function QuickMicView({
                 value={lang.code}
                 className="bg-white dark:bg-[#0f172a] text-[#0b1220] dark:text-slate-100"
               >
-                {lang.name} ({lang.nativeName})
+                {languageLabel(lang)}
               </option>
             ))}
           </select>
@@ -464,20 +475,20 @@ export function QuickMicView({
             type="button"
             onClick={handleSwap}
             aria-label={`Swap ${langA.name} and ${langB.name}`}
-            className="min-h-[44px] min-w-[44px] rounded-xl text-slate-400 dark:text-slate-500 hover:text-[#8f6814] dark:hover:text-[#d9ac48] hover:bg-white/70 dark:hover:bg-[#141f35]/80 inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
+            className="min-h-[44px] min-w-[44px] rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#8f6814] dark:hover:text-[#d9ac48] hover:bg-white/70 dark:hover:bg-[#141f35]/80 inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
           >
             <ArrowLeftRight className="w-4 h-4" />
           </button>
 
           <label className="sr-only" htmlFor="quick-lang-b">
-            Language B (Partner language)
+            Their language
           </label>
           <select
             id="quick-lang-b"
             data-testid="quick-lang-b"
             value={targetLang}
             onChange={(e) => handleLanguageChange('b', e.target.value)}
-            className="min-h-[44px] bg-transparent hover:bg-white/70 dark:hover:bg-[#141f35]/80 border border-transparent hover:border-slate-200 dark:hover:border-slate-700/80 rounded-xl px-3 py-2 text-sm sm:text-base font-display font-semibold text-[#0b1220] dark:text-white cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
+            className="w-full min-w-0 text-ellipsis min-h-[48px] bg-white dark:bg-[#0f172a] hover:border-[#c59633]/60 dark:hover:border-[#d9ac48]/55 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm sm:text-base font-display font-semibold text-[#0b1220] dark:text-white cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
           >
             {TRAVEL_LANGUAGES.map((lang) => (
               <option
@@ -485,15 +496,15 @@ export function QuickMicView({
                 value={lang.code}
                 className="bg-white dark:bg-[#0f172a] text-[#0b1220] dark:text-slate-100"
               >
-                {lang.name} ({lang.nativeName})
+                {languageLabel(lang)}
               </option>
             ))}
           </select>
         </div>
 
-        <p className="text-xs text-slate-500 dark:text-slate-400 tracking-wide">
-          {secondaryHint}
-        </p>
+        {!needsSignIn && (
+          <p className="text-xs text-slate-600 dark:text-slate-400">{secondaryHint}</p>
+        )}
       </div>
 
       {/* Prominent Glowing Central Microphone Button + Pulse Animations + Quick Pair Shortcuts */}
@@ -605,22 +616,19 @@ export function QuickMicView({
 
           {/* Main Interactive Glowing Microphone Button */}
           <button
-            key={hapticPulseKey > 0 ? `mic-btn-${hapticPulseKey}` : 'mic-btn-base'}
             type="button"
             data-testid="quick-mic-btn"
             disabled={signingIn}
             aria-pressed={isActive}
             aria-label={
-              !isAuthenticated
-                ? 'Sign in with Google to start hands-free voice interpreter'
+              needsSignIn
+                ? 'Sign in with Google to start live voice'
                 : isActive
-                  ? 'Stop hands-free auto-detect interpreter'
-                  : `Start hands-free auto-detect interpreter (${langA.name} and ${langB.name})`
+                  ? 'Stop live voice'
+                  : `Start live voice between ${langA.name} and ${langB.name}`
             }
             onClick={handleToggleMic}
             className={`relative z-10 w-40 h-40 sm:w-48 sm:h-48 rounded-full flex flex-col items-center justify-center gap-2.5 cursor-pointer transition-all duration-200 hover:scale-[1.03] active:scale-95 disabled:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-[#c59633] ${
-              hapticPulseKey > 0 ? 'animate-haptic-bump' : ''
-            } ${
               waveMode === 'speaking'
                 ? 'bg-gradient-to-b from-[#e4ba59] to-[#c59633] text-[#0b1220] shadow-[0_0_54px_-6px_rgba(217,172,72,0.72)] ring-4 ring-[#d9ac48]/45'
                 : isActive
@@ -628,7 +636,14 @@ export function QuickMicView({
                   : 'bg-gradient-to-b from-[#15223b] to-[#0b1220] hover:from-[#1b2b4a] hover:to-[#0d1628] text-white shadow-[0_14px_48px_-8px_rgba(197,150,51,0.42)] dark:shadow-[0_0_50px_-8px_rgba(217,172,72,0.45)] ring-2 ring-[#c59633]/75 dark:ring-[#d9ac48]/80 hover:ring-[#d9ac48]'
             }`}
           >
-            {/* Subtle luminous inner specular ring */}
+            {/* Keyed to replay the pulse. Re-keying the button itself would drop keyboard focus. */}
+            {hapticPulseKey > 0 && (
+              <span
+                key={hapticPulseKey}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-full animate-haptic-bump"
+              />
+            )}
             <span
               aria-hidden="true"
               className="pointer-events-none absolute inset-1.5 rounded-full border border-white/12"
@@ -639,7 +654,7 @@ export function QuickMicView({
                 className="w-12 h-12 sm:w-14 sm:h-14 text-[#e2b95b] animate-spin"
                 strokeWidth={1.75}
               />
-            ) : !isAuthenticated && authReady ? (
+            ) : needsSignIn ? (
               <Lock
                 className="w-11 h-11 sm:w-12 sm:h-12 text-[#e2b95b] drop-shadow-[0_0_12px_rgba(217,172,72,0.45)]"
                 strokeWidth={1.75}
@@ -662,15 +677,15 @@ export function QuickMicView({
             >
               {signingIn
                 ? 'Signing in'
-                : !isAuthenticated && authReady
-                  ? 'Sign In'
+                : needsSignIn
+                  ? 'Sign in'
                   : liveState === 'connecting'
                     ? 'Starting'
                     : waveMode === 'speaking'
                       ? 'Speaking'
                       : isActive
                         ? 'Stop'
-                        : 'Auto-Detect'}
+                        : 'Speak'}
             </span>
           </button>
         </div>
@@ -705,7 +720,7 @@ export function QuickMicView({
                 }
                 hapticPulseKey={hapticPulseKey}
               />
-            ) : !isAuthenticated && authReady ? (
+            ) : needsSignIn ? (
               <button
                 type="button"
                 disabled={signingIn}
@@ -713,25 +728,33 @@ export function QuickMicView({
                 className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#c59633] hover:bg-[#b58626] dark:bg-[#d9ac48] dark:hover:bg-[#e5bc5e] text-[#0b1220] text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
               >
                 <ShieldCheck className="w-4 h-4" />
-                <span>{signingIn ? 'Opening Google Sign-In…' : 'Continue with Google'}</span>
+                <span>{signingIn ? 'Opening Google sign-in…' : 'Continue with Google'}</span>
               </button>
             ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Speak naturally in {langA.nativeName} or {langB.nativeName} — Verba detects the
-                speaker automatically.
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                {isEffectiveOffline
+                  ? 'Your saved phrases still work.'
+                  : 'Speak either language. Verba works out who is talking.'}
               </p>
             )}
           </div>
 
-          {/* One-Tap Quick Language Pair Shortcuts (English, Chinese, Arabic, Japanese) */}
+          {needsSignIn && (
+            <p className="max-w-xs text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              Live audio is translated by Google Gemini. Verba saves the text of your conversations to
+              your account, not the audio. You can clear it at any time.
+            </p>
+          )}
+
           <div
             role="group"
             aria-label={`Quickly pair ${langA.name} with another language`}
             data-testid="quick-language-shortcuts"
-            className="pt-2 w-full flex flex-col items-center gap-2"
+            // Phones hide the shortcuts during a session to keep the live captions in view.
+            className={`pt-2 w-full flex-col items-center gap-2 ${isActive ? 'hidden sm:flex' : 'flex'}`}
           >
-            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
-              Quick pair with {langA.name}
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+              Pair {langA.name} with
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full max-w-md">
               {QUICK_PAIR_SHORTCUTS.map((shortcut) => {
@@ -754,10 +777,11 @@ export function QuickMicView({
                       {shortcut.label}
                     </span>
                     <span
+                      {...textAttributes(shortcut.code)}
                       className={`text-[11px] mt-0.5 whitespace-nowrap ${
                         isSelected
-                          ? 'text-[#8f6814] dark:text-[#d9ac48]'
-                          : 'text-slate-400 dark:text-slate-500'
+                          ? 'text-[#7c580f] dark:text-[#d9ac48]'
+                          : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
                       {shortcut.nativeLabel}
@@ -781,7 +805,7 @@ export function QuickMicView({
                   className="min-h-[44px] px-4 py-2 rounded-xl bg-[#c59633] hover:bg-[#b58626] dark:bg-[#d9ac48] dark:hover:bg-[#e5bc5e] text-[#0b1220] text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Translate Now</span>
+                  <span>Translate now</span>
                 </button>
               )}
 
@@ -794,14 +818,14 @@ export function QuickMicView({
                   }}
                   className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0f172a] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  Interrupt playback
+                  Stop voice
                 </button>
               )}
             </div>
           )}
 
           {statusNotice && !errorMessage && (
-            <p role="status" className="text-xs text-slate-500 dark:text-slate-400">
+            <p role="status" className="text-xs text-slate-600 dark:text-slate-400">
               {statusNotice}
             </p>
           )}
@@ -819,7 +843,7 @@ export function QuickMicView({
                   className="inline-flex items-center gap-1.5 font-semibold text-[#8f6814] dark:text-[#d9ac48] hover:underline"
                 >
                   <WifiOff className="w-3.5 h-3.5" />
-                  <span>Open Offline Packs</span>
+                  <span>Open saved phrases</span>
                 </button>
               )}
             </div>
@@ -852,14 +876,14 @@ export function QuickMicView({
                     <span
                       className={`font-semibold tracking-wide ${
                         isSpeakerB
-                          ? 'text-[#8f6814] dark:text-[#d9ac48]'
+                          ? 'text-[#7c580f] dark:text-[#d9ac48]'
                           : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      {isSpeakerB ? 'Speaker B' : 'Speaker A'} · {turnSrc.name} → {turnTgt.name}
+                      {turnSrc.name} → {turnTgt.name}
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono text-slate-400 dark:text-slate-500">
+                      <span className="font-mono text-slate-500 dark:text-slate-400">
                         {turn.timestamp}
                       </span>
                       <button
@@ -870,7 +894,7 @@ export function QuickMicView({
                             ? 'Stop audio replay'
                             : `Replay ${turnTgt.name} translation aloud`
                         }
-                        className={`min-h-[36px] min-w-[36px] px-2.5 rounded-lg inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                        className={`min-h-[44px] min-w-[44px] px-3 rounded-lg inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                           isReplaying
                             ? 'bg-[#c59633] text-[#0b1220]'
                             : 'bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
@@ -881,35 +905,49 @@ export function QuickMicView({
                       </button>
                     </div>
                   </div>
-                  <p className="font-display text-base sm:text-lg font-semibold text-[#0b1220] dark:text-white leading-snug">
+                  <p
+                    {...textAttributes(turn.targetLang)}
+                    className="font-display text-base sm:text-lg font-semibold text-[#0b1220] dark:text-white leading-snug"
+                  >
                     {turn.translatedText}
                   </p>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed mt-1">
+                  <p
+                    {...textAttributes(turn.sourceLang)}
+                    className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed mt-1"
+                  >
                     {turn.sourceText}
                   </p>
+                  {turn.culturalNote && (
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                      {turn.culturalNote}
+                    </p>
+                  )}
                 </article>
               );
             })}
 
             {(draftInput || draftOutput) && (
               <div
-                role="status"
-                aria-live="polite"
                 className="w-full rounded-2xl border border-[#c59633]/60 dark:border-[#d9ac48]/60 bg-white dark:bg-[#111c30] px-4 sm:px-5 py-3.5 space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#8f6814] dark:text-[#d9ac48]">
                   <span>
-                    {detectedDraftSide === 'b' ? 'Speaker B' : 'Speaker A'} · {draftSourceLang.name}{' '}
-                    → {draftTargetLang.name} · Live
+                    {draftSourceLang.name} → {draftTargetLang.name} · Live
                   </span>
                 </div>
                 {draftInput && (
-                  <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p
+                    {...textAttributes(draftSourceLang.code)}
+                    className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed"
+                  >
                     {draftInput}
                   </p>
                 )}
                 {draftOutput && (
-                  <p className="font-display text-base sm:text-lg font-semibold text-[#0b1220] dark:text-white leading-snug">
+                  <p
+                    {...textAttributes(draftTargetLang.code)}
+                    className="font-display text-base sm:text-lg font-semibold text-[#0b1220] dark:text-white leading-snug"
+                  >
                     {draftOutput}
                   </p>
                 )}
@@ -917,11 +955,11 @@ export function QuickMicView({
             )}
 
             <div className="flex items-center justify-between pt-1 px-1 text-xs text-slate-500 dark:text-slate-400">
-              <span>{recentTurns.length} saved turn{recentTurns.length === 1 ? '' : 's'}</span>
+              <span>{recentTurns.length} {recentTurns.length === 1 ? 'turn' : 'turns'} in this conversation</span>
               <button
                 type="button"
                 onClick={onOpenInterpret}
-                className="min-h-[40px] px-2 font-medium text-[#8f6814] dark:text-[#d9ac48] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                className="min-h-[44px] px-2 font-medium text-[#8f6814] dark:text-[#d9ac48] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
                 <span>Open full transcript</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -929,13 +967,13 @@ export function QuickMicView({
             </div>
           </div>
         ) : (
-          <div className="flex items-center justify-center gap-5 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-center gap-5 text-xs text-slate-600 dark:text-slate-400">
             <button
               type="button"
               onClick={onOpenInterpret}
               className="min-h-[44px] px-2 inline-flex items-center gap-1 hover:text-[#0b1220] dark:hover:text-white transition-colors cursor-pointer"
             >
-              <span>Full Interpreter</span>
+              <span>Full interpreter</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">

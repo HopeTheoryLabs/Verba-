@@ -2,104 +2,57 @@ import { initializeApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
+  onAuthStateChanged,
   signInWithPopup,
   signOut,
   type User,
 } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
+// These values identify the project and are public by design. Access is controlled by
+// firestore.rules and by token verification on the server.
+export const firebaseApp = initializeApp(firebaseConfig);
+export const firestoreDatabaseId = firebaseConfig.firestoreDatabaseId;
+export const auth = getAuth(firebaseApp);
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export enum OperationType {
-  CREATE = 'create',
-  UPDATE = 'update',
-  DELETE = 'delete',
-  LIST = 'list',
-  GET = 'get',
-  WRITE = 'write',
+export function subscribeToAuth(listener: (user: User | null) => void): () => void {
+  return onAuthStateChanged(auth, listener);
 }
 
-export interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
-}
+const SIGN_IN_MESSAGES: Record<string, string> = {
+  'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups and try again.',
+  'auth/network-request-failed': 'Sign-in needs an internet connection. Check it and try again.',
+  'auth/unauthorized-domain': 'Sign-in is not enabled for this web address yet.',
+  'auth/too-many-requests': 'Too many sign-in attempts. Please wait a minute and try again.',
+};
 
-export function handleFirestoreError(
-  error: unknown,
-  operationType: OperationType,
-  path: string | null,
-): never {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
-    operationType,
-    path,
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
-}
-
-let connectionChecked = false;
-export async function testConnection(): Promise<void> {
-  if (connectionChecked) return;
-  connectionChecked = true;
+/** Returns false when the user closed the window; throws an Error with a readable message. */
+export async function signInWithGoogle(): Promise<boolean> {
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    await signInWithPopup(auth, googleProvider);
+    return true;
+  } catch (err) {
+    const code = (err as { code?: string }).code ?? '';
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      return false;
     }
+    throw new Error(SIGN_IN_MESSAGES[code] ?? 'Google sign-in did not finish. Please try again.', {
+      cause: err,
+    });
   }
-}
-
-void testConnection();
-
-export async function signInWithGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
 }
 
 export async function signOutUser(): Promise<void> {
   await signOut(auth);
 }
 
-/**
- * Returns a fresh Firebase ID token for authenticating API and WebSocket translation requests.
- */
+/** Returns a Firebase ID token for Verba's API, or null when signed out. */
 export async function getAuthIdToken(forceRefresh = false): Promise<string | null> {
-  const user = auth.currentUser;
-  if (!user) return null;
   try {
-    return await user.getIdToken(forceRefresh);
+    return (await auth.currentUser?.getIdToken(forceRefresh)) ?? null;
   } catch {
     return null;
   }
