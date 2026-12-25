@@ -1,6 +1,6 @@
 # Verba Technical Architecture
 
-**Product:** Verba (`v1.1.0` · Stable Core)  
+**Product:** Verba (`v1.3.0`)  
 **Company:** Hope Theory Labs  
 **Contact:** hopetheorylabs@gmail.com
 
@@ -25,8 +25,9 @@ Verba uses a thin, stateful-per-session Express + WebSocket backend (`server.ts`
 │       │                                                                 │
 │       ▼  JSON frames over WSS (/ws/translate)                           │
 ├─────────────────────────────────────────────────────────────────────────┤
-│                    Express + WS Server (server.ts)                      │
+│                    Express + WS Server (src/server)                     │
 │                                                                         │
+│  ├─ POST /api/ws-ticket       → Single-use ticket for a live session    │
 │  ├─ WS  /ws/translate         → Bidirectional Live audio proxy          │
 │  ├─ POST /api/translate/quick → Fast structured text translation        │
 │  ├─ POST /api/tts             → On-demand speech synthesis              │
@@ -49,15 +50,15 @@ Verba uses a thin, stateful-per-session Express + WebSocket backend (`server.ts`
 
 Real-time streaming models often respond on brief mid-sentence hesitations, which interrupts speakers. Verba prevents premature translations with a deterministic, unit-tested client gate (`src/utils/speechTurnGate.ts`):
 
-1. **Pre-Roll Retention**: While idle/listening, the gate maintains a rolling ring buffer of recent PCM16 chunks (~384 ms) so that when voice energy crosses the speech threshold, opening consonants are preserved rather than clipped.
-2. **Noise & Click Rejection**: Utterances shorter than `minSpeechMs` (default `280 ms`) are discarded on silence rather than sent upstream.
+1. **Pre-Roll Retention**: While idle/listening, the gate maintains a rolling buffer of the last four PCM16 chunks (~512 ms) so that when voice energy crosses the speech threshold, opening consonants are preserved rather than clipped.
+2. **Noise & Click Rejection**: Utterances shorter than `minSpeechMs` (default `240 ms`) are discarded on silence rather than sent upstream.
 3. **Configurable Pause Timing**:
    - `natural` (**Default**, `1200 ms`): Waits 1.2 seconds of continuous silence after speech stops before committing the buffered utterance.
    - `thoughtful` (`2200 ms`): Waits 2.2 seconds for deliberate or technical speakers.
    - `manual` (Tap to Send): Buffers continuously until the user taps **Translate Now** or ends recording.
    - `instant` (`300 ms`): Streams frames immediately for lowest-latency simultaneous interpretation.
 4. **Cancellable Pause Countdown**: If the speaker resumes speaking during the pause countdown, the timer resets cleanly and buffering continues seamlessly.
-5. **Turn Commit Flush**: When a turn commits, `audioBridge.ts` transmits the buffered audio chunks, appends a short PCM16 silence tail (`450 ms`), and sends `{ "type": "endOfTurn" }`, which causes `server.ts` to signal `session.sendRealtimeInput({ audioStreamEnd: true })`.
+5. **Turn Commit Flush**: When a turn commits, `liveAudioBridge.ts` transmits the buffered audio chunks, appends a short PCM16 silence tail (`360 ms`), and sends `{ "type": "endOfTurn" }`, which makes the server signal `session.sendRealtimeInput({ audioStreamEnd: true })`.
 6. **Half-Duplex Echo Guard**: While `24 kHz` translated audio is playing through the speaker, incoming microphone frames are ignored and dropped so device speaker output never feeds back into the next turn.
 
 ---
@@ -68,10 +69,9 @@ Real-time streaming models often respond on brief mid-sentence hesitations, whic
 
 | Parameter | Type | Description |
 | --- | --- | --- |
+| `ticket` | string | Single-use ticket from `POST /api/ws-ticket`, valid for 30 seconds |
 | `sourceLang` | string | Primary language code (e.g. `en`) |
 | `targetLang` | string | Secondary language code (e.g. `ja`) |
-| `sourceLangName` | string | Display name for auto-detect prompts |
-| `targetLangName` | string | Display name for auto-detect prompts |
 | `autoDetect` | `1` \| `0` | Selects bilingual auto-detect (`gemini-4-live`) vs directional (`gemini-4-live-translate`) |
 | `voicePreset` | string | `mirror`, `Kore`, `Zephyr`, `Puck`, `Charon`, or `Fenrir` |
 | `silenceMs` | number | Clamped server-side VAD silence window (`400`–`3000` ms) |
@@ -97,36 +97,61 @@ Real-time streaming models often respond on brief mid-sentence hesitations, whic
 - `{ "type": "interrupted" }`
 - `{ "type": "sessionResumption", "handle": "..." }`
 - `{ "type": "goAway", "timeLeft": "30s" }`
-- `{ "type": "error", "message": "..." }`
+- `{ "type": "error", "message": "...", "fatal": true }` (`fatal` means do not reconnect)
 - `{ "type": "closed" }`
 
 ---
 
-## 4. Offline Language Packs & PWA Caching
+### Session lifecycle
 
-- **Local Persistence**: Preferences (`sourceLang`, `targetLang`, `voicePreset`, `delayPreset`, `hapticsEnabled`, `offlineMode`) and downloaded pack IDs are stored in `localStorage`.
-- **Offline Translation**: Curated phrasebooks (`src/utils/offlinePacks.ts`) provide immediate, internet-free search and matching across key business and travel languages, paired with browser Web Speech synthesis fallback (`window.speechSynthesis`).
-- **Service Worker (`vite-plugin-pwa`)**:
-  - Precaches compiled static JS, CSS, HTML, SVG, and PNG icons.
-  - Excludes `/api/*`, `/ws/*`, and `/healthz` from SPA navigation fallback.
-  - Uses `CacheFirst` for Google Fonts with a 1-year expiration policy.
-  - In production, `server.ts` serves `sw.js`, `manifest.webmanifest`, and `index.html` with `Cache-Control: no-cache` and hashed `/assets/*` with `immutable` 1-year caching.
+A live session holds a microphone, a paid upstream connection and a slot in the session limit, so both ends have one path that releases everything:
+
+- **Browser** (`src/lib/liveAudioBridge.ts`): every ending goes through `release()`. Each asynchronous step checks `stopped` before it touches a device, and events from a replaced socket are ignored.
+- **Server** (`src/server/liveSession.ts`): `end()` runs once however the session ends. Listeners are attached before the upstream connection is awaited, so a client that leaves early is still cleaned up.
+
+| Event | Result |
+| --- | --- |
+| Connection drops after the session was ready | Up to 3 reconnects with the resumption handle, then an error |
+| Connection fails before the session is ready | Error straight away |
+| Server refuses (`fatal`) or sign-in expired | Error, no retry |
+| `goAway` from Google | Finishes the current sentence, then reconnects |
+| 90 seconds of silence | Microphone off, user is told |
 
 ---
 
-## 5. Testing Strategy
+## 4. Offline phrases and the service worker
 
-Pure domain logic is decoupled from React components under `src/utils/` and verified with deterministic Node unit tests (`node:test` + `node:assert/strict`):
+Language packs are a phrasebook bundled with the app; adding a pack makes it available offline. `src/utils/offlinePacks.ts` returns a match only when:
 
-- `audioPcm.test.ts` — Float32 ↔ PCM16 conversion and RMS amplitude calculations
-- `bilingualAutoDetect.test.ts` — Script detection and bilingual direction inference
-- `haptics.test.ts` — Vibration pattern mapping, mute suppression, and visual fallback hooks
-- `interpreterState.test.ts` — Conversation turn mutation and language pair swapping
-- `offlinePacks.test.ts` — Pack search, filtering, and phrase lookup
-- `speechTurnGate.test.ts` — Pre-roll retention, noise rejection, pause cancellation, manual flush, and echo guarding
+1. both texts are negated, or neither is;
+2. the text is a whole saved phrase, one of its sentences, or made only of words the phrase covers.
 
-Run all checks locally via:
+This is strict on purpose. **Showing nothing is safe; showing the wrong allergy is not.** Anything other than a whole-phrase match has `isExact: false`: the app shows the saved phrase as the source, marks it for checking and does not play it automatically. `offlineSafety.test.ts` guards these rules. Add to it before changing the matcher.
 
-```bash
-npm run check
-```
+The service worker precaches the app, caches Google Fonts and never handles `/api`, `/ws` or `/healthz`. New versions wait until the user chooses to update.
+
+---
+
+## 5. Cloud data
+
+`src/lib/historyStore.ts` is loaded only after sign-in.
+
+| Path | Content |
+| --- | --- |
+| `users/{uid}` | Language, voice, timing and haptics preferences |
+| `users/{uid}/turns/{turnId}` | One finished turn; can be created and deleted, never edited |
+
+`firestore.rules` enforces ownership and field limits. History is loaded newest first, which needs the index in `firestore.indexes.json`.
+
+---
+
+## 6. Testing
+
+| Level | Where | Covers |
+| --- | --- | --- |
+| Unit | `src/utils/*.test.ts` | Turn gate, language detection, offline safety, audio conversion |
+| Lifecycle | `src/lib/*.test.ts` | Microphone and reconnect behavior with a fake socket and audio |
+| Integration | `src/server/*.test.ts` | Real HTTP and WebSocket server with a fake Gemini, token verification |
+| Smoke | `scripts/smoke.mjs` | The built artifact or a running container |
+
+The Gemini connection sits behind the `TranslationProvider` interface in `src/server/gemini.ts`, so no test needs a network or an API key. Not covered yet: automated browser tests and Firestore rules tests (see the [roadmap](ROADMAP.md)).
