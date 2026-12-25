@@ -2,9 +2,11 @@
 // Usage: node scripts/smoke.mjs [baseUrl]   (without baseUrl it starts dist-server itself)
 import { spawn } from 'node:child_process';
 import net from 'node:net';
+import tls from 'node:tls';
 
 const externalUrl = process.argv[2];
-const port = externalUrl ? Number(new URL(externalUrl).port || 80) : 4173;
+const isHttps = externalUrl?.startsWith('https:') ?? false;
+const port = externalUrl ? Number(new URL(externalUrl).port || (isHttps ? 443 : 80)) : 4173;
 const base = externalUrl?.replace(/\/$/, '') ?? `http://127.0.0.1:${port}`;
 const child = externalUrl
   ? null
@@ -34,7 +36,11 @@ async function waitUntilReady() {
 
 function sendRaw(text) {
   return new Promise((resolve) => {
-    const socket = net.connect(port, new URL(base).hostname, () => socket.write(text));
+    const host = new URL(base).hostname;
+    const send = () => socket.write(text);
+    const socket = isHttps
+      ? tls.connect({ port, host, servername: host }, send)
+      : net.connect(port, host, send);
     let data = '';
     socket.on('data', (chunk) => (data += chunk));
     socket.on('close', () => resolve(data));

@@ -105,7 +105,7 @@ Open `http://localhost:3000` in a modern browser with microphone access enabled.
 │   └── utils/                # Pure logic: turn gate, language detection, offline phrases
 ├── public/                   # Icons, theme script, microphone worklet
 ├── scripts/                  # Server bundling and smoke test
-├── docs/                     # Architecture and roadmap
+├── docs/                     # Architecture, roadmap, work packages, launch checklist
 ├── firestore.rules           # Who can read and write what
 └── firestore.indexes.json    # Index that loading history needs
 ```
@@ -132,6 +132,8 @@ Before launch, in the Firebase and Google Cloud consoles:
 2. Restrict the browser API key to your domains.
 3. Set a budget alert and quota limits for the Gemini API.
 
+On Cloud Run, deploy with `--timeout=3600`. The default ends every live connection after 5 minutes.
+
 Rate limits, WebSocket tickets and session counts are kept in memory, so run **one instance** until they move to shared storage (see the [roadmap](docs/ROADMAP.md)). `.env.example` lists every setting.
 
 ---
@@ -139,7 +141,9 @@ Rate limits, WebSocket tickets and session counts are kept in memory, so run **o
 ## Documentation
 
 - [Architecture Guide](docs/ARCHITECTURE.md) — Deep dive into the audio pipeline, speech pause gating, WebSocket protocol, and PWA caching.
-- [Roadmap](docs/ROADMAP.md) — What is still needed for a 10/10 product, with a pass/fail test for each item.
+- [Roadmap](docs/ROADMAP.md) — What 10/10 means for Verba and the route to it.
+- [Work packages](docs/WORK_PACKAGES.md) — Steps and a pass/fail test for every roadmap item.
+- [Launch checklist](docs/LAUNCH_CHECKLIST.md) — What must be true before a release.
 - [Changelog](CHANGELOG.md) — Version history and release notes.
 - [Contributing Guide](CONTRIBUTING.md) — Engineering workflow, testing standards, and PR expectations.
 - [Security Policy](SECURITY.md) — Threat model, API key handling, and vulnerability reporting.

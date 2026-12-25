@@ -1,6 +1,6 @@
 # Verba Firestore Rules Specification
 
-These are the cases `firestore.rules` must satisfy. They are not automated yet; see item 1.3 in [docs/ROADMAP.md](docs/ROADMAP.md).
+These are the cases `firestore.rules` must satisfy. They are not automated yet; see item 1.3 in [docs/WORK_PACKAGES.md](docs/WORK_PACKAGES.md).
 
 ## 1. Data Invariants
 1. Every document under `/users/{userId}` and `/users/{userId}/turns/{turnId}` belongs strictly to `userId == request.auth.uid`, and writes require `request.auth.token.email_verified == true`.

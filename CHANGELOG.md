@@ -30,7 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The Firestore library loads only after sign-in, which makes the main script about 65% smaller.
 - New versions wait for the user to choose **Update** instead of reloading during a conversation.
 - Accessibility: language and direction on translated text, larger touch targets, better contrast, a skip link, reduced motion, and quieter screen-reader announcements.
-- Clearer wording throughout. Pack sizes are now the real sizes, and the technical roadmap moved from the app to `docs/ROADMAP.md`.
+- Clearer wording throughout. Pack sizes are now the real sizes, and the technical roadmap moved from the app to `docs/`, with work packages and a launch checklist.
 
 ## [1.2.0] — 2026-12-24
 
