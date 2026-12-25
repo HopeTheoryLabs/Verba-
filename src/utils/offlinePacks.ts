@@ -22,7 +22,10 @@ export interface OfflineLanguagePack {
 export interface OfflineTranslationMatch {
   translatedText: string;
   pronunciation: string;
+  /** The saved phrase that `translatedText` actually translates. */
   matchedSource: string;
+  /** False when the saved phrase says something different from (or more than) the input. */
+  isExact: boolean;
   category: OfflinePackCategory;
   note: string;
   confidence: number;
@@ -708,9 +711,7 @@ export function getOfflinePackByLang(langCode: string): OfflineLanguagePack | un
 
 export function calculatePackSizeKb(pack: OfflineLanguagePack): number {
   const serialized = JSON.stringify(pack);
-  const bytes = new TextEncoder().encode(serialized).length;
-  // Represent realistic compressed local pack footprint (phrase index + phonetic table)
-  return Math.max(4, Math.round((bytes * 1.4) / 1024));
+  return Math.max(1, Math.round(new TextEncoder().encode(serialized).length / 1024));
 }
 
 function normalizeForMatch(text: string): string {
@@ -724,7 +725,34 @@ function normalizeForMatch(text: string): string {
 function tokenize(text: string): string[] {
   const normalized = normalizeForMatch(text);
   if (!normalized) return [];
-  return normalized.split(' ').filter((w) => w.length >= 2);
+  // Single digits stay: "table for 4" must never match "table for two".
+  return normalized.split(' ').filter((w) => w.length >= 2 || /\d/.test(w));
+}
+
+/** Words that carry no meaning of their own when comparing a query with a saved phrase. */
+const FILLER_WORDS = new Set(
+  (
+    'a an the i im me my we us our you your it its this that these those is am are was be been ' +
+    'do does did can could would will may might should have has had need want get to for of in on ' +
+    'at by and or with from please help hello hi thanks thank here there now just very some any'
+  ).split(' '),
+);
+
+function stem(word: string): string {
+  return word.length > 3 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word;
+}
+
+function meaningfulWords(text: string): string[] {
+  return tokenize(text)
+    .filter((word) => !FILLER_WORDS.has(word))
+    .map(stem);
+}
+
+function splitSentences(text: string): string[] {
+  return text
+    .split(/[.!?。！？؟।]+/)
+    .map(normalizeForMatch)
+    .filter(Boolean);
 }
 
 const NEGATION_TOKENS = new Set([
@@ -792,42 +820,27 @@ function scoreEntryMatch(queryText: string, candidateText: string, keywords: str
   // Safety guard: never match a negated query to a positive phrasebook entry (or vice versa)
   if (hasPolarityMismatch(qNorm, cNorm)) return 0;
 
-  if (cNorm.includes(qNorm) && qNorm.length >= 6) return 0.9;
-  if (qNorm.includes(cNorm) && cNorm.length >= 6) return 0.86;
+  // The query is one complete sentence of a longer saved phrase. This is also the only partial
+  // match allowed for Japanese, Chinese and Thai, which do not put spaces between words.
+  if (splitSentences(candidateText).includes(qNorm)) return 0.95;
 
-  const qTokens = tokenize(qNorm);
-  if (qTokens.length === 0) return 0;
-
-  const cTokens = tokenize(cNorm);
-  const cTokenSet = new Set([...cTokens, ...keywords.map((k) => k.toLowerCase())]);
-  let hits = 0;
-  for (const token of qTokens) {
-    if (cTokenSet.has(token)) {
-      hits += 1;
-    } else if (token.length >= 4) {
-      for (const kw of keywords) {
-        const kwLower = kw.toLowerCase();
-        if (kwLower.length >= 4 && (kwLower.includes(token) || token.includes(kwLower))) {
-          hits += 0.85;
-          break;
-        }
-      }
-    }
+  // Every meaningful word must be covered by the saved phrase. Partial overlap is not enough:
+  // "severe shellfish allergy" shares most of its words with "severe peanut allergy", and
+  // "I lost my child" with "I lost my passport".
+  const queryWords = new Set(meaningfulWords(qNorm));
+  if (queryWords.size === 0) return 0;
+  const candidateWords = new Set(meaningfulWords(cNorm));
+  const vocabulary = new Set([...candidateWords, ...keywords.flatMap(meaningfulWords)]);
+  for (const word of queryWords) {
+    if (!vocabulary.has(word)) return 0;
   }
-  const precision = hits / qTokens.length;
-  // Require meaningful lexical overlap so unrelated sentences with one keyword never hijack medical/emergency entries
-  if (precision < 0.45) return 0;
 
-  const keywordHits = keywords.filter((kw) => {
-    const kwLower = kw.toLowerCase();
-    return kwLower.length >= 3 && qNorm.includes(kwLower);
-  }).length;
-  const bonus = Math.min(0.28, keywordHits * 0.14);
-  return Math.min(0.95, precision * 0.72 + bonus);
-}
-
-function minThresholdForCategory(category: OfflinePackCategory): number {
-  return category === 'medical' || category === 'emergency' ? 0.58 : 0.5;
+  // Rank by how much of the saved phrase the query asked for.
+  let covered = 0;
+  for (const word of candidateWords) {
+    if (queryWords.has(word)) covered += 1;
+  }
+  return 0.6 + 0.3 * (covered / Math.max(1, candidateWords.size));
 }
 
 export function translateOffline(params: {
@@ -848,6 +861,7 @@ export function translateOffline(params: {
       translatedText: clean,
       pronunciation: '',
       matchedSource: clean,
+      isExact: true,
       category: 'transit',
       note: 'Source and target language are identical.',
       confidence: 1,
@@ -862,20 +876,18 @@ export function translateOffline(params: {
     let best: { entry: OfflinePhraseEntry; score: number } | null = null;
     for (const entry of pack.entries) {
       const score = scoreEntryMatch(clean, entry.english, entry.keywords);
-      if (score >= minThresholdForCategory(entry.category) && (!best || score > best.score)) {
+      if (score > 0 && (!best || score > best.score)) {
         best = { entry, score };
       }
     }
     if (!best) return null;
-    const isApprox = best.score < 0.99;
     return {
       translatedText: best.entry.translated,
       pronunciation: best.entry.pronunciation,
       matchedSource: best.entry.english,
+      isExact: best.score === 1,
       category: best.entry.category,
-      note: isApprox
-        ? `Offline phrasebook match for "${best.entry.english}". ${best.entry.note}`
-        : best.entry.note,
+      note: best.entry.note,
       confidence: Number(best.score.toFixed(2)),
       usedPackCodes: [tgt],
     };
@@ -890,20 +902,18 @@ export function translateOffline(params: {
       const sTranslated = scoreEntryMatch(clean, entry.translated, []);
       const sPron = scoreEntryMatch(clean, entry.pronunciation, []);
       const score = Math.max(sTranslated, sPron);
-      if (score >= minThresholdForCategory(entry.category) && (!best || score > best.score)) {
+      if (score > 0 && (!best || score > best.score)) {
         best = { entry, score };
       }
     }
     if (!best) return null;
-    const isApprox = best.score < 0.99;
     return {
       translatedText: best.entry.english,
       pronunciation: '',
       matchedSource: best.entry.translated,
+      isExact: best.score === 1,
       category: best.entry.category,
-      note: isApprox
-        ? `Offline phrasebook match for "${best.entry.translated}". ${best.entry.note}`
-        : best.entry.note,
+      note: best.entry.note,
       confidence: Number(best.score.toFixed(2)),
       usedPackCodes: [src],
     };
@@ -920,22 +930,20 @@ export function translateOffline(params: {
         scoreEntryMatch(clean, entry.translated, []),
         scoreEntryMatch(clean, entry.pronunciation, []),
       );
-      if (score >= minThresholdForCategory(entry.category) && (!bestSrc || score > bestSrc.score)) {
+      if (score > 0 && (!bestSrc || score > bestSrc.score)) {
         bestSrc = { entry, score };
       }
     }
     if (!bestSrc) return null;
     const pivotMatch = tgtPack.entries.find((e) => e.english === bestSrc!.entry.english);
     if (!pivotMatch) return null;
-    const isApprox = bestSrc.score < 0.99;
     return {
       translatedText: pivotMatch.translated,
       pronunciation: pivotMatch.pronunciation,
       matchedSource: bestSrc.entry.translated,
+      isExact: bestSrc.score === 1,
       category: pivotMatch.category,
-      note: isApprox
-        ? `Offline phrasebook match for "${bestSrc.entry.translated}". ${pivotMatch.note}`
-        : pivotMatch.note,
+      note: pivotMatch.note,
       confidence: Number(bestSrc.score.toFixed(2)),
       usedPackCodes: [src, tgt],
     };
