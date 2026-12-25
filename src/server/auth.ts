@@ -1,10 +1,4 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const GOOGLE_CERT_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
@@ -15,28 +9,12 @@ export interface VerifiedFirebaseUser {
   emailVerified: boolean;
 }
 
-interface CertCache {
-  certs: Record<string, string>;
-  expiresAtMs: number;
-}
-
-let certCache: CertCache | null = null;
-let cachedProjectId: string | null = null;
-
-export function getFirebaseProjectId(): string {
-  if (cachedProjectId) return cachedProjectId;
-  if (process.env.FIREBASE_PROJECT_ID?.trim()) {
-    cachedProjectId = process.env.FIREBASE_PROJECT_ID.trim();
-    return cachedProjectId;
+/** The token itself is unacceptable. Other errors mean verification could not be performed. */
+export class AuthError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AuthError';
   }
-  const configPath = path.resolve(__dirname, '../../firebase-applet-config.json');
-  const raw = fs.readFileSync(configPath, 'utf8');
-  const parsed = JSON.parse(raw) as { projectId?: string };
-  if (!parsed.projectId) {
-    throw new Error('Firebase projectId is missing in firebase-applet-config.json.');
-  }
-  cachedProjectId = parsed.projectId;
-  return cachedProjectId;
 }
 
 function decodeBase64UrlToBuffer(segment: string): Buffer {
@@ -49,111 +27,108 @@ function decodeJwtJson<T>(segment: string): T {
   return JSON.parse(decodeBase64UrlToBuffer(segment).toString('utf8')) as T;
 }
 
-async function fetchGooglePublicCerts(forceRefresh = false): Promise<Record<string, string>> {
-  const now = Date.now();
-  if (!forceRefresh && certCache && now < certCache.expiresAtMs) {
-    return certCache.certs;
-  }
+type Certificates = Record<string, string>;
 
-  const response = await fetch(GOOGLE_CERT_URL);
-  if (!response.ok) {
-    throw new Error(`Unable to fetch Firebase verification certificates (${response.status}).`);
-  }
+const MIN_FORCED_REFRESH_MS = 60_000;
 
-  const certs = (await response.json()) as Record<string, string>;
-  const cacheControl = response.headers.get('cache-control') || '';
-  const maxAgeMatch = /max-age=(\d+)/i.exec(cacheControl);
-  const maxAgeSec = maxAgeMatch ? Math.max(60, Math.min(86400, Number(maxAgeMatch[1]))) : 3600;
+function createCertificateStore(fetchImpl: typeof fetch) {
+  let cached: { certs: Certificates; expiresAtMs: number; fetchedAtMs: number } | null = null;
 
-  certCache = {
-    certs,
-    expiresAtMs: now + maxAgeSec * 1000,
+  const refresh = async (): Promise<Certificates> => {
+    const response = await fetchImpl(GOOGLE_CERT_URL, { signal: AbortSignal.timeout(5_000) });
+    if (!response.ok) {
+      throw new Error(`Unable to fetch Firebase verification certificates (${response.status}).`);
+    }
+    const certs = (await response.json()) as Certificates;
+    const maxAge = /max-age=(\d+)/i.exec(response.headers.get('cache-control') ?? '');
+    const maxAgeSec = maxAge ? Math.max(60, Math.min(86_400, Number(maxAge[1]))) : 3600;
+    const now = Date.now();
+    cached = { certs, expiresAtMs: now + maxAgeSec * 1000, fetchedAtMs: now };
+    return certs;
   };
-  return certs;
+
+  return async (kid: string): Promise<string | undefined> => {
+    if (!cached || Date.now() >= cached.expiresAtMs) return (await refresh())[kid];
+    if (cached.certs[kid]) return cached.certs[kid];
+    // Unknown key: Google may have rotated early. Forged key IDs must not trigger endless fetches.
+    if (Date.now() - cached.fetchedAtMs < MIN_FORCED_REFRESH_MS) return undefined;
+    return (await refresh())[kid];
+  };
+}
+
+interface FirebaseTokenPayload {
+  aud?: string;
+  iss?: string;
+  sub?: string;
+  exp?: number;
+  iat?: number;
+  auth_time?: number;
+  email?: string;
+  email_verified?: boolean;
 }
 
 /**
- * Cryptographically verifies a Firebase Auth RS256 ID token against Google's official public X.509 certificates
- * using Node's built-in crypto module (no IAM or service account required).
+ * Verifies Firebase Auth RS256 ID tokens against Google's published X.509 certificates using
+ * Node's crypto module, so no service account is needed.
  */
-export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFirebaseUser> {
-  const token = idToken.trim();
-  const segments = token.split('.');
-  if (segments.length !== 3) {
-    throw new Error('Invalid authentication token format.');
-  }
+export function createFirebaseTokenVerifier(options: {
+  projectId: string;
+  fetchImpl?: typeof fetch;
+}): (idToken: string) => Promise<VerifiedFirebaseUser> {
+  const { projectId } = options;
+  const getCertificate = createCertificateStore(options.fetchImpl ?? fetch);
 
-  const [headerB64, payloadB64, signatureB64] = segments;
-  let header: { alg?: string; kid?: string };
-  let payload: {
-    aud?: string;
-    iss?: string;
-    sub?: string;
-    exp?: number;
-    iat?: number;
-    auth_time?: number;
-    email?: string;
-    email_verified?: boolean;
-  };
+  return async (idToken) => {
+    const segments = idToken.trim().split('.');
+    if (segments.length !== 3) throw new AuthError('Invalid authentication token format.');
+    const [headerB64, payloadB64, signatureB64] = segments;
 
-  try {
-    header = decodeJwtJson(headerB64);
-    payload = decodeJwtJson(payloadB64);
-  } catch {
-    throw new Error('Malformed authentication token.');
-  }
+    let header: { alg?: string; kid?: string };
+    let payload: FirebaseTokenPayload;
+    try {
+      header = decodeJwtJson(headerB64);
+      payload = decodeJwtJson(payloadB64);
+    } catch {
+      throw new AuthError('Malformed authentication token.');
+    }
 
-  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
-    throw new Error('Unsupported authentication token algorithm.');
-  }
+    if (header?.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
+      throw new AuthError('Unsupported authentication token algorithm.');
+    }
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (payload?.aud !== projectId) {
+      throw new AuthError('Authentication token audience mismatch.');
+    }
+    if (payload.iss !== `https://securetoken.google.com/${projectId}`) {
+      throw new AuthError('Authentication token issuer mismatch.');
+    }
+    if (typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 128) {
+      throw new AuthError('Authentication token missing valid subject.');
+    }
+    if (typeof payload.exp !== 'number' || payload.exp <= nowSec) {
+      throw new AuthError('Session expired. Please sign in again.');
+    }
+    if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) {
+      throw new AuthError('Authentication token issued-at time is invalid.');
+    }
+    if (typeof payload.auth_time === 'number' && payload.auth_time > nowSec + 300) {
+      throw new AuthError('Authentication token auth time is invalid.');
+    }
 
-  const projectId = getFirebaseProjectId();
-  const expectedIssuer = `https://securetoken.google.com/${projectId}`;
-  const nowSec = Math.floor(Date.now() / 1000);
+    const pem = await getCertificate(header.kid);
+    if (!pem) throw new AuthError('Unknown authentication signing key.');
 
-  if (payload.aud !== projectId) {
-    throw new Error('Authentication token audience mismatch.');
-  }
-  if (payload.iss !== expectedIssuer) {
-    throw new Error('Authentication token issuer mismatch.');
-  }
-  if (typeof payload.sub !== 'string' || payload.sub.length === 0 || payload.sub.length > 128) {
-    throw new Error('Authentication token missing valid subject.');
-  }
-  if (typeof payload.exp !== 'number' || payload.exp <= nowSec) {
-    throw new Error('Session expired. Please sign in again.');
-  }
-  if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) {
-    throw new Error('Authentication token issued-at time is invalid.');
-  }
-  if (typeof payload.auth_time === 'number' && payload.auth_time > nowSec + 300) {
-    throw new Error('Authentication token auth time is invalid.');
-  }
+    const valid = crypto
+      .createVerify('RSA-SHA256')
+      .update(`${headerB64}.${payloadB64}`)
+      .verify(pem, decodeBase64UrlToBuffer(signatureB64));
+    if (!valid) throw new AuthError('Invalid authentication token signature.');
 
-  let certs = await fetchGooglePublicCerts(false);
-  let pem = certs[header.kid];
-  if (!pem) {
-    certs = await fetchGooglePublicCerts(true);
-    pem = certs[header.kid];
-  }
-  if (!pem) {
-    throw new Error('Unknown authentication signing key.');
-  }
-
-  const verifier = crypto.createVerify('RSA-SHA256');
-  verifier.update(`${headerB64}.${payloadB64}`);
-  verifier.end();
-
-  const signature = decodeBase64UrlToBuffer(signatureB64);
-  const valid = verifier.verify(pem, signature);
-  if (!valid) {
-    throw new Error('Invalid authentication token signature.');
-  }
-
-  return {
-    uid: payload.sub,
-    email: typeof payload.email === 'string' ? payload.email : null,
-    emailVerified: Boolean(payload.email_verified),
+    return {
+      uid: payload.sub,
+      email: typeof payload.email === 'string' ? payload.email : null,
+      emailVerified: Boolean(payload.email_verified),
+    };
   };
 }
 
