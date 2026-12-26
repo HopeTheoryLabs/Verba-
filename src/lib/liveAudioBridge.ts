@@ -31,14 +31,17 @@ export interface LiveBridgeCallbacks {
   onTurnCommitted?: () => void;
   onReconnecting?: (reason: string) => void;
   onReconnected?: () => void;
+  onQuotaUpdate?: (remainingMinutes: number) => void;
   onIdleTimeout?: () => void;
   onError?: (message: string) => void;
   onClose?: () => void;
 }
 
+export type LiveTicketResult = string | { ticket: string; remainingMinutes?: number };
+
 export interface LiveAudioBridgeDeps {
   /** Fetches a single-use WebSocket ticket. Reject with `name: 'ApiAuthError'` to stop retrying. */
-  getTicket: () => Promise<string>;
+  getTicket: () => Promise<LiveTicketResult>;
 }
 
 interface ServerMessage {
@@ -48,6 +51,7 @@ interface ServerMessage {
   message?: string;
   handle?: string;
   fatal?: boolean;
+  remainingMinutes?: number;
 }
 
 const CAPTURE_RATE = 16_000;
@@ -75,7 +79,7 @@ function describeMicrophoneError(err: unknown): string {
  * release(), and every asynchronous step checks `stopped` before it touches a device.
  */
 export class LiveAudioBridge {
-  private readonly getTicket: () => Promise<string>;
+  private readonly getTicket: () => Promise<LiveTicketResult>;
   private ws: WebSocket | null = null;
   private inputCtx: AudioContext | null = null;
   private outputCtx: AudioContext | null = null;
@@ -270,11 +274,22 @@ export class LiveAudioBridge {
 
     let ticket: string;
     try {
-      ticket = await this.getTicket();
+      const ticketResult = await this.getTicket();
+      if (typeof ticketResult === 'string') {
+        ticket = ticketResult;
+      } else {
+        ticket = ticketResult.ticket;
+        if (typeof ticketResult.remainingMinutes === 'number') {
+          this.callbacks.onQuotaUpdate?.(ticketResult.remainingMinutes);
+        }
+      }
     } catch (err) {
       if (this.stopped) return;
-      const isAuthError = err instanceof Error && err.name === 'ApiAuthError';
-      if (isReconnect && !isAuthError) {
+      const isFatalTicketError =
+        err instanceof Error &&
+        (err.name === 'ApiAuthError' ||
+          (err.name === 'ApiRateLimitError' && /live voice limit/i.test(err.message)));
+      if (isReconnect && !isFatalTicketError) {
         this.scheduleReconnect('Still reconnecting…');
         return;
       }
@@ -318,10 +333,12 @@ export class LiveAudioBridge {
     ws.onclose = (event) => {
       if (this.stopped || ws !== this.ws) return;
       this.ws = null;
-      if (event.code === 1000) {
+      if (this.lastServerError?.fatal) {
+        this.fail(this.lastServerError.message);
+      } else if (event.code === 1000) {
         this.stop();
         this.callbacks.onClose?.();
-      } else if (this.lastServerError?.fatal || !this.wasReady) {
+      } else if (!this.wasReady) {
         this.fail(this.lastServerError?.message ?? 'Could not reach Verba. Check your connection.');
       } else {
         this.scheduleReconnect('Connection interrupted. Reconnecting…');
@@ -334,8 +351,20 @@ export class LiveAudioBridge {
       case 'ready':
         this.wasReady = true;
         this.resetIdleTimer();
+        if (typeof message.remainingMinutes === 'number') {
+          this.callbacks.onQuotaUpdate?.(message.remainingMinutes);
+        }
         if (isReconnect) this.callbacks.onReconnected?.();
         else this.callbacks.onReady?.();
+        break;
+      case 'quota':
+        if (typeof message.remainingMinutes === 'number') {
+          this.callbacks.onQuotaUpdate?.(message.remainingMinutes);
+        }
+        break;
+      case 'idleTimeout':
+        this.stop();
+        this.callbacks.onIdleTimeout?.();
         break;
       case 'inputTranscript':
         this.markHealthy();

@@ -6,9 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { WebSocket } from 'ws';
-import { createVerbaServer } from './app.ts';
+import { createVerbaServer, type VerbaServerOptions } from './app.ts';
 import { AuthError } from './auth.ts';
 import type { LiveCallbacks, LiveSession, TranslationProvider } from './gemini.ts';
+import { DailyUsageLimiter, MemoryUsageQuotaStore } from './usageQuota.ts';
 
 class FakeLiveSession implements LiveSession {
   closed = false;
@@ -35,7 +36,11 @@ async function until(condition: () => boolean, label: string): Promise<void> {
   }
 }
 
-async function startServer(t: TestContext, overrides: Partial<TranslationProvider> = {}) {
+async function startServer(
+  t: TestContext,
+  overrides: Partial<TranslationProvider> = {},
+  serverOverrides: Partial<VerbaServerOptions> = {},
+) {
   const distDir = mkdtempSync(path.join(os.tmpdir(), 'verba-dist-'));
   mkdirSync(path.join(distDir, 'assets'));
   writeFileSync(path.join(distDir, 'index.html'), '<div id="root"></div>');
@@ -56,6 +61,7 @@ async function startServer(t: TestContext, overrides: Partial<TranslationProvide
       speak: async () => ({ audioBase64: 'AAAA', mimeType: 'audio/wav' }),
       ...overrides,
     },
+    ...serverOverrides,
   });
   verba.serveClient(distDir);
   verba.handleErrors();
@@ -294,3 +300,81 @@ test('a ticket works once', async (t) => {
   assert.match(await sendRaw(port, target, 'localhost'), /^HTTP\/1\.1 400/); // same language twice
   assert.match(await sendRaw(port, target, 'localhost'), /^HTTP\/1\.1 401/); // already consumed
 });
+
+test('server-side idle timeout ends silent sessions cleanly and releases slots', async (t) => {
+  const upstream = new FakeLiveSession();
+  const { openSocket, verba } = await startServer(
+    t,
+    { connectLive: async () => upstream },
+    { liveIdleTimeoutMs: 60 },
+  );
+  const ws = openSocket();
+  const received: Array<{ type: string; message?: string }> = [];
+  ws.on('message', (raw) => received.push(JSON.parse(raw.toString())));
+  await until(() => received.some((m) => m.type === 'idleTimeout'), 'idleTimeout sent');
+  await until(() => verba.activeSessions() === 0, 'slot released after idle timeout');
+  assert.equal(upstream.closed, true);
+});
+
+test('server-side max session duration terminates long sessions with a fatal error', async (t) => {
+  const upstream = new FakeLiveSession();
+  const { openSocket, verba } = await startServer(
+    t,
+    { connectLive: async () => upstream },
+    { liveIdleTimeoutMs: 5_000, maxLiveSessionMs: 70 },
+  );
+  const ws = openSocket();
+  const received: Array<{ type: string; message?: string; fatal?: boolean }> = [];
+  ws.on('message', (raw) => received.push(JSON.parse(raw.toString())));
+  await until(() => received.some((m) => m.type === 'error' && m.fatal === true), 'fatal max duration');
+  const errMsg = received.find((m) => m.type === 'error');
+  assert.match(errMsg?.message ?? '', /maximum length/i);
+  await until(() => verba.activeSessions() === 0, 'slot released after max duration');
+  assert.equal(upstream.closed, true);
+});
+
+test('daily live-minute quota returns remainingMinutes, blocks /api/ws-ticket with 429 when exhausted, and stops active sessions at cap', async (t) => {
+  const store = new MemoryUsageQuotaStore();
+  // Pre-seed 59 seconds used out of a 1-minute (60s) daily cap
+  await store.addSeconds('user-1', new Date().toISOString().slice(0, 10), 59);
+  const usageQuota = new DailyUsageLimiter({ store, dailyLimitMinutes: 1 });
+  const upstream = new FakeLiveSession();
+
+  const { post, openSocket, verba } = await startServer(
+    t,
+    { connectLive: async () => upstream },
+    { usageQuota, liveIdleTimeoutMs: 5_000, maxLiveSessionMs: 10_000, usageTickMs: 60 },
+  );
+
+  const ticketRes = await post('/api/ws-ticket', {});
+  assert.equal(ticketRes.status, 200);
+  const ticketBody = (await ticketRes.json()) as {
+    ticket: string;
+    remainingMinutes: number;
+    dailyLimitMinutes: number;
+  };
+  assert.equal(ticketBody.remainingMinutes, 1);
+  assert.equal(ticketBody.dailyLimitMinutes, 1);
+
+  const ws = openSocket();
+  const received: Array<{ type: string; message?: string; fatal?: boolean }> = [];
+  ws.on('message', (raw) => received.push(JSON.parse(raw.toString())));
+
+  await until(
+    () => received.some((m) => m.type === 'error' && m.fatal === true),
+    'fatal daily limit error during session',
+  );
+  const fatalErr = received.find((m) => m.type === 'error');
+  assert.match(fatalErr?.message ?? '', /1-minute live voice limit/);
+  await until(() => verba.activeSessions() === 0, 'slot released on daily limit');
+  assert.equal(upstream.closed, true);
+
+  // Subsequent ticket requests must be rejected with 429 and Retry-After
+  const blocked = await post('/api/ws-ticket', {});
+  assert.equal(blocked.status, 429);
+  assert.ok(Number(blocked.headers.get('retry-after')) > 0);
+  const blockedBody = (await blocked.json()) as { error: string; quotaExceeded: boolean };
+  assert.equal(blockedBody.quotaExceeded, true);
+  assert.match(blockedBody.error, /1-minute live voice limit/);
+});
+

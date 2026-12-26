@@ -5,6 +5,7 @@ export type { LiveAudioBridge };
 
 export function createLiveBridge(): LiveAudioBridge {
   return new LiveAudioBridge({
-    getTicket: async () => (await authPostJson<{ ticket: string }>('/api/ws-ticket')).ticket,
+    getTicket: async () =>
+      authPostJson<{ ticket: string; remainingMinutes?: number }>('/api/ws-ticket'),
   });
 }
