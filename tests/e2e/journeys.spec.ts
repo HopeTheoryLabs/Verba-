@@ -375,6 +375,53 @@ test.describe('Verba core E2E journeys', () => {
     await feed.getByRole('button', { name: /Flip direction/i }).first().click();
     await expect(feed).toContainText('Arabic → Bengali');
     await expect(feed).toContainText('[bn] Good morning');
+
+    // Per-turn Delete removes the turn immediately
+    await feed.getByRole('button', { name: /Delete this turn/i }).first().click();
+    await expect(feed).not.toContainText('Good morning');
+  });
+
+  test('10. Privacy/Terms notices, Notify speaker card, save-history toggle, and Delete account work end-to-end', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await signIn(page);
+
+    // Legal modal: Privacy -> Terms with 18+ and non-medical disclaimers
+    await page.getByTestId('footer-privacy-btn').click();
+    const legalModal = page.getByTestId('legal-modal');
+    await expect(legalModal).toBeVisible();
+    await expect(legalModal).toContainText(/18 years and older/i);
+    await legalModal.getByRole('button', { name: /Read Terms of Service/i }).click();
+    await expect(legalModal).toContainText(/No medical, legal, or emergency reliance/i);
+    await legalModal.getByRole('button', { name: 'Done' }).click();
+    await expect(legalModal).toBeHidden();
+
+    // Notify speaker consent card in Interpret view
+    await page
+      .getByRole('navigation', { name: 'Primary navigation' })
+      .getByRole('button', { name: 'Interpret' })
+      .click();
+    await page.getByTestId('notify-speaker-btn').click();
+    const partnerNotice = page.getByTestId('partner-notice-modal');
+    await expect(partnerNotice).toBeVisible();
+    await expect(partnerNotice).toContainText(/AI translator app \(Verba\)/i);
+    await partnerNotice.getByRole('button', { name: 'Done' }).click();
+    await expect(partnerNotice).toBeHidden();
+
+    // Data & Privacy modal: toggle save-history off, then delete account
+    await page.getByTestId('footer-data-controls-btn').click();
+    const privacyModal = page.getByTestId('account-privacy-modal');
+    await expect(privacyModal).toBeVisible();
+    const saveSwitch = privacyModal.getByTestId('save-history-switch');
+    await expect(saveSwitch).toHaveAttribute('aria-checked', 'true');
+    await saveSwitch.click();
+    await expect(saveSwitch).toHaveAttribute('aria-checked', 'false');
+
+    await privacyModal.getByTestId('delete-account-start-btn').click();
+    await privacyModal.getByTestId('delete-account-confirm-btn').click();
+    await expect(privacyModal).toBeHidden();
+    await expect(page.getByTestId('auth-signin-btn')).toBeVisible();
   });
 });
 

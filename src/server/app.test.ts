@@ -7,6 +7,7 @@ import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { WebSocket } from 'ws';
 import { createVerbaServer, type VerbaServerOptions } from './app.ts';
+import { AppCheckError } from './appCheck.ts';
 import { AuthError } from './auth.ts';
 import type { LiveCallbacks, LiveSession, TranslationProvider } from './gemini.ts';
 import { DailyUsageLimiter, MemoryUsageQuotaStore } from './usageQuota.ts';
@@ -378,4 +379,55 @@ test('daily live-minute quota returns remainingMinutes, blocks /api/ws-ticket wi
   assert.equal(blockedBody.quotaExceeded, true);
   assert.match(blockedBody.error, /1-minute live voice limit/);
 });
+
+test('enforces Firebase App Check on /api/* and updates CSP when configured', async (t) => {
+  const { base } = await startServer(
+    t,
+    {},
+    {
+      verifyAppCheck: async (token) => {
+        if (token !== 'valid.appcheck.token') throw new AppCheckError('Invalid App Check token.');
+        return { appId: 'app-1' };
+      },
+    },
+  );
+
+  // CSP includes reCAPTCHA origins when App Check is active
+  const home = await fetch(base);
+  const csp = home.headers.get('content-security-policy') ?? '';
+  assert.match(csp, /https:\/\/www\.google\.com\/recaptcha\//);
+
+  // Missing header -> 401
+  const missing = await fetch(`${base}/api/ws-ticket`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer good.user.token', 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(missing.status, 401);
+
+  // Invalid header -> 401
+  const invalid = await fetch(`${base}/api/ws-ticket`, {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer good.user.token',
+      'X-Firebase-AppCheck': 'bad.token',
+      'Content-Type': 'application/json',
+    },
+    body: '{}',
+  });
+  assert.equal(invalid.status, 401);
+
+  // Valid header -> 200
+  const ok = await fetch(`${base}/api/ws-ticket`, {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer good.user.token',
+      'X-Firebase-AppCheck': 'valid.appcheck.token',
+      'Content-Type': 'application/json',
+    },
+    body: '{}',
+  });
+  assert.equal(ok.status, 200);
+});
+
 

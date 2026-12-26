@@ -3,6 +3,7 @@ import type { Server } from 'node:http';
 import path from 'node:path';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
+import { AppCheckError } from './appCheck.ts';
 import { AuthError, extractBearerToken, WsTicketStore, type VerifiedFirebaseUser } from './auth.ts';
 import type { TranslationProvider } from './gemini.ts';
 import { runLiveSession } from './liveSession.ts';
@@ -27,6 +28,8 @@ export interface VerbaServerOptions {
   isProduction: boolean;
   firebaseAuthDomain: string;
   verifyToken: (token: string) => Promise<VerifiedFirebaseUser>;
+  verifyAppCheck?: (token: string) => Promise<{ appId: string }>;
+  enableRecaptchaCsp?: boolean;
   provider: TranslationProvider;
   allowedOrigins?: string[];
   frameAncestors?: string[];
@@ -50,7 +53,14 @@ export function createVerbaServer(options: VerbaServerOptions) {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(securityHeaders(options));
+  app.use(
+    securityHeaders({
+      isProduction: options.isProduction,
+      firebaseAuthDomain: options.firebaseAuthDomain,
+      frameAncestors: options.frameAncestors,
+      enableRecaptchaCsp: options.enableRecaptchaCsp ?? Boolean(options.verifyAppCheck),
+    }),
+  );
 
   const translateLimiter = new SlidingWindowRateLimiter({ maxRequests: 30, windowMs: 60_000 });
   const ttsLimiter = new SlidingWindowRateLimiter({ maxRequests: 40, windowMs: 60_000 });
@@ -86,6 +96,36 @@ export function createVerbaServer(options: VerbaServerOptions) {
       return;
     }
     next();
+  };
+
+  const requireAppCheck = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    if (!options.verifyAppCheck) {
+      next();
+      return;
+    }
+    const raw = req.headers['x-firebase-appcheck'];
+    const token = typeof raw === 'string' ? raw.trim() : '';
+    if (!token) {
+      res.status(401).json({ error: 'App verification failed. Please reload Verba and try again.' });
+      return;
+    }
+    try {
+      await options.verifyAppCheck(token);
+      next();
+    } catch (err) {
+      if (err instanceof AppCheckError) {
+        res
+          .status(401)
+          .json({ error: 'App verification failed. Please reload Verba and try again.' });
+        return;
+      }
+      log.error('appcheck.verify_unavailable', { error: describeError(err) });
+      res.status(503).json({ error: 'App verification is temporarily unavailable.' });
+    }
   };
 
   const requireAuth = async (
@@ -140,6 +180,7 @@ export function createVerbaServer(options: VerbaServerOptions) {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
+  app.use('/api', requireAppCheck);
   const parseBody = express.json({ limit: '32kb' });
 
   app.post(

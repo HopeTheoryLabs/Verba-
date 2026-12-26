@@ -67,6 +67,16 @@ export async function signOutUser(): Promise<void> {
   notify();
 }
 
+export async function deleteCurrentUser(): Promise<void> {
+  window.localStorage.removeItem(STORAGE_KEY);
+  currentUser = null;
+  notify();
+}
+
 export async function getAuthIdToken(): Promise<string | null> {
   return currentUser ? 'e2e.test.token' : null;
+}
+
+export async function getAppCheckToken(): Promise<string | null> {
+  return null;
 }

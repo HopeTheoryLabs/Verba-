@@ -3,6 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { version } from './package.json';
 import { createVerbaServer } from './src/server/app.ts';
+import { createAppCheckVerifier } from './src/server/appCheck.ts';
 import { createFirebaseTokenVerifier } from './src/server/auth.ts';
 import { loadServerConfig } from './src/server/config.ts';
 import { createGeminiProvider } from './src/server/gemini.ts';
@@ -34,6 +35,13 @@ async function main(): Promise<void> {
     dailyLimitMinutes: config.dailyLiveMinutesLimit,
   });
 
+  const verifyAppCheck = config.appCheckEnforced
+    ? createAppCheckVerifier({
+        projectNumber: config.firebaseProjectNumber,
+        projectId: config.firebaseProjectId,
+      })
+    : undefined;
+
   const verba = createVerbaServer({
     version,
     isProduction: config.isProduction,
@@ -41,6 +49,7 @@ async function main(): Promise<void> {
     allowedOrigins: config.allowedOrigins,
     frameAncestors: config.frameAncestors,
     verifyToken: createFirebaseTokenVerifier({ projectId: config.firebaseProjectId }),
+    verifyAppCheck,
     provider: createGeminiProvider(process.env.GEMINI_API_KEY),
     usageQuota,
     liveIdleTimeoutMs: config.liveIdleTimeoutMs,

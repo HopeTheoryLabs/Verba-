@@ -91,6 +91,7 @@ export async function runLiveSession(options: {
   let pendingFrames: string[] = [];
   const startedAt = Date.now();
   let lastUsageFlushAt = startedAt;
+  let lastEndOfTurnAt: number | null = null;
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
   let maxTimer: ReturnType<typeof setTimeout> | null = null;
   let usageTimer: ReturnType<typeof setInterval> | null = null;
@@ -210,6 +211,7 @@ export async function runLiveSession(options: {
         });
       }
       if (frame.type === 'endOfTurn') {
+        lastEndOfTurnAt = Date.now();
         resetIdleTimer();
         session.sendRealtimeInput({ audioStreamEnd: true });
       }
@@ -234,6 +236,16 @@ export async function runLiveSession(options: {
     const connected = await connect(request, {
       onmessage: (message) => {
         if (ended) return;
+        if (
+          lastEndOfTurnAt !== null &&
+          message.serverContent?.modelTurn?.parts?.some((p) => Boolean(p.inlineData?.data))
+        ) {
+          const firstAudioMs = Math.max(0, Date.now() - lastEndOfTurnAt);
+          lastEndOfTurnAt = null;
+          log.info('live.turn_latency', { firstAudioMs });
+        } else if (message.serverContent?.turnComplete || message.serverContent?.interrupted) {
+          lastEndOfTurnAt = null;
+        }
         const hadActivity = forwardServerMessage(clientWs, message);
         if (hadActivity) resetIdleTimer();
       },

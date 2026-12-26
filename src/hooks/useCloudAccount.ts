@@ -1,6 +1,6 @@
 import type { User } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import { signInWithGoogle, signOutUser, subscribeToAuth } from '../lib/firebase';
+import { deleteCurrentUser, signInWithGoogle, signOutUser, subscribeToAuth } from '../lib/firebase';
 import type { CloudUserPreferences, HistoryPageCursor } from '../lib/historyStore';
 import { mergeTurns, type ConversationTurn } from '../utils/interpreterState';
 
@@ -15,9 +15,10 @@ const loadHistoryStore = () => import('../lib/historyStore');
 export function useCloudAccount(options: {
   turns: ConversationTurn[];
   setTurns: Dispatch<SetStateAction<ConversationTurn[]>>;
+  saveHistory?: boolean;
   onPreferencesLoaded: (preferences: CloudUserPreferences) => void;
 }) {
-  const { turns, setTurns, onPreferencesLoaded } = options;
+  const { turns, setTurns, saveHistory = true, onPreferencesLoaded } = options;
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -80,7 +81,7 @@ export function useCloudAccount(options: {
   }, [setTurns, onPreferencesLoaded]);
 
   useEffect(() => {
-    if (!uid) return;
+    if (!uid || !saveHistory) return;
     for (const turn of turns) {
       if (turn.isLiveDraft || savedIds.current.has(turn.id)) continue;
       if (!turn.sourceText.trim() || !turn.translatedText.trim()) continue;
@@ -93,7 +94,7 @@ export function useCloudAccount(options: {
         .finally(() => pendingSaves.current.delete(save));
       pendingSaves.current.add(save);
     }
-  }, [turns, uid]);
+  }, [saveHistory, turns, uid]);
 
   const loadOlderTurns = useCallback(async () => {
     if (!uid || loadingOlder || !hasMoreHistory) return;
@@ -144,6 +145,26 @@ export function useCloudAccount(options: {
     [uid],
   );
 
+  /** Permanently deletes one turn from cloud history (if saved) and the on-screen transcript. */
+  const deleteTurn = useCallback(
+    async (turnId: string) => {
+      setAccountError(null);
+      if (uid && savedIds.current.has(turnId)) {
+        try {
+          await Promise.allSettled(pendingSaves.current);
+          const store = await loadHistoryStore();
+          await store.deleteConversationTurn(uid, turnId);
+          savedIds.current.delete(turnId);
+        } catch {
+          setAccountError('That turn could not be deleted from cloud history. Please try again.');
+          return;
+        }
+      }
+      setTurns((prev) => prev.filter((turn) => turn.id !== turnId));
+    },
+    [setTurns, uid],
+  );
+
   /** Deletes cloud history first: the screen must not say "cleared" while copies remain. */
   const clearHistory = useCallback(async () => {
     setAccountError(null);
@@ -152,6 +173,7 @@ export function useCloudAccount(options: {
         await Promise.allSettled(pendingSaves.current);
         const store = await loadHistoryStore();
         await store.clearConversationHistory(uid);
+        savedIds.current.clear();
       } catch {
         setAccountError('Your saved history was not deleted. Check your connection and try again.');
         return;
@@ -161,6 +183,30 @@ export function useCloudAccount(options: {
     setHasMoreHistory(false);
     setTurns([]);
   }, [uid, setTurns]);
+
+  /** Deletes all Firestore data for the current account, then removes the Firebase Auth user. */
+  const deleteAccount = useCallback(async (): Promise<boolean> => {
+    if (!uid) return false;
+    setAccountError(null);
+    try {
+      await Promise.allSettled(pendingSaves.current);
+      const store = await loadHistoryStore();
+      await store.deleteUserAccountData(uid);
+      await deleteCurrentUser();
+      savedIds.current.clear();
+      historyCursorRef.current = null;
+      setHasMoreHistory(false);
+      setTurns([]);
+      return true;
+    } catch (err) {
+      setAccountError(
+        err instanceof Error
+          ? err.message
+          : 'Could not delete your account. Check your connection and try again.',
+      );
+      return false;
+    }
+  }, [setTurns, uid]);
 
   return {
     user,
@@ -174,6 +220,8 @@ export function useCloudAccount(options: {
     signOut,
     savePreferences,
     loadOlderTurns,
+    deleteTurn,
     clearHistory,
+    deleteAccount,
   };
 }

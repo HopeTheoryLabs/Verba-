@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Check, Copy, History, Send, Square, Volume2 } from 'lucide-react';
+import { ArrowLeftRight, Check, Copy, History, Send, Square, Trash2, Volume2 } from 'lucide-react';
 import type { FormEvent, RefObject } from 'react';
 import type { ConversationTurn, SpeakerSide } from '../utils/interpreterState';
 import { getLanguageByCode, textAttributes, type TravelLanguage } from '../utils/languages';
@@ -28,6 +28,7 @@ interface ConversationFeedProps {
   onPlayTurn: (turn: ConversationTurn) => void;
   onCopyTurn: (turn: ConversationTurn) => void;
   onFlipTurn?: (turn: ConversationTurn) => void;
+  onDeleteTurn?: (turn: ConversationTurn) => void;
   onLoadOlderTurns?: () => void;
 }
 
@@ -52,6 +53,7 @@ export function ConversationFeed({
   onPlayTurn,
   onCopyTurn,
   onFlipTurn,
+  onDeleteTurn,
   onLoadOlderTurns,
 }: ConversationFeedProps) {
   return (
@@ -208,6 +210,18 @@ export function ConversationFeed({
                     >
                       <ArrowLeftRight className="w-3.5 h-3.5" />
                       <span>{isFlippingThis ? 'Flipping…' : 'Flip direction'}</span>
+                    </button>
+                  )}
+
+                  {onDeleteTurn && !turn.isLiveDraft && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteTurn(turn)}
+                      aria-label="Delete this turn"
+                      className="min-h-[44px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 dark:hover:text-red-300 inline-flex items-center gap-1.5"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
                     </button>
                   )}
                 </div>

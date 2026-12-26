@@ -46,10 +46,18 @@ export function HtlMonogram({
 /**
  * Editorial Hope Theory Labs footer.
  */
-export function HopeTheoryFooter() {
+export function HopeTheoryFooter({
+  onOpenPrivacy,
+  onOpenTerms,
+  onOpenDataControls,
+}: {
+  onOpenPrivacy?: () => void;
+  onOpenTerms?: () => void;
+  onOpenDataControls?: () => void;
+} = {}) {
   return (
     <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1220] mt-auto mb-[calc(3.5rem+env(safe-area-inset-bottom))] md:mb-0 transition-colors">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 gap-y-1">
           <span className="dark:hidden inline-flex">
             <HtlMonogram size={18} variant="dark" />
@@ -63,9 +71,41 @@ export function HopeTheoryFooter() {
           <span aria-hidden="true">·</span>
           <span>{HOPE_THEORY_BRAND.tagline}</span>
         </div>
-        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-          {HOPE_THEORY_BRAND.productName} v{HOPE_THEORY_BRAND.version}
-        </span>
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          {onOpenPrivacy && (
+            <button
+              type="button"
+              onClick={onOpenPrivacy}
+              data-testid="footer-privacy-btn"
+              className="hover:underline text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
+            >
+              Privacy
+            </button>
+          )}
+          {onOpenTerms && (
+            <button
+              type="button"
+              onClick={onOpenTerms}
+              data-testid="footer-terms-btn"
+              className="hover:underline text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
+            >
+              Terms
+            </button>
+          )}
+          {onOpenDataControls && (
+            <button
+              type="button"
+              onClick={onOpenDataControls}
+              data-testid="footer-data-controls-btn"
+              className="hover:underline text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
+            >
+              Data &amp; Privacy
+            </button>
+          )}
+          <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
+            {HOPE_THEORY_BRAND.productName} v{HOPE_THEORY_BRAND.version}
+          </span>
+        </div>
       </div>
     </footer>
   );

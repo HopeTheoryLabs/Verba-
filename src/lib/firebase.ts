@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import {
+  deleteUser,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -49,10 +50,64 @@ export async function signOutUser(): Promise<void> {
   await signOut(auth);
 }
 
+/** Permanently deletes the signed-in Firebase Auth account after cloud data removal. */
+export async function deleteCurrentUser(): Promise<void> {
+  const current = auth.currentUser;
+  if (!current) return;
+  try {
+    await deleteUser(current);
+  } catch (err) {
+    const code = (err as { code?: string }).code ?? '';
+    if (code === 'auth/requires-recent-login') {
+      throw new Error(
+        'For security, please sign out, sign back in with Google, and tap Delete account again.',
+        { cause: err },
+      );
+    }
+    throw new Error('Could not delete your Google login record. Please try again.', { cause: err });
+  }
+}
+
 /** Returns a Firebase ID token for Verba's API, or null when signed out. */
 export async function getAuthIdToken(forceRefresh = false): Promise<string | null> {
   try {
     return (await auth.currentUser?.getIdToken(forceRefresh)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+let appCheckInstancePromise: Promise<{ getToken: (forceRefresh?: boolean) => Promise<{ token: string }> } | null> | null =
+  null;
+
+/**
+ * Lazily initializes Firebase App Check (reCAPTCHA Enterprise) ONLY when
+ * `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` is configured at build time.
+ */
+export async function getAppCheckToken(forceRefresh = false): Promise<string | null> {
+  const siteKey = (import.meta.env?.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY as string | undefined)?.trim();
+  if (!siteKey) return null;
+
+  if (!appCheckInstancePromise) {
+    appCheckInstancePromise = import('firebase/app-check')
+      .then(({ getToken: fetchAppCheckToken, initializeAppCheck, ReCaptchaEnterpriseProvider }) => {
+        const instance = initializeAppCheck(firebaseApp, {
+          provider: new ReCaptchaEnterpriseProvider(siteKey),
+          isTokenAutoRefreshEnabled: true,
+        });
+        return {
+          getToken: (force: boolean = false): Promise<{ token: string }> =>
+            fetchAppCheckToken(instance, force),
+        };
+      })
+      .catch(() => null);
+  }
+
+  try {
+    const appCheck = await appCheckInstancePromise;
+    if (!appCheck) return null;
+    const result = await appCheck.getToken(forceRefresh);
+    return result.token || null;
   } catch {
     return null;
   }

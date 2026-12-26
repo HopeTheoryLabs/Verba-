@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -10,6 +11,7 @@ import {
   serverTimestamp,
   setDoc,
   startAfter,
+  Timestamp,
   where,
   writeBatch,
   type DocumentData,
@@ -29,6 +31,7 @@ import { auth, firebaseApp, firestoreDatabaseId } from './firebase';
 // This module pulls in the Firestore SDK, so import it dynamically and only for signed-in users.
 const db = getFirestore(firebaseApp, firestoreDatabaseId);
 const DELETE_BATCH_SIZE = 200;
+const TURN_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 
 export type HistoryPageCursor = QueryDocumentSnapshot<DocumentData> | null;
 
@@ -51,6 +54,7 @@ export interface CloudUserPreferences {
   voicePreset: VoicePreset;
   delayPreset: TranslationDelayPreset;
   hapticsEnabled: boolean;
+  saveHistory?: boolean;
 }
 
 export async function loadUserPreferences(uid: string): Promise<CloudUserPreferences | null> {
@@ -70,6 +74,7 @@ export async function loadUserPreferences(uid: string): Promise<CloudUserPrefere
       voicePreset,
       delayPreset: sanitizeDelayPreset(String(data.delayPreset ?? 'natural')),
       hapticsEnabled: typeof data.hapticsEnabled === 'boolean' ? data.hapticsEnabled : true,
+      saveHistory: typeof data.saveHistory === 'boolean' ? data.saveHistory : true,
     };
   } catch (error) {
     reportFailure('load preferences', error);
@@ -96,6 +101,7 @@ export async function saveUserPreferences(
     voicePreset,
     delayPreset: sanitizeDelayPreset(prefs.delayPreset),
     hapticsEnabled: Boolean(prefs.hapticsEnabled),
+    saveHistory: prefs.saveHistory !== false,
     updatedAt: serverTimestamp(),
   };
 
@@ -174,6 +180,7 @@ export async function saveConversationTurn(
     translatedText,
     timestamp: truncateText(turn.timestamp || '00:00', 16) || '00:00',
     createdAt: serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(Date.now() + TURN_TTL_MS),
   };
 
   if (turn.culturalNote) {
@@ -187,6 +194,20 @@ export async function saveConversationTurn(
     await setDoc(doc(db, 'users', safeUid, 'turns', safeTurnId), payload);
   } catch (error) {
     reportFailure('save turn', error);
+  }
+}
+
+/** Permanently deletes a single saved conversation turn. */
+export async function deleteConversationTurn(uid: string, turnId: string): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || currentUser.uid !== uid || !currentUser.emailVerified) return;
+
+  const safeUid = sanitizeId(uid);
+  const safeTurnId = sanitizeId(turnId);
+  try {
+    await deleteDoc(doc(db, 'users', safeUid, 'turns', safeTurnId));
+  } catch (error) {
+    reportFailure('delete turn', error);
   }
 }
 
@@ -212,5 +233,19 @@ export async function clearConversationHistory(uid: string): Promise<void> {
     }
   } catch (error) {
     reportFailure('delete history', error);
+  }
+}
+
+/** Deletes all saved turns and the user's cloud preferences document. */
+export async function deleteUserAccountData(uid: string): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || currentUser.uid !== uid || !currentUser.emailVerified) return;
+
+  await clearConversationHistory(uid);
+  const safeUid = sanitizeId(uid);
+  try {
+    await deleteDoc(doc(db, 'users', safeUid));
+  } catch (error) {
+    reportFailure('delete account data', error);
   }
 }
