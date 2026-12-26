@@ -9,6 +9,7 @@ import { runLiveSession } from './liveSession.ts';
 import { describeError, log } from './logger.ts';
 import { ConcurrentSessionTracker, SlidingWindowRateLimiter } from './rateLimit.ts';
 import { securityHeaders } from './securityHeaders.ts';
+import { DailyUsageLimiter, MemoryUsageQuotaStore } from './usageQuota.ts';
 import {
   isAllowedOrigin,
   MAX_TRANSLATE_CHARS,
@@ -29,6 +30,10 @@ export interface VerbaServerOptions {
   provider: TranslationProvider;
   allowedOrigins?: string[];
   frameAncestors?: string[];
+  usageQuota?: DailyUsageLimiter;
+  liveIdleTimeoutMs?: number;
+  maxLiveSessionMs?: number;
+  usageTickMs?: number;
 }
 
 interface AuthenticatedRequest extends Request {
@@ -53,11 +58,16 @@ export function createVerbaServer(options: VerbaServerOptions) {
   const ipLimiter = new SlidingWindowRateLimiter({ maxRequests: 90, windowMs: 60_000 });
   const tickets = new WsTicketStore({ ttlMs: TICKET_TTL_MS, maxTickets: 500 });
   const sessions = new ConcurrentSessionTracker({ maxPerUser: 2, maxGlobal: 50 });
+  const defaultMemoryQuota = new MemoryUsageQuotaStore();
+  const usageQuota =
+    options.usageQuota ??
+    new DailyUsageLimiter({ store: defaultMemoryQuota, dailyLimitMinutes: 30 });
 
   const pruneTimer = setInterval(() => {
     for (const store of [translateLimiter, ttsLimiter, ticketLimiter, ipLimiter, tickets]) {
       store.prune();
     }
+    defaultMemoryQuota.prune();
   }, 60_000);
   pruneTimer.unref();
 
@@ -136,8 +146,26 @@ export function createVerbaServer(options: VerbaServerOptions) {
     '/api/ws-ticket',
     requireAuth,
     limitByUser(ticketLimiter),
-    (req: AuthenticatedRequest, res: Response) => {
-      res.json({ ticket: tickets.issue(req.user!.uid), expiresInSec: TICKET_TTL_MS / 1000 });
+    async (req: AuthenticatedRequest, res: Response) => {
+      const uid = req.user!.uid;
+      const quota = await usageQuota.check(uid);
+      if (!quota.allowed) {
+        res.setHeader('Retry-After', String(quota.retryAfterSec));
+        res.status(429).json({
+          error: quota.message,
+          retryAfterSec: quota.retryAfterSec,
+          remainingMinutes: 0,
+          dailyLimitMinutes: quota.limitMinutes,
+          quotaExceeded: true,
+        });
+        return;
+      }
+      res.json({
+        ticket: tickets.issue(uid),
+        expiresInSec: TICKET_TTL_MS / 1000,
+        remainingMinutes: quota.remainingMinutes,
+        dailyLimitMinutes: quota.limitMinutes,
+      });
     },
   );
 
@@ -310,12 +338,36 @@ export function createVerbaServer(options: VerbaServerOptions) {
           ws.close(1013, 'Session limit reached');
           return;
         }
-        void runLiveSession({
-          clientWs: ws,
-          request: session,
-          connect: options.provider.connectLive,
-          onReleased: () => sessions.release(uid),
-        });
+        void (async () => {
+          const quota = await usageQuota.check(uid);
+          if (!quota.allowed) {
+            ws.on('error', () => ws.terminate());
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: 'error', message: quota.message, fatal: true }));
+              ws.close(4003, 'Daily limit reached');
+            }
+            sessions.release(uid);
+            return;
+          }
+          await runLiveSession({
+            clientWs: ws,
+            request: session,
+            connect: options.provider.connectLive,
+            onReleased: () => sessions.release(uid),
+            idleTimeoutMs: options.liveIdleTimeoutMs,
+            maxSessionMs: options.maxLiveSessionMs,
+            usageTickMs: options.usageTickMs,
+            initialRemainingMinutes: quota.remainingMinutes,
+            onUsageTick: async (elapsedSeconds) => {
+              const updated = await usageQuota.record(uid, elapsedSeconds);
+              return {
+                exceeded: updated.exceeded,
+                remainingMinutes: updated.remainingMinutes,
+                message: updated.message,
+              };
+            },
+          });
+        })();
       });
     });
 

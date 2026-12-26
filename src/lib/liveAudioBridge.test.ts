@@ -192,3 +192,26 @@ test('ninety seconds of silence releases the microphone', async (t) => {
   assert.deepEqual(events, ['ready', 'idle']);
   assert.equal(track.live, false);
 });
+
+test('forwards ticket and server quota updates and honors server-initiated idleTimeout', async (t) => {
+  const quotas: number[] = [];
+  const { bridge, events, track, grantMicrophone } = setup(t, {
+    getTicket: async () => ({ ticket: 'ticket-q', remainingMinutes: 4 }) as unknown as string,
+  });
+  grantMicrophone();
+  await bridge.start(
+    { sourceLang: 'bn', targetLang: 'en' },
+    {
+      onReady: () => events.push('ready'),
+      onQuotaUpdate: (mins) => quotas.push(mins),
+      onIdleTimeout: () => events.push('idle'),
+    },
+  );
+  FakeSocket.all[0].receive({ type: 'ready', remainingMinutes: 4 });
+  FakeSocket.all[0].receive({ type: 'quota', remainingMinutes: 3 });
+  assert.deepEqual(quotas, [4, 4, 3]);
+  FakeSocket.all[0].receive({ type: 'idleTimeout', message: 'Paused after 90s.' });
+  assert.deepEqual(events, ['ready', 'idle']);
+  assert.equal(track.live, false);
+});
+

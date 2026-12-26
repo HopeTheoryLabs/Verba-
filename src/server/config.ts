@@ -16,14 +16,31 @@ function parsePort(value: string | undefined): number {
   return port;
 }
 
+function parseNonNegativeInt(
+  value: string | undefined,
+  fallback: number,
+  name: string,
+): number {
+  if (!value?.trim()) return fallback;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new Error(`${name} must be a non-negative integer (received "${value}").`);
+  }
+  return parsed;
+}
+
 export interface ServerConfig {
   port: number;
   isProduction: boolean;
   firebaseProjectId: string;
   firebaseAuthDomain: string;
+  firestoreDatabaseId: string;
   allowedOrigins: string[];
   frameAncestors: string[];
   hasGeminiKey: boolean;
+  dailyLiveMinutesLimit: number;
+  liveIdleTimeoutMs: number;
+  maxLiveSessionMs: number;
 }
 
 export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -33,8 +50,21 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     isProduction: process.env.NODE_ENV === 'production',
     firebaseProjectId: env.FIREBASE_PROJECT_ID?.trim() || firebaseConfig.projectId,
     firebaseAuthDomain: env.FIREBASE_AUTH_DOMAIN?.trim() || firebaseConfig.authDomain,
+    firestoreDatabaseId:
+      env.FIRESTORE_DATABASE_ID?.trim() || firebaseConfig.firestoreDatabaseId || '(default)',
     allowedOrigins: parseList(env.ALLOWED_ORIGINS),
     frameAncestors: parseList(env.FRAME_ANCESTORS),
     hasGeminiKey: Boolean(env.GEMINI_API_KEY?.trim()),
+    dailyLiveMinutesLimit: parseNonNegativeInt(
+      env.DAILY_LIVE_MINUTES_LIMIT,
+      30,
+      'DAILY_LIVE_MINUTES_LIMIT',
+    ),
+    liveIdleTimeoutMs: parseNonNegativeInt(env.LIVE_IDLE_TIMEOUT_MS, 90_000, 'LIVE_IDLE_TIMEOUT_MS'),
+    maxLiveSessionMs: parseNonNegativeInt(
+      env.MAX_LIVE_SESSION_MS,
+      15 * 60_000,
+      'MAX_LIVE_SESSION_MS',
+    ),
   };
 }

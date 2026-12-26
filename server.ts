@@ -7,6 +7,11 @@ import { createFirebaseTokenVerifier } from './src/server/auth.ts';
 import { loadServerConfig } from './src/server/config.ts';
 import { createGeminiProvider } from './src/server/gemini.ts';
 import { describeError, log } from './src/server/logger.ts';
+import {
+  DailyUsageLimiter,
+  FirestoreUsageQuotaStore,
+  MemoryUsageQuotaStore,
+} from './src/server/usageQuota.ts';
 
 const SHUTDOWN_GRACE_MS = 5_000;
 
@@ -18,6 +23,17 @@ async function main(): Promise<void> {
     });
   }
 
+  const quotaStore = config.isProduction
+    ? new FirestoreUsageQuotaStore({
+        projectId: config.firebaseProjectId,
+        databaseId: config.firestoreDatabaseId,
+      })
+    : new MemoryUsageQuotaStore();
+  const usageQuota = new DailyUsageLimiter({
+    store: quotaStore,
+    dailyLimitMinutes: config.dailyLiveMinutesLimit,
+  });
+
   const verba = createVerbaServer({
     version,
     isProduction: config.isProduction,
@@ -26,6 +42,9 @@ async function main(): Promise<void> {
     frameAncestors: config.frameAncestors,
     verifyToken: createFirebaseTokenVerifier({ projectId: config.firebaseProjectId }),
     provider: createGeminiProvider(process.env.GEMINI_API_KEY),
+    usageQuota,
+    liveIdleTimeoutMs: config.liveIdleTimeoutMs,
+    maxLiveSessionMs: config.maxLiveSessionMs,
   });
   const server = http.createServer(verba.app);
 

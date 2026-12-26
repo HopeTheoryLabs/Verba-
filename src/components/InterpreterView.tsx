@@ -172,6 +172,7 @@ export function InterpreterView({
   const [gateSnapshot, setGateSnapshot] = useState<SpeechGateSnapshot>(DEFAULT_GATE_SNAPSHOT);
   const [hapticPulseKey, setHapticPulseKey] = useState(0);
   const [liveError, setLiveError] = useState<string | null>(null);
+  const [remainingMinutes, setRemainingMinutes] = useState<number | null>(null);
   const [missingOfflinePackPrompt, setMissingOfflinePackPrompt] = useState(false);
 
   const [typedText, setTypedText] = useState('');
@@ -567,6 +568,7 @@ export function InterpreterView({
           },
           onReconnecting: (reason) => setReconnectingMsg(reason),
           onReconnected: () => setReconnectingMsg(null),
+          onQuotaUpdate: (minutes) => setRemainingMinutes(minutes),
           onIdleTimeout: () => {
             setLiveError('The microphone turned off after 90 seconds of silence. Start again when you are ready.');
             stopLiveSession(true);
@@ -1104,6 +1106,17 @@ export function InterpreterView({
           </div>
         </div>
       </section>
+
+      {remainingMinutes !== null && remainingMinutes > 0 && remainingMinutes < 5 && (
+        <div
+          role="status"
+          className="px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 text-xs sm:text-sm text-amber-900 dark:text-amber-200"
+        >
+          {remainingMinutes === 1
+            ? 'About 1 minute of live voice left today. Typed translation and offline packs stay available.'
+            : `About ${remainingMinutes} minutes of live voice left today. Typed translation and offline packs stay available.`}
+        </div>
+      )}
 
       {reconnectingMsg && (
         <div

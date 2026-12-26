@@ -100,6 +100,7 @@ export function QuickMicView({
   const [detectedDraftSide, setDetectedDraftSide] = useState<SpeakerSide>('a');
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [remainingMinutes, setRemainingMinutes] = useState<number | null>(null);
 
   const bridgeRef = useRef<LiveAudioBridge | null>(null);
   const draftInputRef = useRef('');
@@ -271,6 +272,7 @@ export function QuickMicView({
           onTurnComplete: commitDraft,
           onReconnecting: (reason) => setStatusNotice(reason),
           onReconnected: () => setStatusNotice(null),
+          onQuotaUpdate: (minutes) => setRemainingMinutes(minutes),
           onIdleTimeout: () => {
             bridgeRef.current = null;
             commitDraft();
@@ -822,6 +824,17 @@ export function QuickMicView({
                 </button>
               )}
             </div>
+          )}
+
+          {remainingMinutes !== null && remainingMinutes > 0 && remainingMinutes < 5 && (
+            <p
+              role="status"
+              className="text-xs font-medium text-amber-800 dark:text-amber-300 bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded-xl px-3.5 py-2"
+            >
+              {remainingMinutes === 1
+                ? 'About 1 minute of live voice left today. Typed translation and offline packs stay available.'
+                : `About ${remainingMinutes} minutes of live voice left today. Typed translation and offline packs stay available.`}
+            </p>
           )}
 
           {statusNotice && !errorMessage && (
