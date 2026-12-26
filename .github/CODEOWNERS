@@ -1,0 +1,8 @@
+# Require review from the repository owner for all changes.
+* @HopeTheoryLabs
+
+# Security-critical infrastructure and rules files.
+/firestore.rules @HopeTheoryLabs
+/firestore.indexes.json @HopeTheoryLabs
+/.github/ @HopeTheoryLabs
+/src/server/ @HopeTheoryLabs
