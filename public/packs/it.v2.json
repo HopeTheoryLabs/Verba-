@@ -1,0 +1,123 @@
+{
+  "langCode": "it",
+  "version": "2.0.0",
+  "regionLabel": "Italy & Ticino",
+  "entries": [
+    {
+      "id": "it_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "Ho bisogno di un medico. Per favore, chiami un'ambulanza.",
+      "pronunciation": "Oh bee-ZOH-nyoh dee oon MEH-dee-koh.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 112 (EU emergency) or 118 (ambulance) in Italy."
+    },
+    {
+      "id": "it_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "Ho una grave allergia alle arachidi e alla frutta a guscio. Questo piatto contiene noci?",
+      "pronunciation": "Oh OO-nah GRAH-veh ah-lehr-JEE-ah ah-leh ah-RAH-kee-dee.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Pesto and pastries often contain pine nuts or hazelnuts."
+    },
+    {
+      "id": "it_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "Per favore, mi aiuti. Ho perso il passaporto e il portafoglio.",
+      "pronunciation": "Pehr fah-VOH-reh, mee ah-YOO-tee.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "File a 'denuncia' with Polizia or Carabinieri."
+    },
+    {
+      "id": "it_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "Da quale binario parte il prossimo treno per l'aeroporto?",
+      "pronunciation": "Dah KWAH-leh bee-NAH-ryoh PAR-teh eel PROHS-see-moh TREH-noh?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "Stamp paper regional tickets before boarding."
+    },
+    {
+      "id": "it_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "Un tavolo per due, per favore. Accettate carte di credito o solo contanti?",
+      "pronunciation": "Oon TAH-voh-loh pehr DOO-eh, pehr fah-VOH-reh.",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "A small 'coperto' cover charge is standard."
+    },
+    {
+      "id": "it_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "Ho una prenotazione. Posso lasciare i bagagli prima del check-in?",
+      "pronunciation": "Oh OO-nah preh-noh-tah-TSYOH-neh.",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Passports are required at hotel check-in."
+    },
+    {
+      "id": "it_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "Possiamo confermare i prossimi passi e i responsabili prima di concludere?",
+      "pronunciation": "Pohs-SYAH-moh kohn-fehr-MAH-reh ee PROHS-see-mee PAHS-see?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Polite corporate Italian."
+    }
+  ]
+}

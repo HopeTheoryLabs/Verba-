@@ -1,8 +1,12 @@
 import {
+  base64ToBytes,
   base64ToInt16,
   computeRmsLevel,
-  float32ToBase64Pcm16,
+  computeZeroCrossingRate,
+  float32ToInt16Pcm,
+  int16ToBase64,
   int16ToFloat32Pcm,
+  StreamingResampler,
 } from '../utils/audioPcm';
 import {
   createSilencePcm16Base64,
@@ -11,12 +15,15 @@ import {
   type SpeechGateSnapshot,
   type TranslationDelayPreset,
 } from '../utils/speechTurnGate';
+import {
+  clearCachedSessionToken,
+  fetchWithSession,
+  getSessionToken,
+} from './sessionClient';
 
 export interface LiveSessionParams {
   sourceLang: string;
   targetLang: string;
-  sourceLangName?: string;
-  targetLangName?: string;
   autoDetect?: boolean;
   voicePreset?: string;
   delayPreset?: TranslationDelayPreset;
@@ -35,26 +42,39 @@ export interface LiveBridgeCallbacks {
   onReconnecting?: (reason: string) => void;
   onReconnected?: () => void;
   onIdleTimeout?: () => void;
+  onDeviceNotice?: (message: string) => void;
   onError?: (message: string) => void;
   onClose?: () => void;
 }
 
+/**
+ * Zero-allocation AudioWorklet ring buffer processor:
+ * pre-allocates a fixed Float32Array(2048) to prevent real-time audio-thread GC pauses.
+ */
 const PCM_WORKLET_CODE = `
 class VerbaPcmCaptureProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.buffer = [];
+    this.frameSize = 2048;
+    this.ring = new Float32Array(this.frameSize);
+    this.offset = 0;
   }
   process(inputs) {
     const input = inputs[0];
     if (input && input[0] && input[0].length > 0) {
       const channel = input[0];
-      for (let i = 0; i < channel.length; i++) {
-        this.buffer.push(channel[i]);
-      }
-      if (this.buffer.length >= 2048) {
-        const chunk = new Float32Array(this.buffer.splice(0, 2048));
-        this.port.postMessage(chunk, [chunk.buffer]);
+      let readIdx = 0;
+      while (readIdx < channel.length) {
+        const remaining = this.frameSize - this.offset;
+        const toCopy = Math.min(remaining, channel.length - readIdx);
+        this.ring.set(channel.subarray(readIdx, readIdx + toCopy), this.offset);
+        this.offset += toCopy;
+        readIdx += toCopy;
+        if (this.offset >= this.frameSize) {
+          const out = new Float32Array(this.ring);
+          this.port.postMessage(out, [out.buffer]);
+          this.offset = 0;
+        }
       }
     }
     return true;
@@ -66,15 +86,50 @@ registerProcessor('verba-pcm-capture', VerbaPcmCaptureProcessor);
 const IDLE_TIMEOUT_MS = 90_000;
 const MAX_RECONNECT_ATTEMPTS = 3;
 
+let sharedAudioCtx: AudioContext | null = null;
+let sharedWorkletLoadedFor: WeakSet<AudioContext> = new WeakSet();
+
+/**
+ * Must be invoked synchronously inside a user tap/click handler so iOS Safari
+ * unlocks the AudioContext before any async getUserMedia() or fetch() awaits.
+ */
+export function unlockSharedAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtxCtor =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtxCtor) return null;
+
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+    sharedAudioCtx = new AudioCtxCtor();
+    sharedWorkletLoadedFor = new WeakSet();
+  }
+  if (sharedAudioCtx.state === 'suspended') {
+    void sharedAudioCtx.resume().catch(() => undefined);
+  }
+  return sharedAudioCtx;
+}
+
+interface WakeLockSentinelLike {
+  released: boolean;
+  release(): Promise<void>;
+}
+
+interface NavigatorWithWakeLock {
+  wakeLock?: {
+    request(type: 'screen'): Promise<WakeLockSentinelLike>;
+  };
+}
+
 export class LiveAudioBridge {
   private ws: WebSocket | null = null;
-  private inputCtx: AudioContext | null = null;
-  private outputCtx: AudioContext | null = null;
+  private audioCtx: AudioContext | null = null;
   private mediaStream: MediaStream | null = null;
   private processor: ScriptProcessorNode | null = null;
   private workletNode: AudioWorkletNode | null = null;
-  private workletUrl: string | null = null;
+  private silentSinkNode: GainNode | null = null;
   private sourceNode: MediaStreamAudioSourceNode | null = null;
+  private resampler: StreamingResampler | null = null;
   private nextStartTime = 0;
   private activeSources = new Set<AudioBufferSourceNode>();
   private stopped = false;
@@ -88,6 +143,10 @@ export class LiveAudioBridge {
   private idleTimer: number | null = null;
   private turnGate: SpeechTurnGate = new SpeechTurnGate({ preset: 'natural' });
   private silenceTailBase64: string = createSilencePcm16Base64(360);
+  private wakeLock: WakeLockSentinelLike | null = null;
+  private visibilityHandler: (() => void) | null = null;
+  private deviceChangeHandler: (() => void) | null = null;
+  private lastSnapshotKey = '';
 
   async start(params: LiveSessionParams, callbacks: LiveBridgeCallbacks): Promise<void> {
     this.stopped = false;
@@ -96,8 +155,17 @@ export class LiveAudioBridge {
     this.callbacks = callbacks;
     this.reconnectAttempts = 0;
     this.resumptionHandle = null;
+    this.lastSnapshotKey = '';
     this.turnGate = new SpeechTurnGate({ preset: params.delayPreset ?? 'natural' });
-    this.callbacks.onSpeechGateChange?.(this.turnGate.getSnapshot());
+    this.emitGateSnapshotIfChanged(this.turnGate.getSnapshot());
+
+    // Synchronously acquire & unlock shared AudioContext BEFORE any await (iOS Safari requirement)
+    const audioCtx = unlockSharedAudioContext();
+    if (!audioCtx) {
+      throw new Error('Web Audio is not supported in this browser.');
+    }
+    this.audioCtx = audioCtx;
+    this.nextStartTime = audioCtx.currentTime;
 
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error('Microphone access is not supported in this browser.');
@@ -125,17 +193,41 @@ export class LiveAudioBridge {
       }
       throw new Error('Could not initialize microphone capture.');
     }
+
+    // Abort cleanly if user stopped while getUserMedia was pending
+    if (this.stopped) {
+      for (const track of stream.getTracks()) track.stop();
+      return;
+    }
+
     this.mediaStream = stream;
+    for (const track of stream.getAudioTracks()) {
+      track.onended = () => {
+        if (!this.stopped) {
+          this.callbacks.onError?.(
+            'Microphone disconnected (e.g. Bluetooth audio switched). Tap Start to resume.',
+          );
+          this.stop();
+        }
+      };
+    }
 
-    const inputCtx = new AudioContext({ sampleRate: 16000 });
-    const outputCtx = new AudioContext({ sampleRate: 24000 });
-    this.inputCtx = inputCtx;
-    this.outputCtx = outputCtx;
-    this.nextStartTime = outputCtx.currentTime;
+    await audioCtx.resume().catch(() => undefined);
+    if (this.stopped) {
+      this.cleanupAudioOnly();
+      return;
+    }
 
-    await this.setupInputCapture(inputCtx, stream);
+    await this.setupInputCapture(audioCtx, stream);
+    if (this.stopped) {
+      this.cleanupAudioOnly();
+      return;
+    }
+
+    await this.acquireWakeLock();
+    this.attachMobileListeners();
     this.resetIdleTimer();
-    this.openSocket(false);
+    void this.openSocket(false);
   }
 
   setMuted(muted: boolean): void {
@@ -150,21 +242,83 @@ export class LiveAudioBridge {
       this.sessionParams = { ...this.sessionParams, delayPreset: preset };
     }
     this.turnGate.setPreset(preset);
-    this.callbacks.onSpeechGateChange?.(this.turnGate.getSnapshot());
+    this.emitGateSnapshotIfChanged(this.turnGate.getSnapshot());
   }
 
   commitCurrentTurn(): boolean {
     if (this.stopped || !this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
     const action = this.turnGate.flushNow();
     this.dispatchGateAction(action.chunksToSend, action.commitTurn);
-    this.callbacks.onSpeechGateChange?.(action.snapshot);
+    this.emitGateSnapshotIfChanged(action.snapshot);
     return action.commitTurn;
   }
 
   interruptPlayback(): void {
     this.clearPlaybackQueue();
     this.turnGate.markTurnDelivered();
-    this.callbacks.onSpeechGateChange?.(this.turnGate.getSnapshot());
+    this.emitGateSnapshotIfChanged(this.turnGate.getSnapshot());
+  }
+
+  private emitGateSnapshotIfChanged(snapshot: SpeechGateSnapshot): void {
+    // Coalesce UI gate updates to ~10Hz countdown precision to prevent unnecessary React renders
+    const roundedRemaining = Math.round(snapshot.pauseRemainingMs / 100);
+    const key = `${snapshot.phase}|${roundedRemaining}|${snapshot.canCommitNow ? 1 : 0}|${snapshot.bufferedChunks > 0 ? 1 : 0}`;
+    if (key !== this.lastSnapshotKey) {
+      this.lastSnapshotKey = key;
+      this.callbacks.onSpeechGateChange?.(snapshot);
+    }
+  }
+
+  private async acquireWakeLock(): Promise<void> {
+    try {
+      const nav = navigator as unknown as NavigatorWithWakeLock;
+      if (nav.wakeLock && !this.stopped) {
+        this.wakeLock = await nav.wakeLock.request('screen');
+      }
+    } catch {
+      // Non-fatal: unsupported or low-battery mode
+    }
+  }
+
+  private releaseWakeLock(): void {
+    if (this.wakeLock) {
+      const lock = this.wakeLock;
+      this.wakeLock = null;
+      void lock.release().catch(() => undefined);
+    }
+  }
+
+  private attachMobileListeners(): void {
+    this.detachMobileListeners();
+    this.visibilityHandler = () => {
+      if (document.visibilityState === 'visible' && !this.stopped) {
+        void this.acquireWakeLock();
+        if (this.audioCtx?.state === 'suspended') {
+          void this.audioCtx.resume().catch(() => undefined);
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', this.visibilityHandler);
+
+    if (navigator.mediaDevices?.addEventListener) {
+      this.deviceChangeHandler = () => {
+        if (!this.stopped) {
+          this.callbacks.onDeviceNotice?.('Audio device changed.');
+        }
+      };
+      navigator.mediaDevices.addEventListener('devicechange', this.deviceChangeHandler);
+    }
+  }
+
+  private detachMobileListeners(): void {
+    if (this.visibilityHandler) {
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+      this.visibilityHandler = null;
+    }
+    if (this.deviceChangeHandler && navigator.mediaDevices?.removeEventListener) {
+      navigator.mediaDevices.removeEventListener('devicechange', this.deviceChangeHandler);
+      this.deviceChangeHandler = null;
+    }
   }
 
   private dispatchGateAction(chunksToSend: string[], commitTurn: boolean): void {
@@ -173,41 +327,62 @@ export class LiveAudioBridge {
       this.ws.send(JSON.stringify({ audio: chunk }));
     }
     if (commitTurn) {
-      // Send a brief silence tail + explicit audioStreamEnd so Gemini Live translates cleanly
       this.ws.send(JSON.stringify({ audio: this.silenceTailBase64 }));
       this.ws.send(JSON.stringify({ type: 'endOfTurn' }));
       this.callbacks.onTurnCommitted?.();
     }
   }
 
-  private async setupInputCapture(inputCtx: AudioContext, stream: MediaStream): Promise<void> {
-    const source = inputCtx.createMediaStreamSource(stream);
+  private async setupInputCapture(audioCtx: AudioContext, stream: MediaStream): Promise<void> {
+    const source = audioCtx.createMediaStreamSource(stream);
     this.sourceNode = source;
-    const actualRate = inputCtx.sampleRate;
+    const actualRate = audioCtx.sampleRate;
+    const resampler = new StreamingResampler(actualRate, 16000);
+    this.resampler = resampler;
 
     const handlePcmFrame = (samples: Float32Array) => {
       if (this.stopped || this.muted || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
       const isOutputPlaying = this.activeSources.size > 0;
       const rms = isOutputPlaying ? 0 : computeRmsLevel(samples);
       this.callbacks.onMicLevel?.(rms);
-      if (rms > 0.018) {
+
+      // Voice-band heuristic: suppress pure DC rumble (<0.005 ZCR) or pure white hiss (>0.55 ZCR)
+      const zcr = isOutputPlaying ? 0 : computeZeroCrossingRate(samples);
+      const effectiveRms = zcr > 0.55 ? rms * 0.4 : rms;
+
+      if (effectiveRms > 0.035) {
         this.resetIdleTimer();
       }
       const frameDurationMs = Math.max(20, (samples.length / actualRate) * 1000);
-      const base64Pcm = float32ToBase64Pcm16(samples, actualRate, 16000);
+      const resampled = resampler.process(samples);
+      if (resampled.length === 0) return;
+      const base64Pcm = int16ToBase64(float32ToInt16Pcm(resampled));
 
-      const action = this.turnGate.pushFrame(base64Pcm, rms, frameDurationMs, isOutputPlaying);
+      const action = this.turnGate.pushFrame(base64Pcm, effectiveRms, frameDurationMs, isOutputPlaying);
       this.dispatchGateAction(action.chunksToSend, action.commitTurn);
-      this.callbacks.onSpeechGateChange?.(action.snapshot);
+      this.emitGateSnapshotIfChanged(action.snapshot);
     };
 
-    if (inputCtx.audioWorklet && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
+    // Zero-gain sink keeps AudioWorklet active across Chromium & Safari without audio feedback
+    const silentSink = audioCtx.createGain();
+    silentSink.gain.value = 0;
+    silentSink.connect(audioCtx.destination);
+    this.silentSinkNode = silentSink;
+
+    if (audioCtx.audioWorklet && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
       try {
-        const blob = new Blob([PCM_WORKLET_CODE], { type: 'application/javascript' });
-        const url = URL.createObjectURL(blob);
-        this.workletUrl = url;
-        await inputCtx.audioWorklet.addModule(url);
-        const worklet = new AudioWorkletNode(inputCtx, 'verba-pcm-capture');
+        if (!sharedWorkletLoadedFor.has(audioCtx)) {
+          const blob = new Blob([PCM_WORKLET_CODE], { type: 'application/javascript' });
+          const url = URL.createObjectURL(blob);
+          try {
+            await audioCtx.audioWorklet.addModule(url);
+            sharedWorkletLoadedFor.add(audioCtx);
+          } finally {
+            URL.revokeObjectURL(url);
+          }
+        }
+        if (this.stopped) return;
+        const worklet = new AudioWorkletNode(audioCtx, 'verba-pcm-capture');
         worklet.port.onmessage = (evt) => {
           if (evt.data instanceof Float32Array) {
             handlePcmFrame(evt.data);
@@ -215,41 +390,67 @@ export class LiveAudioBridge {
         };
         this.workletNode = worklet;
         source.connect(worklet);
+        worklet.connect(silentSink);
         return;
       } catch {
         // Fallback to ScriptProcessorNode below
       }
     }
 
-    const processor = inputCtx.createScriptProcessor(4096, 1, 1);
+    const processor = audioCtx.createScriptProcessor(4096, 1, 1);
     this.processor = processor;
     processor.onaudioprocess = (audioEvent) => {
       handlePcmFrame(audioEvent.inputBuffer.getChannelData(0));
     };
     source.connect(processor);
-    processor.connect(inputCtx.destination);
+    processor.connect(silentSink);
   }
 
-  private openSocket(isReconnect: boolean): void {
+  private async openSocket(isReconnect: boolean, forceTokenRefresh = false): Promise<void> {
     if (this.stopped || !this.sessionParams) return;
+
+    let sessionToken: string;
+    try {
+      sessionToken = await getSessionToken(forceTokenRefresh);
+    } catch (err) {
+      if (!this.stopped) {
+        this.stopped = true;
+        this.cleanupAudioOnly();
+        this.callbacks.onError?.(
+          err instanceof Error ? err.message : 'Unable to establish secure session.',
+        );
+      }
+      return;
+    }
+
+    if (this.stopped || !this.sessionParams) return;
+
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const qs = new URLSearchParams({
-      sourceLang: this.sessionParams.sourceLang,
-      targetLang: this.sessionParams.targetLang,
-    });
-    if (this.sessionParams.sourceLangName) qs.set('sourceLangName', this.sessionParams.sourceLangName);
-    if (this.sessionParams.targetLangName) qs.set('targetLangName', this.sessionParams.targetLangName);
-    if (this.sessionParams.autoDetect) qs.set('autoDetect', '1');
-    if (this.sessionParams.voicePreset) qs.set('voicePreset', this.sessionParams.voicePreset);
-    if (this.resumptionHandle) qs.set('resumptionHandle', this.resumptionHandle);
+    const ws = new WebSocket(`${protocol}//${window.location.host}/ws/translate`);
+    this.ws = ws;
 
     const delayMeta = getDelayPresetMeta(this.sessionParams.delayPreset);
-    // In instant mode, server VAD runs tightly; in buffered modes, server responds briskly once the complete buffered utterance arrives
     const serverSilenceMs = delayMeta.id === 'instant' ? 500 : 450;
-    qs.set('silenceMs', String(serverSilenceMs));
 
-    const ws = new WebSocket(`${protocol}//${window.location.host}/ws/translate?${qs.toString()}`);
-    this.ws = ws;
+    ws.onopen = () => {
+      if (this.stopped || !this.sessionParams) {
+        ws.close(1000, 'Stopped');
+        return;
+      }
+      // Send authenticated hello frame (tokens & resumptionHandle never appear in URL logs)
+      ws.send(
+        JSON.stringify({
+          type: 'hello',
+          token: sessionToken,
+          sourceLang: this.sessionParams.sourceLang,
+          targetLang: this.sessionParams.targetLang,
+          autoDetect: Boolean(this.sessionParams.autoDetect),
+          voicePreset: this.sessionParams.voicePreset ?? 'mirror',
+          silenceMs: serverSilenceMs,
+          ...(this.resumptionHandle ? { resumptionHandle: this.resumptionHandle } : {}),
+        }),
+      );
+    };
 
     ws.onmessage = (event) => {
       if (this.stopped) return;
@@ -288,11 +489,11 @@ export class LiveAudioBridge {
           case 'interrupted':
             this.clearPlaybackQueue();
             this.turnGate.markTurnDelivered();
-            this.callbacks.onSpeechGateChange?.(this.turnGate.getSnapshot());
+            this.emitGateSnapshotIfChanged(this.turnGate.getSnapshot());
             break;
           case 'turnComplete':
             this.turnGate.markTurnDelivered();
-            this.callbacks.onSpeechGateChange?.(this.turnGate.getSnapshot());
+            this.emitGateSnapshotIfChanged(this.turnGate.getSnapshot());
             this.callbacks.onTurnComplete?.();
             break;
           case 'sessionResumption':
@@ -321,6 +522,17 @@ export class LiveAudioBridge {
 
     ws.onclose = (closeEvent) => {
       if (this.stopped) return;
+      if (closeEvent.code === 4401 && !forceTokenRefresh) {
+        clearCachedSessionToken();
+        this.scheduleReconnect('Refreshing secure session...', true);
+        return;
+      }
+      if (closeEvent.code === 4429 || closeEvent.code === 1008) {
+        this.stopped = true;
+        this.cleanupAudioOnly();
+        this.callbacks.onClose?.();
+        return;
+      }
       if (!this.reconnecting && closeEvent.code !== 1000) {
         this.scheduleReconnect('Connection interrupted. Reconnecting...');
       } else if (!this.reconnecting) {
@@ -330,7 +542,7 @@ export class LiveAudioBridge {
     };
   }
 
-  private scheduleReconnect(reason: string): void {
+  private scheduleReconnect(reason: string, forceTokenRefresh = false): void {
     if (this.stopped || this.reconnecting) return;
     if (this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
       this.stopped = true;
@@ -353,7 +565,7 @@ export class LiveAudioBridge {
 
     this.reconnectTimer = window.setTimeout(() => {
       if (!this.stopped) {
-        this.openSocket(true);
+        void this.openSocket(true, forceTokenRefresh);
       }
     }, Math.min(2500, 600 * this.reconnectAttempts));
   }
@@ -368,23 +580,24 @@ export class LiveAudioBridge {
   }
 
   private enqueuePcm24k(base64Pcm: string): void {
-    if (!this.outputCtx || this.stopped) return;
-    if (this.outputCtx.state === 'suspended') {
-      void this.outputCtx.resume();
+    if (!this.audioCtx || this.stopped) return;
+    if (this.audioCtx.state === 'suspended') {
+      void this.audioCtx.resume().catch(() => undefined);
     }
     const int16 = base64ToInt16(base64Pcm);
     if (int16.length === 0) return;
     const float32 = int16ToFloat32Pcm(int16);
     this.callbacks.onOutputLevel?.(computeRmsLevel(float32));
 
-    const audioBuffer = this.outputCtx.createBuffer(1, float32.length, 24000);
+    // Web Audio natively resamples 24kHz buffers to the shared AudioContext's device rate
+    const audioBuffer = this.audioCtx.createBuffer(1, float32.length, 24000);
     audioBuffer.getChannelData(0).set(float32);
 
-    const source = this.outputCtx.createBufferSource();
+    const source = this.audioCtx.createBufferSource();
     source.buffer = audioBuffer;
-    source.connect(this.outputCtx.destination);
+    source.connect(this.audioCtx.destination);
 
-    const now = this.outputCtx.currentTime;
+    const now = this.audioCtx.currentTime;
     const startAt = Math.max(now + 0.015, this.nextStartTime);
     this.nextStartTime = startAt + audioBuffer.duration;
 
@@ -398,7 +611,7 @@ export class LiveAudioBridge {
         this.callbacks.onOutputLevel?.(0);
         this.callbacks.onOutputPlayingChange?.(false);
         this.turnGate.markTurnDelivered();
-        this.callbacks.onSpeechGateChange?.(this.turnGate.getSnapshot());
+        this.emitGateSnapshotIfChanged(this.turnGate.getSnapshot());
       }
     };
     source.start(startAt);
@@ -415,8 +628,8 @@ export class LiveAudioBridge {
     this.activeSources.clear();
     this.callbacks.onOutputLevel?.(0);
     this.callbacks.onOutputPlayingChange?.(false);
-    if (this.outputCtx) {
-      this.nextStartTime = this.outputCtx.currentTime;
+    if (this.audioCtx) {
+      this.nextStartTime = this.audioCtx.currentTime;
     }
   }
 
@@ -429,35 +642,37 @@ export class LiveAudioBridge {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    this.releaseWakeLock();
+    this.detachMobileListeners();
     this.turnGate.reset();
+    this.resampler?.reset();
+    this.resampler = null;
     this.clearPlaybackQueue();
+
     try {
       this.workletNode?.disconnect();
       this.processor?.disconnect();
       this.sourceNode?.disconnect();
+      this.silentSinkNode?.disconnect();
     } catch {
       // ignore
     }
-    if (this.workletUrl) {
-      URL.revokeObjectURL(this.workletUrl);
-      this.workletUrl = null;
+    if (this.workletNode) {
+      this.workletNode.port.onmessage = null;
+      this.workletNode = null;
     }
-    this.workletNode = null;
     this.processor = null;
     this.sourceNode = null;
+    this.silentSinkNode = null;
 
     if (this.mediaStream) {
-      for (const track of this.mediaStream.getTracks()) track.stop();
+      for (const track of this.mediaStream.getTracks()) {
+        track.onended = null;
+        track.stop();
+      }
       this.mediaStream = null;
     }
-    if (this.inputCtx) {
-      void this.inputCtx.close();
-      this.inputCtx = null;
-    }
-    if (this.outputCtx) {
-      void this.outputCtx.close();
-      this.outputCtx = null;
-    }
+    this.audioCtx = null;
   }
 
   stop(): void {
@@ -476,6 +691,7 @@ export class LiveAudioBridge {
 }
 
 let activeAudioEl: HTMLAudioElement | null = null;
+let activeBufferSource: AudioBufferSourceNode | null = null;
 let activeTtsCancel: (() => void) | null = null;
 
 export function stopActiveTts(): void {
@@ -483,6 +699,15 @@ export function stopActiveTts(): void {
     const cancel = activeTtsCancel;
     activeTtsCancel = null;
     cancel();
+  }
+  if (activeBufferSource) {
+    try {
+      activeBufferSource.stop();
+      activeBufferSource.disconnect();
+    } catch {
+      // already stopped
+    }
+    activeBufferSource = null;
   }
   if (activeAudioEl) {
     activeAudioEl.pause();
@@ -538,12 +763,15 @@ function speakOfflineBrowserTts(text: string, bcp47: string): Promise<void> {
 
 export async function playTravelTts(params: {
   text: string;
+  langCode: string;
   bcp47: string;
   voice?: string;
   preferOffline?: boolean;
   onStart?: () => void;
 }): Promise<void> {
   stopActiveTts();
+  // Unlock shared AudioContext synchronously during user gesture for iOS Safari playback
+  const unlockedCtx = unlockSharedAudioContext();
 
   if (params.preferOffline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
     params.onStart?.();
@@ -552,12 +780,11 @@ export async function playTravelTts(params: {
   }
 
   try {
-    const response = await fetch('/api/tts', {
+    const response = await fetchWithSession('/api/tts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         text: params.text,
-        bcp47: params.bcp47,
+        langCode: params.langCode,
         voice: params.voice,
       }),
     });
@@ -568,6 +795,44 @@ export async function playTravelTts(params: {
     }
 
     const data = (await response.json()) as { audioBase64: string; mimeType: string };
+
+    // Prefer decoding & playing via unlocked Web AudioContext (iOS Safari autoplay-safe)
+    if (unlockedCtx) {
+      try {
+        if (unlockedCtx.state === 'suspended') {
+          await unlockedCtx.resume();
+        }
+        const rawBytes = base64ToBytes(data.audioBase64);
+        const arrayBuf = rawBytes.buffer.slice(
+          rawBytes.byteOffset,
+          rawBytes.byteOffset + rawBytes.byteLength,
+        ) as ArrayBuffer;
+        const decoded = await unlockedCtx.decodeAudioData(arrayBuf);
+        const src = unlockedCtx.createBufferSource();
+        src.buffer = decoded;
+        src.connect(unlockedCtx.destination);
+        activeBufferSource = src;
+        params.onStart?.();
+
+        await new Promise<void>((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            if (activeBufferSource === src) activeBufferSource = null;
+            if (activeTtsCancel === finish) activeTtsCancel = null;
+            resolve();
+          };
+          activeTtsCancel = finish;
+          src.onended = finish;
+          src.start(0);
+        });
+        return;
+      } catch {
+        // Fallback to HTMLAudioElement below
+      }
+    }
+
     const audio = new Audio(`data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`);
     activeAudioEl = audio;
     params.onStart?.();

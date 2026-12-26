@@ -10,14 +10,16 @@ export interface DelayPresetMeta {
 
 export const DELAY_PRESET_STORAGE_KEY = 'verba_translation_delay_v1';
 
+const DEFAULT_DELAY_PRESET: DelayPresetMeta = {
+  id: 'natural',
+  label: 'Natural Pause (1.2s)',
+  shortLabel: '1.2s pause',
+  pauseMs: 1200,
+  description: 'Waits 1.2s after you finish speaking before translating.',
+};
+
 export const TRANSLATION_DELAY_PRESETS: DelayPresetMeta[] = [
-  {
-    id: 'natural',
-    label: 'Natural Pause (1.2s)',
-    shortLabel: '1.2s pause',
-    pauseMs: 1200,
-    description: 'Waits 1.2s after you finish speaking before translating.',
-  },
+  DEFAULT_DELAY_PRESET,
   {
     id: 'thoughtful',
     label: 'Thoughtful (2.2s)',
@@ -43,7 +45,7 @@ export const TRANSLATION_DELAY_PRESETS: DelayPresetMeta[] = [
 
 export function getDelayPresetMeta(preset: string | null | undefined): DelayPresetMeta {
   const found = TRANSLATION_DELAY_PRESETS.find((p) => p.id === preset);
-  return found ?? TRANSLATION_DELAY_PRESETS[0];
+  return found ?? DEFAULT_DELAY_PRESET;
 }
 
 export function sanitizeDelayPreset(value: string | null | undefined): TranslationDelayPreset {
@@ -64,6 +66,8 @@ export interface SpeechGateSnapshot {
   bufferedChunks: number;
   /** True when user has recorded speech that can be manually sent right now. */
   canCommitNow: boolean;
+  /** Current estimated ambient noise floor (0..1 meter scale). */
+  noiseFloor: number;
 }
 
 export interface SpeechGateFrameAction {
@@ -77,30 +81,39 @@ export interface SpeechGateFrameAction {
 
 export interface SpeechTurnGateOptions {
   preset: TranslationDelayPreset;
-  /** RMS threshold above which audio counts as active human speech. */
+  /** Minimum baseline RMS level (0..1 meter scale) required for speech onset. */
   speechThreshold?: number;
+  /** Enable adaptive background noise floor tracking for noisy airports/cafes. */
+  adaptiveNoiseFloor?: boolean;
+  /** Signal-to-noise multiplier above ambient floor for speech onset. */
+  snrOnsetRatio?: number;
+  /** Cooldown (ms) after translated audio playback ends to suppress speaker/room echo tail. */
+  echoHangoverMs?: number;
   /** Maximum number of pre-roll frames kept before speech onset so first syllables aren't clipped. */
   preRollFrames?: number;
-  /** Safety cap on buffered frames (~64ms each) so memory stays bounded. */
+  /** Safety cap on buffered frames (~128ms each) so memory stays bounded. */
   maxBufferedFrames?: number;
-  /** Minimum speech duration (ms) required before a pause triggers translation (filters brief coughs/clicks). */
+  /** Minimum speech duration (ms) required before a pause triggers translation (filters clicks/coughs). */
   minSpeechMs?: number;
 }
 
 /**
- * Pure, deterministic client-side Voice Activity & Speech Pause Gate.
+ * Deterministic client-side Adaptive Voice Activity & Speech Pause Gate.
  *
- * Prevents Gemini Live from translating the instant a speaker starts talking by:
- * 1. Keeping a short pre-roll ring buffer before speech starts.
- * 2. Buffering the entire utterance locally while the speaker is talking.
- * 3. Starting a visible countdown when the speaker pauses (e.g. 1.2s or 2.2s); if they resume
- *    speaking before the timer finishes, the countdown cancels seamlessly.
- * 4. Flushing the complete utterance + committing the turn once the pause completes (or on manual tap).
- * 5. Ignoring mic frames while translated voice playback is active (half-duplex echo guard).
+ * Key capabilities:
+ * 1. Adaptive background noise-floor estimation with onset/offset hysteresis so noisy cafes/airports
+ *    don't falsely trigger recording.
+ * 2. Optional external neural VAD probability input (`vadSpeechProb`) blended cleanly when available.
+ * 3. Pre-roll ring buffer preserving opening syllables.
+ * 4. Cancellable natural pause countdown (1.2s / 2.2s / Manual / Instant).
+ * 5. Half-duplex echo guard with post-playback hangover cooldown (~320ms) to block room reverb.
  */
 export class SpeechTurnGate {
   private preset: TranslationDelayPreset;
   private speechThreshold: number;
+  private adaptiveNoiseFloor: boolean;
+  private snrOnsetRatio: number;
+  private echoHangoverMs: number;
   private preRollFrames: number;
   private maxBufferedFrames: number;
   private minSpeechMs: number;
@@ -111,12 +124,19 @@ export class SpeechTurnGate {
   private speechDurationMs = 0;
   private silenceDurationMs = 0;
   private awaitingModelResponse = false;
+  private noiseFloor = 0.01;
+  private wasOutputPlaying = false;
+  private echoCooldownRemainingMs = 0;
+  private inSpeechHysteresis = false;
 
   constructor(options: SpeechTurnGateOptions) {
     this.preset = options.preset;
-    this.speechThreshold = options.speechThreshold ?? 0.022;
+    this.speechThreshold = options.speechThreshold ?? 0.035;
+    this.adaptiveNoiseFloor = options.adaptiveNoiseFloor ?? true;
+    this.snrOnsetRatio = options.snrOnsetRatio ?? 2.2;
+    this.echoHangoverMs = options.echoHangoverMs ?? 320;
     this.preRollFrames = options.preRollFrames ?? 4;
-    this.maxBufferedFrames = options.maxBufferedFrames ?? 450; // ~30s safety cap
+    this.maxBufferedFrames = options.maxBufferedFrames ?? 320; // ~40s @ 128ms/frame
     this.minSpeechMs = options.minSpeechMs ?? 240;
   }
 
@@ -132,9 +152,6 @@ export class SpeechTurnGate {
     }
   }
 
-  /**
-   * Call when the model finishes speaking / finishes its translation turn so the gate returns to listening.
-   */
   markTurnDelivered(): void {
     this.awaitingModelResponse = false;
     if (this.utteranceChunks.length === 0) {
@@ -151,6 +168,10 @@ export class SpeechTurnGate {
     this.speechDurationMs = 0;
     this.silenceDurationMs = 0;
     this.awaitingModelResponse = false;
+    this.noiseFloor = 0.01;
+    this.wasOutputPlaying = false;
+    this.echoCooldownRemainingMs = 0;
+    this.inSpeechHysteresis = false;
   }
 
   getSnapshot(): SpeechGateSnapshot {
@@ -174,24 +195,57 @@ export class SpeechTurnGate {
         this.preset !== 'instant' &&
         this.utteranceChunks.length > 0 &&
         this.speechDurationMs >= this.minSpeechMs,
+      noiseFloor: Number(this.noiseFloor.toFixed(4)),
     };
   }
 
-  /**
-   * Processes one captured microphone PCM frame.
-   * @param base64Pcm 16kHz mono PCM16 encoded as base64
-   * @param rms RMS amplitude in [0, 1]
-   * @param frameDurationMs Duration of this PCM chunk in ms (e.g. 128ms for 2048 samples @ 16kHz)
-   * @param isOutputPlaying True while translated audio is actively playing back (echo guard)
-   */
+  private classifySpeech(rms: number, vadSpeechProb?: number): boolean {
+    if (typeof vadSpeechProb === 'number' && Number.isFinite(vadSpeechProb)) {
+      const probThreshold = this.inSpeechHysteresis ? 0.38 : 0.55;
+      const isVoice = vadSpeechProb >= probThreshold && rms >= this.speechThreshold * 0.5;
+      this.inSpeechHysteresis = isVoice;
+      return isVoice;
+    }
+
+    const onsetThreshold = this.adaptiveNoiseFloor
+      ? Math.max(this.speechThreshold, this.noiseFloor * this.snrOnsetRatio + 0.012)
+      : this.speechThreshold;
+    const offsetThreshold = this.adaptiveNoiseFloor
+      ? Math.max(this.speechThreshold * 0.72, this.noiseFloor * 1.45 + 0.006)
+      : this.speechThreshold * 0.75;
+
+    const threshold = this.inSpeechHysteresis ? offsetThreshold : onsetThreshold;
+    const isSpeech = rms >= threshold;
+    this.inSpeechHysteresis = isSpeech;
+
+    // Update ambient noise floor slowly during non-speech (or fast downward drop)
+    if (this.adaptiveNoiseFloor) {
+      if (!isSpeech) {
+        const alpha = rms < this.noiseFloor ? 0.18 : 0.06;
+        this.noiseFloor = Math.max(
+          0.005,
+          Math.min(0.28, this.noiseFloor * (1 - alpha) + rms * alpha),
+        );
+      } else if (rms < this.noiseFloor) {
+        this.noiseFloor = Math.max(0.005, this.noiseFloor * 0.92 + rms * 0.08);
+      }
+    }
+
+    return isSpeech;
+  }
+
   pushFrame(
     base64Pcm: string,
     rms: number,
     frameDurationMs: number,
     isOutputPlaying = false,
+    vadSpeechProb?: number,
   ): SpeechGateFrameAction {
-    // Half-duplex echo guard: while translated voice is speaking, don't capture speaker echo
+    // Half-duplex echo guard + post-playback reverb hangover cooldown
     if (isOutputPlaying) {
+      this.wasOutputPlaying = true;
+      this.echoCooldownRemainingMs = this.echoHangoverMs;
+      this.inSpeechHysteresis = false;
       return {
         chunksToSend: [],
         commitTurn: false,
@@ -199,9 +253,22 @@ export class SpeechTurnGate {
       };
     }
 
+    if (this.wasOutputPlaying || this.echoCooldownRemainingMs > 0) {
+      this.wasOutputPlaying = false;
+      this.echoCooldownRemainingMs = Math.max(0, this.echoCooldownRemainingMs - frameDurationMs);
+      if (this.echoCooldownRemainingMs > 0) {
+        return {
+          chunksToSend: [],
+          commitTurn: false,
+          snapshot: this.getSnapshot(),
+        };
+      }
+    }
+
+    const isSpeech = this.classifySpeech(rms, vadSpeechProb);
+
     // Instant mode streams live directly without client-side buffering
     if (this.preset === 'instant') {
-      const isSpeech = rms >= this.speechThreshold;
       this.phase = isSpeech ? 'recording' : 'listening';
       return {
         chunksToSend: [base64Pcm],
@@ -210,9 +277,7 @@ export class SpeechTurnGate {
       };
     }
 
-    const isSpeech = rms >= this.speechThreshold;
-
-    // If waiting for speaker to begin talking
+    // Waiting for speaker to begin talking
     if (this.utteranceChunks.length === 0) {
       if (!isSpeech) {
         this.preRoll.push(base64Pcm);
@@ -227,7 +292,7 @@ export class SpeechTurnGate {
         };
       }
 
-      // Speech onset detected — prepend pre-roll so the opening syllable is preserved
+      // Speech onset detected — prepend pre-roll so opening syllables are preserved
       this.awaitingModelResponse = false;
       this.utteranceChunks = [...this.preRoll, base64Pcm];
       this.preRoll = [];
@@ -255,7 +320,7 @@ export class SpeechTurnGate {
       }
     }
 
-    // Safety cap: if speaker talks continuously past ~30s in auto-pause mode, flush cleanly
+    // Safety cap: if speaker talks continuously past safety window in auto-pause mode, flush cleanly
     if (this.utteranceChunks.length >= this.maxBufferedFrames && this.preset !== 'manual') {
       return this.flushInternal();
     }
@@ -288,9 +353,6 @@ export class SpeechTurnGate {
     };
   }
 
-  /**
-   * Manually commits the buffered utterance right away (for Manual mode or "Translate Now" button).
-   */
   flushNow(): SpeechGateFrameAction {
     if (this.utteranceChunks.length === 0) {
       return {
@@ -309,6 +371,7 @@ export class SpeechTurnGate {
     this.speechDurationMs = 0;
     this.silenceDurationMs = 0;
     this.awaitingModelResponse = true;
+    this.inSpeechHysteresis = false;
     this.phase = 'translating';
 
     return {
@@ -319,12 +382,9 @@ export class SpeechTurnGate {
   }
 }
 
-/**
- * Generates a short base64 16kHz PCM16 silence tail so upstream VAD closes turns reliably.
- */
-export function createSilencePcm16Base64(durationMs = 400): string {
+export function createSilencePcm16Base64(durationMs = 360): string {
   const sampleCount = Math.max(160, Math.round((16000 * durationMs) / 1000));
-  const bytes = new Uint8Array(sampleCount * 2); // zero-filled = digital silence
+  const bytes = new Uint8Array(sampleCount * 2);
   let binary = '';
   for (let i = 0; i < bytes.length; i += 0x8000) {
     binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

@@ -1,101 +1,84 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
 import {
-  BLUEPRINT_LIMITS,
-  ESSENTIAL_TRAVEL_PHRASES,
-  filterPhrases,
+  buildOneTapPhrasesForPair,
+  createSampleConversation,
   finalizeLiveDraftTurns,
+  formatTranscriptExport,
   mergeStreamingText,
-  sanitizePhrasePayload,
-  sanitizeSessionPayload,
   swapLanguagePair,
   upsertLiveDraftTurn,
-} from './interpreterState';
+} from './interpreterState.ts';
+import type { OfflineLanguagePack } from './offlinePacks.ts';
 
-test('swapLanguagePair swaps source and target cleanly', () => {
-  assert.deepEqual(swapLanguagePair('en', 'ja'), ['ja', 'en']);
-});
-
-test('mergeStreamingText joins streaming chunks cleanly without awkward spacing', () => {
-  assert.equal(mergeStreamingText('', 'Hello'), 'Hello');
-  assert.equal(mergeStreamingText('Hello', 'world'), 'Hello world');
-  assert.equal(mergeStreamingText('Hello world', '!'), 'Hello world!');
-  assert.equal(mergeStreamingText('こんにちは', '世界'), 'こんにちは世界');
-  assert.equal(mergeStreamingText('Hello', 'Hello traveler'), 'Hello traveler');
-});
-
-test('upsertLiveDraftTurn appends and merges draft turns then finalizes', () => {
-  let turns = upsertLiveDraftTurn([], {
-    speaker: 'a',
-    sourceLang: 'en',
-    targetLang: 'es',
-    inputDelta: 'Where is',
-    timestamp: '10:15',
+describe('interpreterState', () => {
+  it('swaps language pairs and merges streaming transcript chunks cleanly', () => {
+    expect(swapLanguagePair('en', 'ja')).toEqual(['ja', 'en']);
+    expect(mergeStreamingText('', 'Hello')).toBe('Hello');
+    expect(mergeStreamingText('Hello', 'world')).toBe('Hello world');
+    expect(mergeStreamingText('Hello world', '!')).toBe('Hello world!');
+    expect(mergeStreamingText('こんにちは', '世界')).toBe('こんにちは世界');
+    expect(mergeStreamingText('Hello', 'Hello traveler')).toBe('Hello traveler');
   });
-  turns = upsertLiveDraftTurn(turns, {
-    speaker: 'a',
-    sourceLang: 'en',
-    targetLang: 'es',
-    inputDelta: 'the gate?',
-    outputDelta: '¿Dónde está la puerta?',
-    timestamp: '10:15',
-  });
-  assert.equal(turns.length, 1);
-  assert.equal(turns[0].sourceText, 'Where is the gate?');
-  assert.equal(turns[0].translatedText, '¿Dónde está la puerta?');
-  assert.equal(turns[0].isLiveDraft, true);
 
-  const finalized = finalizeLiveDraftTurns(turns);
-  assert.equal(finalized[0].isLiveDraft, false);
-});
-
-test('filterPhrases filters by category and search query', () => {
-  const emergency = filterPhrases(ESSENTIAL_TRAVEL_PHRASES, 'emergency', '');
-  assert.equal(emergency.length, 2);
-
-  const allergy = filterPhrases(ESSENTIAL_TRAVEL_PHRASES, 'all', 'peanut');
-  assert.equal(allergy.length, 1);
-  assert.equal(allergy[0].id, 'seed_phrase_allergy');
-});
-
-test('sanitizePhrasePayload enforces blueprint bounds and rejects blank inputs', () => {
-  const longSource = 'x'.repeat(700);
-  const sanitized = sanitizePhrasePayload({
-    ownerId: 'user_123!',
-    sourceLang: 'en-US',
-    targetLang: 'ja',
-    sourceText: longSource,
-    translatedText: 'テスト',
-    category: 'dining',
-    culturalNote: 'note',
-  });
-  assert.equal(sanitized.ownerId, 'user_123');
-  assert.equal(sanitized.sourceText.length, BLUEPRINT_LIMITS.phraseSourceMax);
-  assert.match(sanitized.sourceLang, BLUEPRINT_LIMITS.langPattern);
-
-  assert.throws(() =>
-    sanitizePhrasePayload({
-      ownerId: 'u1',
+  it('upserts and finalizes live draft turns', () => {
+    let turns = upsertLiveDraftTurn([], {
+      speaker: 'a',
       sourceLang: 'en',
-      targetLang: 'ja',
-      sourceText: '   ',
-      translatedText: 'test',
-      category: 'custom',
-    }),
-  );
-});
+      targetLang: 'es',
+      inputDelta: 'Where is',
+      timestamp: '10:15',
+    });
+    turns = upsertLiveDraftTurn(turns, {
+      speaker: 'a',
+      sourceLang: 'en',
+      targetLang: 'es',
+      inputDelta: 'the gate?',
+      outputDelta: '¿Dónde está la puerta?',
+      timestamp: '10:15',
+    });
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.sourceText).toBe('Where is the gate?');
+    expect(turns[0]?.translatedText).toBe('¿Dónde está la puerta?');
+    expect(turns[0]?.isLiveDraft).toBe(true);
 
-test('sanitizeSessionPayload clamps turnCount and title length', () => {
-  const session = sanitizeSessionPayload({
-    ownerId: 'user_abc',
-    sourceLang: 'en',
-    targetLang: 'fr',
-    title: 'A'.repeat(200),
-    previewText: 'B'.repeat(400),
-    turnCount: 999,
+    const finalized = finalizeLiveDraftTurns(turns);
+    expect(finalized[0]?.isLiveDraft).toBe(false);
   });
-  assert.equal(session.title.length, BLUEPRINT_LIMITS.sessionTitleMax);
-  assert.equal(session.previewText.length, BLUEPRINT_LIMITS.sessionPreviewMax);
-  assert.equal(session.turnCount, 500);
-  assert.equal(session.status, 'active');
+
+  it('builds dynamic One-Tap phrases tailored to the active language pair (never hardcoded to Japanese)', () => {
+    const esPack = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'public', 'packs', 'es.v2.json'), 'utf-8'),
+    ) as OfflineLanguagePack;
+
+    const withPack = buildOneTapPhrasesForPair('en', 'es', { es: esPack });
+    expect(withPack.length).toBeGreaterThan(0);
+    expect(withPack.every((p) => p.targetLang === 'es')).toBe(true);
+    expect(withPack[0]?.translatedText).toMatch(/médico|ambulancia|alergia/i);
+
+    const withoutPack = buildOneTapPhrasesForPair('en', 'fr', {});
+    expect(withoutPack[0]?.targetLang).toBe('fr');
+    expect(withoutPack[0]?.translatedText).toMatch(/Excusez-moi/i);
+    expect(withoutPack.slice(1).every((p) => p.requiresLiveTranslation)).toBe(true);
+  });
+
+  it('creates language-aware sample conversation and exports TXT, MD, and JSON cleanly', () => {
+    const sample = createSampleConversation('en', 'ar');
+    expect(sample).toHaveLength(1);
+    expect(sample[0]?.targetLang).toBe('ar');
+
+    const txt = formatTranscriptExport(sample, 'txt');
+    expect(txt.extension).toBe('txt');
+    expect(txt.content).toContain('English → Arabic');
+
+    const md = formatTranscriptExport(sample, 'md');
+    expect(md.extension).toBe('md');
+    expect(md.content).toContain('# Verba Conversation Transcript');
+
+    const json = formatTranscriptExport(sample, 'json');
+    expect(json.extension).toBe('json');
+    const parsed = JSON.parse(json.content) as { turnCount: number };
+    expect(parsed.turnCount).toBe(1);
+  });
 });

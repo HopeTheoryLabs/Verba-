@@ -11,8 +11,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Typecheck, Unit Tests & Production Build
+  quality:
+    name: Typecheck, Lint, Tests & Security Audit
     runs-on: ubuntu-latest
 
     steps:
@@ -25,14 +25,74 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
+      - name: Install dependencies cleanly
+        run: npm ci
 
-      - name: Typecheck (tsc --noEmit)
+      - name: Strict TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint (TypeScript, React Hooks, JSX A11y)
         run: npm run lint
 
-      - name: Run unit tests
-        run: npm test
+      - name: Unit, Server Integration & Component Tests
+        run: npm run test:coverage
 
-      - name: Build production bundle
+      - name: Production dependency security audit
+        run: npm audit --omit=dev --audit-level=moderate
+
+  build-and-smoke:
+    name: Production Build & Compiled Server Smoke Test
+    runs-on: ubuntu-latest
+    needs: quality
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: Build client PWA and compiled server bundle
         run: npm run build
+
+      - name: Smoke test compiled production server routes & PWA icons
+        run: |
+          NODE_ENV=production PORT=3458 GEMINI_API_KEY=ci-smoke-key SESSION_SECRET=ci-smoke-secret-at-least-32-chars node dist/server.js &
+          SERVER_PID=$!
+          sleep 2
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3458/)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3458/offline)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3458/pwa-192x192.png)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3458/pwa-512x512.png)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3458/packs/manifest.json)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3458/readyz)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3458/api/unknown)" = "404"
+          kill $SERVER_PID || true
+
+  docker-verify:
+    name: Docker Container Build & Health Verification
+    runs-on: ubuntu-latest
+    needs: quality
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build production Docker image
+        run: docker build -t verba-ci:test .
+
+      - name: Smoke test production container
+        run: |
+          docker run -d --name verba-ci-test -p 8089:8080 -e GEMINI_API_KEY=ci-key -e SESSION_SECRET=ci-smoke-secret-at-least-32-chars verba-ci:test
+          sleep 3
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8089/)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8089/readyz)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8089/pwa-192x192.png)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8089/packs/manifest.json)" = "200"
+          docker rm -f verba-ci-test

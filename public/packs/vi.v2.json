@@ -1,0 +1,123 @@
+{
+  "langCode": "vi",
+  "version": "2.0.0",
+  "regionLabel": "Vietnam · Hanoi & Ho Chi Minh City",
+  "entries": [
+    {
+      "id": "vi_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "Tôi cần bác sĩ. Làm ơn gọi xe cấp cứu.",
+      "pronunciation": "Toy kahn bahk see. Lahm uhn goy seh kup kew.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 115 for medical ambulance in Vietnam."
+    },
+    {
+      "id": "vi_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "Tôi bị dị ứng nặng với đậu phộng và các loại hạt. Món này có hạt không?",
+      "pronunciation": "Toy bee zee ung nang voy dow fong.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Peanuts ('đậu phộng' / 'lạc') are frequently used as garnish."
+    },
+    {
+      "id": "vi_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "Xin giúp tôi. Tôi bị mất hộ chiếu và ví tiền.",
+      "pronunciation": "Sin zoop toy. Toy bee mut hoh chee-ew vah vee tee-en.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Dial 113 for police assistance."
+    },
+    {
+      "id": "vi_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "Chuyến tàu tiếp theo đi sân bay khởi hành ở sân ga nào?",
+      "pronunciation": "Chuyen tow tee-ep theo dee sun bay khoy hanh uh sun gah now?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "Confirm terminal ('nhà ga') for domestic vs international flights."
+    },
+    {
+      "id": "vi_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "Cho tôi một bàn hai người. Nhà hàng có nhận thẻ tín dụng hay chỉ tiền mặt?",
+      "pronunciation": "Chaw toy mot bahn hai nguoi.",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Carry VND cash for local cafés and eateries."
+    },
+    {
+      "id": "vi_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "Tôi đã đặt phòng trước. Tôi có thể gửi hành lý trước khi nhận phòng không?",
+      "pronunciation": "Toy dah daht fong truoc.",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Hotels keep a passport copy for local registration."
+    },
+    {
+      "id": "vi_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "Trước khi kết thúc, chúng ta có thể thống nhất các bước tiếp theo và người phụ trách không?",
+      "pronunciation": "Truoc khi ket thuc, chung ta co the thong nhat cac buoc tiep theo?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Polite collaborative tone for meetings."
+    }
+  ]
+}

@@ -2,16 +2,13 @@ export const HOPE_THEORY_BRAND = {
   companyName: 'Hope Theory Labs',
   shortMark: 'HTL',
   productName: 'Verba',
-  version: '1.1.0',
+  version: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.0',
   edition: 'Stable Core',
   contactEmail: 'hopetheorylabs@gmail.com',
   tagline: 'Your data. Connected. Your business. Smarter.',
-  bannerPath: '/assets/aistudio/Gemini_Generated_Image_3c4b1340.jpeg',
+  bannerPath: '/og-verba.jpg',
 } as const;
 
-/**
- * Geometric Hope Theory Labs "HTL" monogram with signature burnished gold accent.
- */
 export function HtlMonogram({
   size = 28,
   variant = 'dark',
@@ -43,12 +40,9 @@ export function HtlMonogram({
   );
 }
 
-/**
- * Editorial Hope Theory Labs footer.
- */
 export function HopeTheoryFooter() {
   return (
-    <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1220] mt-auto mb-14 md:mb-0 transition-colors">
+    <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1220] mt-auto mb-14 md:mb-0 pb-[env(safe-area-inset-bottom)] transition-colors">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 gap-y-1">
           <span className="dark:hidden inline-flex">

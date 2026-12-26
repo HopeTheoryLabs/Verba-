@@ -1,0 +1,123 @@
+{
+  "langCode": "ar",
+  "version": "2.0.0",
+  "regionLabel": "Modern Standard Arabic · MENA",
+  "entries": [
+    {
+      "id": "ar_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "أحتاج إلى طبيب. من فضلك اتصل بالإسعاف.",
+      "pronunciation": "Ahtaaj ilaa tabeeb. Min fadlak ittasil bil-is-aaf.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Emergency numbers: 998/999 (UAE), 997 (Saudi Arabia), 123 (Egypt)."
+    },
+    {
+      "id": "ar_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "لدي حساسية شديدة من الفول السوداني والمكسرات. هل يحتوي هذا الطبق على مكسرات؟",
+      "pronunciation": "Ladayya hasaasiyya shadeeda min al-fool as-soodaani wal-mukassaraat.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Many desserts and rice dishes contain pistachios, almonds, or pine nuts."
+    },
+    {
+      "id": "ar_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "من فضلك ساعدني. فقدت جواز سفري ومحفظتي.",
+      "pronunciation": "Min fadlak saa-idni. Faqadtu jawaaz safari wa mihfazati.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Tourist police desks are located at major airports."
+    },
+    {
+      "id": "ar_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "من أي رصيف ينطلق القطار التالي إلى المطار؟",
+      "pronunciation": "Min ayyi raseef yantaliq al-qitaar at-taali ilaa al-mataar?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "'Raseef' means platform; 'Mataar' means airport."
+    },
+    {
+      "id": "ar_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "طاولة لشخصين من فضلك. هل تقبلون بطاقات الائتمان أم نقداً فقط؟",
+      "pronunciation": "Taawila li-shakhsayn min fadlak. Hal taqbaloon bitaaqaat al-i-timaan?",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Greeting with 'As-salaamu alaykum' is warmly welcomed."
+    },
+    {
+      "id": "ar_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "لدي حجز. هل يمكنني ترك أمتعتي قبل تسجيل الدخول؟",
+      "pronunciation": "Ladayya hajz. Hal yumkinuni tark amti-ati qabla tasjeel ad-dukhool?",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Concierge desks gladly store luggage before check-in."
+    },
+    {
+      "id": "ar_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "هل يمكننا الاتفاق على الخطوات التالية والمسؤولين قبل الختام؟",
+      "pronunciation": "Hal yumkinuna al-ittifaq ala al-khutuwat at-taaliya?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Formal Modern Standard Arabic understood region-wide."
+    }
+  ]
+}

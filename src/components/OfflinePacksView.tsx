@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import {
   ArrowUpRight,
   Check,
   Download,
+  HardDrive,
   Search,
   Trash2,
   Volume2,
@@ -10,23 +11,35 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { playTravelTts } from '../lib/audioBridge';
-import { getLanguageByCode, type VoicePreset } from '../utils/languages';
 import {
-  calculatePackSizeKb,
+  getLanguageByCode,
+  getLanguageDirection,
+  type VoicePreset,
+} from '../utils/languages';
+import {
+  calculatePackBytes,
+  formatBytesCompact,
   getDownloadedPackEntries,
-  OFFLINE_LANGUAGE_PACKS,
+  type OfflineLanguagePack,
   type OfflinePackCategory,
+  type OfflinePackManifestItem,
 } from '../utils/offlinePacks';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface OfflinePacksViewProps {
   offlineMode: boolean;
   deviceOnline: boolean;
-  downloadedCodes: string[];
+  manifestPacks: OfflinePackManifestItem[];
+  installedPacks: Record<string, OfflineLanguagePack>;
+  downloadProgress: Record<string, number>;
+  storageSummary: { usageBytes: number; quotaBytes: number } | null;
+  loadingManifest: boolean;
+  packError: string | null;
   voicePreset: VoicePreset;
   onToggleOfflineMode: () => void;
-  onDownloadPack: (langCode: string) => void;
-  onRemovePack: (langCode: string) => void;
+  onDownloadPack: (item: OfflinePackManifestItem) => Promise<void>;
+  onRemovePack: (langCode: string) => Promise<void>;
+  onClearPackError: () => void;
   onUseOfflinePhrase: (params: {
     targetLang: string;
     english: string;
@@ -42,80 +55,74 @@ const OFFLINE_CATEGORIES: { id: OfflinePackCategory | 'all'; label: string }[] =
   { id: 'transit', label: 'Transit' },
   { id: 'dining', label: 'Dining' },
   { id: 'hotel', label: 'Hotel' },
-];
-
-const ROADMAP_PHASES = [
-  {
-    phase: '01. Downloaded Core Phrase Packs',
-    status: 'Available now',
-    summary:
-      'Local medical, emergency, transit, dining, and hotel packs stored on-device with bidirectional lookup, two-pack pivoting, and browser speech fallback.',
-  },
-  {
-    phase: '02. Installable PWA & Service Worker Cache',
-    status: 'Available now',
-    summary:
-      'Cold-start airplane-mode app shell pre-caching via Workbox Service Worker with home-screen install support and local pack persistence.',
-  },
-  {
-    phase: '03. On-Device Neural Translation',
-    status: 'Planned',
-    summary:
-      'Quantized WebGPU/WASM seq2seq translation models (~60–180 MB per pair) for open-ended free-form offline sentences with seamless cloud handoff.',
-  },
-  {
-    phase: '04. Offline Speech Recognition & Neural Voice',
-    status: 'Planned',
-    summary:
-      'Local streaming speech-to-text in Web Workers paired with compact ONNX neural voices so hands-free voice interpreting works fully underground.',
-  },
+  { id: 'business', label: 'Business' },
 ];
 
 export function OfflinePacksView({
   offlineMode,
   deviceOnline,
-  downloadedCodes,
+  manifestPacks,
+  installedPacks,
+  downloadProgress,
+  storageSummary,
+  loadingManifest,
+  packError,
   voicePreset,
   onToggleOfflineMode,
   onDownloadPack,
   onRemovePack,
+  onClearPackError,
   onUseOfflinePhrase,
 }: OfflinePacksViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<OfflinePackCategory | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [downloadingCode, setDownloadingCode] = useState<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const downloadedSet = new Set(downloadedCodes);
-  const totalDownloadedKb = OFFLINE_LANGUAGE_PACKS.filter((p) =>
-    downloadedSet.has(p.langCode),
-  ).reduce((sum, p) => sum + calculatePackSizeKb(p), 0);
-  const totalDownloadedEntries = OFFLINE_LANGUAGE_PACKS.filter((p) =>
-    downloadedSet.has(p.langCode),
-  ).reduce((sum, p) => sum + p.entries.length, 0);
+  const installedList = Object.values(installedPacks);
+  const totalDownloadedBytes = installedList.reduce(
+    (sum, pack) => sum + calculatePackBytes(pack),
+    0,
+  );
+  const totalDownloadedEntries = installedList.reduce(
+    (sum, pack) => sum + pack.entries.length,
+    0,
+  );
 
   const visibleEntries = getDownloadedPackEntries(
-    downloadedCodes,
+    installedPacks,
     selectedCategory,
     searchQuery,
   );
 
-  const handleInstallPack = (langCode: string) => {
-    setDownloadingCode(langCode);
-    window.setTimeout(() => {
-      onDownloadPack(langCode);
-      setDownloadingCode(null);
-    }, 180);
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % OFFLINE_CATEGORIES.length;
+    else if (e.key === 'ArrowLeft')
+      nextIdx = (idx - 1 + OFFLINE_CATEGORIES.length) % OFFLINE_CATEGORIES.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = OFFLINE_CATEGORIES.length - 1;
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const targetCat = OFFLINE_CATEGORIES[nextIdx];
+      if (targetCat) {
+        setSelectedCategory(targetCat.id);
+        tabRefs.current[nextIdx]?.focus();
+      }
+    }
   };
 
   const handlePlayOfflinePhrase = async (id: string, text: string, langCode: string) => {
     setPlayingId(id);
     setAudioError(null);
     try {
+      const lang = getLanguageByCode(langCode);
       await playTravelTts({
         text,
-        bcp47: getLanguageByCode(langCode).bcp47,
+        langCode: lang.code,
+        bcp47: lang.bcp47,
         voice: voicePreset,
         preferOffline: offlineMode || !deviceOnline,
       });
@@ -126,9 +133,10 @@ export function OfflinePacksView({
     }
   };
 
+  const activeError = packError || audioError;
+
   return (
     <div className="space-y-6">
-      {/* Header Control Bar: Offline Translation Mode Toggle + Storage Summary */}
       <section
         aria-label="Offline mode controls"
         className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 transition-colors"
@@ -138,12 +146,29 @@ export function OfflinePacksView({
             Offline Translation & Language Packs
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            Download core medical, emergency, and transit packs locally so Verba works on flights,
-            subways, and roaming-free trips.
+            Download language packs directly into your device’s local IndexedDB & Cache storage for
+            instant medical, emergency, transit, and business phrases with zero signal.
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono pt-0.5">
-            {downloadedCodes.length} packs installed · {totalDownloadedEntries} phrases ·{' '}
-            {totalDownloadedKb} KB local storage · {deviceOnline ? 'Network online' : 'Device offline'}
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono pt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              {installedList.length} {installedList.length === 1 ? 'pack' : 'packs'} stored
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{totalDownloadedEntries} phrases</span>
+            <span aria-hidden="true">·</span>
+            <span>{formatBytesCompact(totalDownloadedBytes)} pack data</span>
+            {storageSummary && storageSummary.quotaBytes > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <HardDrive className="w-3 h-3" />
+                  {formatBytesCompact(storageSummary.usageBytes)} /{' '}
+                  {formatBytesCompact(storageSummary.quotaBytes)} browser storage
+                </span>
+              </>
+            )}
+            <span aria-hidden="true">·</span>
+            <span>{deviceOnline ? 'Network online' : 'Device offline'}</span>
           </p>
         </div>
 
@@ -165,15 +190,18 @@ export function OfflinePacksView({
         </div>
       </section>
 
-      {audioError && (
+      {activeError && (
         <div
           role="alert"
           className="px-4 py-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 text-sm text-red-800 dark:text-red-200 flex items-center justify-between gap-4"
         >
-          <span>{audioError}</span>
+          <span>{activeError}</span>
           <button
             type="button"
-            onClick={() => setAudioError(null)}
+            onClick={() => {
+              onClearPackError();
+              setAudioError(null);
+            }}
             className="text-xs font-semibold underline shrink-0"
           >
             Dismiss
@@ -181,7 +209,6 @@ export function OfflinePacksView({
         </div>
       )}
 
-      {/* Main 2-Column Layout: Pack Downloader + Local Phrase Access */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Core Language Pack Downloader (5 cols) */}
         <section
@@ -190,74 +217,95 @@ export function OfflinePacksView({
         >
           <div>
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
-              Core Language Packs
+              Language Packs ({manifestPacks.length} Languages)
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Each pack includes Medical, Emergency, Transit, Dining, and Hotel translations.
+              Fetched on demand and persisted locally in IndexedDB + Cache API.
             </p>
           </div>
 
           <div
             data-testid="offline-pack-list"
-            className="divide-y divide-slate-100 dark:divide-slate-800"
+            className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[540px] overflow-y-auto pr-1"
           >
-            {OFFLINE_LANGUAGE_PACKS.map((pack) => {
-              const lang = getLanguageByCode(pack.langCode);
-              const isDownloaded = downloadedSet.has(pack.langCode);
-              const isDownloading = downloadingCode === pack.langCode;
-              const sizeKb = calculatePackSizeKb(pack);
+            {loadingManifest ? (
+              <div className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                Loading language pack catalog...
+              </div>
+            ) : manifestPacks.length === 0 ? (
+              <div className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                Connect online once to browse downloadable language packs.
+              </div>
+            ) : (
+              manifestPacks.map((item) => {
+                const lang = getLanguageByCode(item.langCode);
+                const isDownloaded = Boolean(installedPacks[item.langCode]);
+                const progress = downloadProgress[item.langCode];
+                const isDownloading = typeof progress === 'number';
 
-              return (
-                <div
-                  key={pack.langCode}
-                  className="py-3.5 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                      {lang.name} ({lang.nativeName})
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                      {pack.regionLabel}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
-                      {pack.entries.length} phrases · {sizeKb} KB · v{pack.version}
-                    </p>
-                  </div>
+                return (
+                  <div
+                    key={item.langCode}
+                    className="py-3.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        {lang.name} ({lang.nativeName})
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {item.regionLabel}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
+                        {item.phraseCount} phrases · {formatBytesCompact(item.bytes)} · v
+                        {item.version}
+                      </p>
+                      {isDownloading && (
+                        <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                          <div
+                            className="h-full bg-[#c59633] transition-all duration-150 rounded-full"
+                            style={{ width: `${Math.max(10, Math.round(progress * 100))}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
 
-                  {isDownloaded ? (
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 mr-1">
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Saved</span>
-                      </span>
+                    {isDownloaded ? (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 mr-1">
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Saved</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void onRemovePack(item.langCode)}
+                          aria-label={`Remove ${lang.name} offline pack`}
+                          className="min-h-[40px] min-w-[40px] px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors flex items-center justify-center"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : (
                       <button
                         type="button"
-                        onClick={() => onRemovePack(pack.langCode)}
-                        aria-label={`Remove ${lang.name} offline pack`}
-                        className="min-h-[40px] min-w-[40px] px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors flex items-center justify-center"
+                        disabled={isDownloading || !deviceOnline}
+                        onClick={() => void onDownloadPack(item)}
+                        aria-label={`Download ${lang.name} offline pack`}
+                        className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0b1220] dark:bg-[#c59633] hover:bg-[#162238] dark:hover:bg-[#d9ac48] text-white dark:text-[#0b1220] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Download className="w-3.5 h-3.5 text-[#d9ac48] dark:text-[#0b1220]" />
+                        <span>
+                          {isDownloading ? `${Math.round(progress * 100)}%` : 'Download'}
+                        </span>
                       </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={isDownloading}
-                      onClick={() => handleInstallPack(pack.langCode)}
-                      aria-label={`Download ${lang.name} offline pack`}
-                      className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0b1220] dark:bg-[#c59633] hover:bg-[#162238] dark:hover:bg-[#d9ac48] text-white dark:text-[#0b1220] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
-                    >
-                      <Download className="w-3.5 h-3.5 text-[#d9ac48] dark:text-[#0b1220]" />
-                      <span>{isDownloading ? 'Saving...' : 'Download'}</span>
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+                    )}
+                  </div>
+                );
+              })
+            )}
           </div>
         </section>
 
-        {/* Downloaded Offline Phrases & Roadmap (7 cols) */}
+        {/* Downloaded Offline Phrases & Capabilities (7 cols) */}
         <div className="lg:col-span-7 space-y-6">
           <section
             aria-label="Downloaded offline phrases"
@@ -265,10 +313,11 @@ export function OfflinePacksView({
           >
             <div>
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
-                Offline Medical, Emergency & Transit Reference
+                Saved Offline Reference
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Instant access from your downloaded packs — zero internet required.
+                Instant bidirectional phrase lookup and on-device Web Speech playback — zero
+                internet required.
               </p>
             </div>
 
@@ -282,7 +331,7 @@ export function OfflinePacksView({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search allergy, ambulance, passport, platform..."
+                placeholder="Search allergy, ambulance, passport, platform, meeting..."
                 className="w-full min-h-[44px] pl-10 pr-4 py-2 bg-slate-50 dark:bg-[#141f35] border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
               />
             </div>
@@ -292,16 +341,23 @@ export function OfflinePacksView({
               aria-label="Filter offline phrases by category"
               className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#141f35] rounded-xl overflow-x-auto"
             >
-              {OFFLINE_CATEGORIES.map((cat) => {
+              {OFFLINE_CATEGORIES.map((cat, idx) => {
                 const active = selectedCategory === cat.id;
                 return (
                   <button
                     key={cat.id}
+                    ref={(el) => {
+                      tabRefs.current[idx] = el;
+                    }}
+                    id={`offline-tab-${cat.id}`}
                     type="button"
                     role="tab"
+                    tabIndex={active ? 0 : -1}
                     aria-selected={active}
+                    aria-controls="offline-phrase-tabpanel"
                     onClick={() => setSelectedCategory(cat.id)}
-                    className={`px-3 py-2 min-h-[38px] text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors ${
+                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                    className={`px-3 py-2 min-h-[38px] text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-[#c59633] ${
                       active
                         ? 'bg-white dark:bg-[#0b1220] text-slate-900 dark:text-[#d9ac48] shadow-sm'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -314,114 +370,106 @@ export function OfflinePacksView({
             </div>
 
             <div
+              id="offline-phrase-tabpanel"
+              role="tabpanel"
+              aria-labelledby={`offline-tab-${selectedCategory}`}
               data-testid="offline-phrase-results"
               className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[420px] overflow-y-auto"
             >
-              {downloadedCodes.length === 0 ? (
+              {installedList.length === 0 ? (
                 <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                  No offline language packs installed yet. Download a pack on the left to enable
-                  offline translations.
+                  No offline language packs installed yet. Download any language on the left to
+                  enable offline search, two-pack pivoting, and One-Tap phrases.
                 </div>
               ) : visibleEntries.length === 0 ? (
                 <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                   No downloaded phrases match your current search or category filter.
                 </div>
               ) : (
-                visibleEntries.map((item) => (
-                  <article key={item.id} className="py-4 space-y-2">
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
-                      <span className="capitalize font-medium text-slate-800 dark:text-slate-200">
-                        {item.category}
-                      </span>
-                      <span aria-hidden="true" className="mx-1.5">
-                        ·
-                      </span>
-                      <span>
-                        English → {item.langName} ({item.nativeName})
-                      </span>
-                    </div>
+                visibleEntries.map((item) => {
+                  const langInfo = getLanguageByCode(item.langCode);
+                  return (
+                    <article key={item.id} className="py-4 space-y-2">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                        <span className="capitalize font-medium text-slate-800 dark:text-slate-200">
+                          {item.category}
+                        </span>
+                        <span aria-hidden="true" className="mx-1.5">
+                          ·
+                        </span>
+                        <span>
+                          English → {item.langName} ({item.nativeName})
+                        </span>
+                      </div>
 
-                    <p className="font-display text-lg font-semibold text-slate-900 dark:text-white leading-snug">
-                      {item.translated}
-                    </p>
-                    <p className="text-sm text-slate-700 dark:text-slate-300">{item.english}</p>
-                    {item.pronunciation && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {item.pronunciation}
+                      <p
+                        dir={getLanguageDirection(item.langCode)}
+                        lang={langInfo.bcp47}
+                        className="font-display text-lg font-semibold text-slate-900 dark:text-white leading-snug"
+                      >
+                        {item.translated}
                       </p>
-                    )}
-                    {item.note && (
-                      <p className="text-xs text-slate-600 dark:text-slate-400">{item.note}</p>
-                    )}
+                      <p className="text-sm text-slate-700 dark:text-slate-300">{item.english}</p>
+                      {item.pronunciation && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {item.pronunciation}
+                        </p>
+                      )}
+                      {item.note && (
+                        <p className="text-xs text-slate-600 dark:text-slate-400">{item.note}</p>
+                      )}
 
-                    <div className="pt-1 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={playingId === item.id}
-                        onClick={() =>
-                          void handlePlayOfflinePhrase(item.id, item.translated, item.langCode)
-                        }
-                        aria-label={`Speak offline translation for "${item.english}"`}
-                        className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                        <span>{playingId === item.id ? 'Speaking...' : 'Listen'}</span>
-                      </button>
+                      <div className="pt-1 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={playingId === item.id}
+                          onClick={() =>
+                            void handlePlayOfflinePhrase(item.id, item.translated, item.langCode)
+                          }
+                          aria-label={`Speak offline translation for "${item.english}"`}
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                          <span>{playingId === item.id ? 'Speaking...' : 'Listen'}</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUseOfflinePhrase({
-                            targetLang: item.langCode,
-                            english: item.english,
-                            translated: item.translated,
-                            note: [item.pronunciation, item.note].filter(Boolean).join(' · '),
-                          })
-                        }
-                        aria-label={`Show "${item.english}" in Dual-View interpreter`}
-                        className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5"
-                      >
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                        <span>Show in Interpreter</span>
-                      </button>
-                    </div>
-                  </article>
-                ))
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUseOfflinePhrase({
+                              targetLang: item.langCode,
+                              english: item.english,
+                              translated: item.translated,
+                              note: [item.pronunciation, item.note].filter(Boolean).join(' · '),
+                            })
+                          }
+                          aria-label={`Show "${item.english}" in Dual-View interpreter`}
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5"
+                        >
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                          <span>Show in Interpreter</span>
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })
               )}
             </div>
           </section>
 
-          {/* Offline Architecture & Future Roadmap */}
           <section
-            aria-label="Offline translation roadmap"
-            className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 transition-colors"
+            aria-label="Offline capabilities note"
+            className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-2 transition-colors"
           >
-            <div>
-              <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
-                Offline Architecture & Roadmap
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Phased roadmap for zero-connectivity interpreting on device.
-              </p>
-            </div>
-
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {ROADMAP_PHASES.map((step) => (
-                <div key={step.phase} className="py-3 space-y-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                      {step.phase}
-                    </h3>
-                    <span className="text-xs font-medium text-slate-500 dark:text-[#d9ac48] shrink-0">
-                      {step.status}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                    {step.summary}
-                  </p>
-                </div>
-              ))}
-            </div>
+            <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+              How Offline Mode Works
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              Downloaded language packs are stored locally via IndexedDB & Cache API and enable
+              instant keyword search, bidirectional lookup, two-pack pivoting (e.g., Spanish ↔
+              Japanese), Dual-View display, and browser Web Speech playback without internet. Live
+              free-form speech-to-speech interpretation resumes automatically when you reconnect.
+            </p>
           </section>
         </div>
       </div>

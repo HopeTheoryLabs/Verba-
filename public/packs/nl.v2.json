@@ -1,0 +1,123 @@
+{
+  "langCode": "nl",
+  "version": "2.0.0",
+  "regionLabel": "Netherlands & Flanders",
+  "entries": [
+    {
+      "id": "nl_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "Ik heb een dokter nodig. Bel alstublieft een ambulance.",
+      "pronunciation": "Ik hep uhn dok-ter noh-dukh. Bel ahl-stoo-bleeft uhn ahm-boo-lahn-seh.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 112 for emergencies in the Netherlands and Belgium."
+    },
+    {
+      "id": "nl_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "Ik heb een ernstige pinda- en notenallergie. Zitten hier noten in?",
+      "pronunciation": "Ik hep uhn ehrn-stuh-kheh pin-dah en noh-ten ah-lehr-ghee.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Satay sauce ('satésaus') is peanut-based and common."
+    },
+    {
+      "id": "nl_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "Help mij alstublieft. Ik ben mijn paspoort en portemonnee kwijt.",
+      "pronunciation": "Help may ahl-stoo-bleeft.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Non-emergency police line is 0900-8844 in NL."
+    },
+    {
+      "id": "nl_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "Van welk spoor vertrekt de volgende intercity naar de luchthaven?",
+      "pronunciation": "Vahn velk spohr fehr-trekt duh vohl-khen-duh in-tehr-si-tee?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "You can tap in/out on NS trains directly with contactless cards (OVpay)."
+    },
+    {
+      "id": "nl_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "Een tafel voor twee, alstublieft. Accepteert u creditcards of alleen pin?",
+      "pronunciation": "Uhn tah-fel fohr tvay, ahl-stoo-bleeft.",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Many Dutch shops are 'alleen pin' (card only)."
+    },
+    {
+      "id": "nl_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "Ik heb een reservering. Mag ik mijn bagage achterlaten voor het inchecken?",
+      "pronunciation": "Ik hep uhn reh-zehr-vay-ring.",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Luggage rooms are standard at city hotels."
+    },
+    {
+      "id": "nl_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "Kunnen we voor we afronden de vervolgstappen en verantwoordelijken afstemmen?",
+      "pronunciation": "Koo-nen vuh fohr vuh ahf-rohn-den duh fehr-vohlkh-stah-pen?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Directness and clear ownership are valued in Dutch meetings."
+    }
+  ]
+}

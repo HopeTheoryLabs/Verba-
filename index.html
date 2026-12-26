@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0b1220" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -10,68 +10,30 @@
     <meta name="apple-mobile-web-app-title" content="Verba" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <script>
-      (function () {
-        window.addEventListener(
-          'error',
-          function (ev) {
-            var src = (ev && ev.filename) || '';
-            var stack = (ev && ev.error && ev.error.stack) || '';
-            if (
-              src.indexOf('chrome-extension://') === 0 ||
-              src.indexOf('moz-extension://') === 0 ||
-              stack.indexOf('chrome-extension://') !== -1 ||
-              stack.indexOf('moz-extension://') !== -1
-            ) {
-              ev.preventDefault();
-              ev.stopImmediatePropagation();
-            }
-          },
-          true
-        );
-        try {
-          var t = localStorage.getItem('verba_theme');
-          var dark =
-            t === 'dark' ||
-            (t !== 'light' &&
-              window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches);
-          if (dark) {
-            document.documentElement.classList.add('dark');
-            document.documentElement.dataset.theme = 'dark';
-          }
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
     <title>Verba by Hope Theory Labs — Live Voice Interpreter</title>
     <meta
       name="description"
-      content="Real-time hands-free speech interpreter by Hope Theory Labs with natural pause detection, dual-view split captions, and offline language packs."
+      content="Real-time hands-free speech interpreter by Hope Theory Labs with adaptive pause detection, dual-view split captions, and downloadable offline language packs."
     />
     <meta name="author" content="Hope Theory Labs" />
     <meta name="application-name" content="Verba" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Verba by Hope Theory Labs" />
-    <meta
-      property="og:title"
-      content="Verba by Hope Theory Labs — Live Voice Interpreter"
-    />
+    <meta property="og:title" content="Verba by Hope Theory Labs — Live Voice Interpreter" />
     <meta
       property="og:description"
-      content="Your data. Connected. Your business. Smarter. Real-time hands-free multilingual voice interpreter with natural pause detection, dual-view captions, and offline packs."
+      content="Your data. Connected. Your business. Smarter. Real-time hands-free multilingual voice interpreter with adaptive pause detection, dual-view captions, and offline packs."
     />
-    <meta property="og:image" content="/assets/aistudio/Gemini_Generated_Image_3c4b1340.jpeg" />
+    <meta property="og:image" content="/og-verba.jpg" />
     <meta property="og:image:alt" content="Hope Theory Labs — Verba Live Voice Interpreter" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta
-      name="twitter:title"
-      content="Verba by Hope Theory Labs — Live Voice Interpreter"
-    />
+    <meta name="twitter:title" content="Verba by Hope Theory Labs — Live Voice Interpreter" />
     <meta
       name="twitter:description"
-      content="Real-time hands-free multilingual voice interpreter with natural pause detection, dual-view captions, and downloadable offline language packs."
+      content="Real-time hands-free multilingual voice interpreter with adaptive pause detection, dual-view captions, and downloadable offline language packs."
     />
-    <meta name="twitter:image" content="/assets/aistudio/Gemini_Generated_Image_3c4b1340.jpeg" />
+    <meta name="twitter:image" content="/og-verba.jpg" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -80,7 +42,7 @@
         "alternateName": "Verba",
         "applicationCategory": "BusinessApplication",
         "operatingSystem": "All",
-        "description": "Real-time hands-free multilingual voice interpreter with natural pause detection, dual-view split captions, animated audio visualizers, and offline language packs.",
+        "description": "Real-time hands-free multilingual voice interpreter with adaptive pause detection, dual-view split captions, animated audio visualizers, and offline language packs.",
         "publisher": {
           "@type": "Organization",
           "name": "Hope Theory Labs",

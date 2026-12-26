@@ -1,12 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Download, Share, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { HtlMonogram } from './BrandMark';
 
 interface PWAInstallButtonProps {
-  /** Compact style for headers or toolbars; card/prominent style for Offline Packs and Onboarding */
   variant?: 'header' | 'button' | 'onboarding';
-  /** When true, shows a helpful manual browser install guide even if beforeinstallprompt has not fired yet */
   showGuideFallback?: boolean;
 }
 
@@ -16,6 +14,46 @@ export function PWAInstallButton({
 }: PWAInstallButtonProps) {
   const { isInstallable, isInstalled, isIOS, promptInstall } = usePWAInstall();
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  // Full WCAG 2.2 AA dialog behavior: focus entry, Tab/Shift+Tab trap, Escape close, focus restore
+  useEffect(() => {
+    if (!showGuideModal) return;
+    const prevFocused = document.activeElement as HTMLElement | null;
+    const triggerEl = triggerRef.current;
+    closeBtnRef.current?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowGuideModal(false);
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      (triggerEl ?? prevFocused)?.focus();
+    };
+  }, [showGuideModal]);
 
   if (isInstalled) {
     if (variant === 'onboarding') {
@@ -50,6 +88,7 @@ export function PWAInstallButton({
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         onClick={handleClick}
         data-testid="pwa-install-button"
@@ -60,13 +99,22 @@ export function PWAInstallButton({
       </button>
 
       {showGuideModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="pwa-install-guide-title"
-          className="fixed inset-0 z-50 bg-[#0b1220]/60 backdrop-blur-xs flex items-center justify-center p-4"
-        >
-          <div className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-md overflow-hidden shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Dismiss install dialog backdrop"
+            onClick={() => setShowGuideModal(false)}
+            className="fixed inset-0 bg-[#0b1220]/60 backdrop-blur-xs border-0 p-0 cursor-default"
+          />
+          <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pwa-install-guide-title"
+            aria-describedby="pwa-install-guide-desc"
+            className="relative z-10 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-md overflow-hidden shadow-xl"
+          >
             <div className="bg-[#0b1220] px-6 py-4 flex items-center justify-between gap-3 border-b border-slate-800">
               <div className="flex items-center gap-2.5 text-white">
                 <HtlMonogram size={22} variant="light" />
@@ -75,10 +123,11 @@ export function PWAInstallButton({
                 </span>
               </div>
               <button
+                ref={closeBtnRef}
                 type="button"
                 onClick={() => setShowGuideModal(false)}
                 aria-label="Close install instructions"
-                className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white"
+                className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-[#c59633]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -92,7 +141,10 @@ export function PWAInstallButton({
                 >
                   {isIOS ? 'Add Verba to Your Home Screen' : 'Install Verba on Your Device'}
                 </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p
+                  id="pwa-install-guide-desc"
+                  className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed"
+                >
                   Install Verba as a standalone app for instant airplane-mode access, cached
                   offline language packs, and full-screen Dual-View interpreting.
                 </p>
@@ -148,7 +200,7 @@ export function PWAInstallButton({
                 <button
                   type="button"
                   onClick={() => setShowGuideModal(false)}
-                  className="min-h-[42px] px-5 py-2 rounded-xl bg-[#0b1220] dark:bg-[#c59633] hover:bg-[#162238] dark:hover:bg-[#d9ac48] text-white dark:text-[#0b1220] text-sm font-semibold"
+                  className="min-h-[42px] px-5 py-2 rounded-xl bg-[#0b1220] dark:bg-[#c59633] hover:bg-[#162238] dark:hover:bg-[#d9ac48] text-white dark:text-[#0b1220] text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
                 >
                   Got it
                 </button>

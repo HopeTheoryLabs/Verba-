@@ -1,0 +1,123 @@
+{
+  "langCode": "th",
+  "version": "2.0.0",
+  "regionLabel": "Thailand · Bangkok & Chiang Mai",
+  "entries": [
+    {
+      "id": "th_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "ฉันต้องการหมอ กรุณาเรียกรถพยาบาลให้ด้วย",
+      "pronunciation": "Chan tong-gaan maw. Ka-ru-naa riak rot pa-yaa-baan hai duay.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 1669 for medical emergencies in Thailand."
+    },
+    {
+      "id": "th_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "ฉันแพ้ถั่วลิสงและถั่วเปลือกแข็งอย่างรุนแรง อาหารจานนี้มีถั่วไหม",
+      "pronunciation": "Chan pae tua-li-song lae tua yang run-raeng. Aa-haan jaan nee mee tua mai?",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Peanuts are common in sauces and salads—always confirm."
+    },
+    {
+      "id": "th_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "ช่วยด้วย ฉันทำพาสปอร์ตและกระเป๋าสตางค์หาย",
+      "pronunciation": "Chuay duay. Chan tam passport lae gra-pao sa-taang haai.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Dial 1155 for English-speaking Tourist Police."
+    },
+    {
+      "id": "th_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "รถไฟขบวนถัดไปที่ไปสนามบินออกจากชานชาลาไหน",
+      "pronunciation": "Rot-fai ka-buan tat pai tee pai sa-naam-bin awk jaak chaan-chaa-laa nai?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "Add 'khrap' (men) or 'kha' (women) for polite speech."
+    },
+    {
+      "id": "th_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "ขอโต๊ะสำหรับสองท่าน รับบัตรเครดิตหรือเงินสดเท่านั้น",
+      "pronunciation": "Kaw toh sam-rap sawng taan. Rap bat kre-dit reu ngoen sot?",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Street stalls are cash or PromptPay only."
+    },
+    {
+      "id": "th_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "ฉันจองห้องไว้แล้ว ขอฝากกระเป๋าก่อนเช็คอินได้ไหม",
+      "pronunciation": "Chan jawng hawng wai laew. Kaw faak gra-pao gawn check-in dai mai?",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Hotels gladly hold luggage before check-in."
+    },
+    {
+      "id": "th_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "ก่อนจบการประชุม เราขอสรุปขั้นตอนต่อไปและผู้รับผิดชอบได้ไหม",
+      "pronunciation": "Gawn jop gaan pra-chum, rao kaw sa-rup kan-tawn taw pai dai mai?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Polite corporate Thai."
+    }
+  ]
+}

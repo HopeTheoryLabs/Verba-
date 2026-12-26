@@ -1,0 +1,170 @@
+{
+  "langCode": "es",
+  "version": "2.0.0",
+  "regionLabel": "Spain & Latin America",
+  "entries": [
+    {
+      "id": "es_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "Necesito un médico. Por favor, llame a una ambulancia.",
+      "pronunciation": "Neh-seh-SEE-toh oon MEH-dee-koh. Por fah-VOR, YAH-meh ah OO-nah ahm-boo-LAHN-syah.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 112 in Spain or 911 in Mexico."
+    },
+    {
+      "id": "es_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "Tengo una alergia grave a los cacahuetes y frutos secos. ¿Este plato contiene frutos secos?",
+      "pronunciation": "TEN-goh OO-nah ah-LEHR-hyah GRAH-beh ah lohs kah-kah-WEH-tehs.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "In Latin America, peanuts are also called 'maní'."
+    },
+    {
+      "id": "es_med_3",
+      "category": "medical",
+      "english": "Where is the nearest open pharmacy? I need fever or pain medicine.",
+      "translated": "¿Dónde está la farmacia abierta más cercana? Necesito medicina para la fiebre o el dolor.",
+      "pronunciation": "DOHN-deh ehs-TAH lah far-MAH-syah ah-BYEHR-tah mahs sehr-KAH-nah?",
+      "keywords": [
+        "pharmacy",
+        "medicine",
+        "fever",
+        "pain",
+        "drugstore",
+        "painkiller"
+      ],
+      "note": "Look for a glowing green cross ('Farmacia de guardia' is 24h)."
+    },
+    {
+      "id": "es_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "Por favor, ayúdeme. Perdí mi pasaporte y mi cartera.",
+      "pronunciation": "Por fah-VOR, ah-YOO-deh-meh. Pehr-DEE mee pah-sah-POR-teh ee mee kar-TEH-rah.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Request a 'denuncia' (police report) for insurance and embassy replacement."
+    },
+    {
+      "id": "es_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "¿De qué andén sale el próximo tren al aeropuerto?",
+      "pronunciation": "Deh keh ahn-DEHN SAH-leh ehl PROK-see-moh trehn ahl ah-eh-roh-PWEHR-toh?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "'Andén' is railway platform; 'puerta' is airport gate."
+    },
+    {
+      "id": "es_trn_2",
+      "category": "transit",
+      "english": "Please take me to this address by taxi.",
+      "translated": "Por favor, lléveme a esta dirección en taxi.",
+      "pronunciation": "Por fah-VOR, YEH-beh-meh ah EHS-tah dee-rehk-SYOHN.",
+      "keywords": [
+        "taxi",
+        "address",
+        "driver",
+        "take me",
+        "ride"
+      ],
+      "note": "Ask '¿Tiene taxímetro?' to confirm the meter is running."
+    },
+    {
+      "id": "es_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "Una mesa para dos, por favor. ¿Aceptan tarjeta de crédito o solo efectivo?",
+      "pronunciation": "OO-nah MEH-sah PAH-rah dohs, por fah-VOR.",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Ask 'La cuenta, por favor' when ready for the bill."
+    },
+    {
+      "id": "es_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "Tengo una reserva. ¿Puedo dejar mi equipaje antes del check-in?",
+      "pronunciation": "TEN-goh OO-nah reh-SEHR-bah. PWEH-doh deh-HAR mee eh-kee-PAH-heh?",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Front desk staff typically hold luggage 24/7."
+    },
+    {
+      "id": "es_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "¿Podemos confirmar los próximos pasos y responsables antes de terminar?",
+      "pronunciation": "Poh-DEH-mohs kohn-feer-MAR lohs PROK-see-mohs PAH-sohs?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Clear professional closing for client and partner calls."
+    },
+    {
+      "id": "es_biz_2",
+      "category": "business",
+      "english": "Do you accept corporate credit cards, and could I get an itemized receipt?",
+      "translated": "¿Aceptan tarjeta corporativa y me puede dar una factura detallada?",
+      "pronunciation": "Ah-SEHP-tahn tar-HEH-tah kor-poh-rah-TEE-bah?",
+      "keywords": [
+        "receipt",
+        "invoice",
+        "corporate",
+        "card",
+        "expense",
+        "bill"
+      ],
+      "note": "Ask for a 'factura' when you need a formal tax receipt."
+    }
+  ]
+}

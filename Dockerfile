@@ -1,8 +1,8 @@
-# Stage 1: Build Vite client bundle and verify TypeScript
+# Stage 1: Build Vite client bundle and compiled Node server bundle
 FROM node:22-alpine AS builder
 WORKDIR /app
 
-COPY package.json package-lock.json* ./
+COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
@@ -15,13 +15,10 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8080
 
-COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev && npm install --no-save tsx
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/server.ts ./server.ts
-COPY --from=builder /app/src/server ./src/server
-COPY --from=builder /app/src/utils ./src/utils
 
 # Run strictly as unprivileged non-root user
 RUN chown -R node:node /app
@@ -32,4 +29,4 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD wget -qO- http://127.0.0.1:${PORT}/healthz || exit 1
 
-CMD ["npx", "--no-install", "tsx", "server.ts"]
+CMD ["node", "dist/server.js"]

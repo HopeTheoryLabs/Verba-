@@ -1,0 +1,123 @@
+{
+  "langCode": "zh",
+  "version": "2.0.0",
+  "regionLabel": "Mandarin · China, Taiwan & Singapore",
+  "entries": [
+    {
+      "id": "zh_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "我需要医生。请帮我叫救护车。",
+      "pronunciation": "Wǒ xūyào yīshēng. Qǐng bāng wǒ jiào jiùhùchē.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Ambulance is 120 in mainland China and 119 in Taiwan."
+    },
+    {
+      "id": "zh_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "我对花生和坚果严重过敏。这道菜里有坚果吗？",
+      "pronunciation": "Wǒ duì huāshēng hé jiānguǒ yánzhòng guòmǐn.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Also ask about peanut oil ('huāshēng yóu', 花生油)."
+    },
+    {
+      "id": "zh_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "请帮帮我。我的护照和钱包丢了。",
+      "pronunciation": "Qǐng bāngbāng wǒ. Wǒ de hùzhào hé qiánbāo diū le.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Dial 110 for police assistance."
+    },
+    {
+      "id": "zh_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "请问去机场的下一班快车在几号站台？",
+      "pronunciation": "Qǐngwèn qù jīchǎng de xià yī bān kuàichē zài jǐ hào zhàntái?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "High-speed rail stations require passport check at security."
+    },
+    {
+      "id": "zh_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "两位，谢谢。请问可以刷信用卡，还是只收现金？",
+      "pronunciation": "Liǎng wèi, xièxie. Qǐngwèn kěyǐ shuā xìnyòngkǎ ma?",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Alipay/WeChat Pay are widely preferred; carry small cash as backup."
+    },
+    {
+      "id": "zh_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "我有预订。入住前可以先寄存行李吗？",
+      "pronunciation": "Wǒ yǒu yùdìng. Rùzhù qián kěyǐ xiān jìcún xínglǐ ma?",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Keep your luggage claim tag until pickup."
+    },
+    {
+      "id": "zh_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "在结束之前，我们可以确认一下接下来的步骤和负责人吗？",
+      "pronunciation": "Zài jiéshù zhīqián, wǒmen kěyǐ quèrèn yīxià jiēxiàlái de bùzhòu hé fùzérén ma?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Clear, respectful closing phrasing for business teams."
+    }
+  ]
+}

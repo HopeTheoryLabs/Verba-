@@ -1,0 +1,123 @@
+{
+  "langCode": "pt",
+  "version": "2.0.0",
+  "regionLabel": "Brazil & Portugal",
+  "entries": [
+    {
+      "id": "pt_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "Preciso de um médico. Por favor, chame uma ambulância.",
+      "pronunciation": "Preh-SEE-zoh jee oom MEH-jee-koh. Por fah-VOR, SHAH-meh OO-mah ahm-boo-LAHN-syah.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 192 (SAMU) in Brazil or 112 in Portugal."
+    },
+    {
+      "id": "pt_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "Tenho alergia grave a amendoim e castanhas. Este prato contém nozes?",
+      "pronunciation": "TEN-yoh ah-lehr-ZHEE-ah GRAH-veh ah ah-men-doh-EEM.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Mention 'amendoim' (peanut) and 'castanhas' (tree nuts)."
+    },
+    {
+      "id": "pt_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "Por favor, me ajude. Perdi meu passaporte e minha carteira.",
+      "pronunciation": "Por fah-VOR, meh ah-ZHOO-jee.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Dial 190 for police in Brazil or 112 in Portugal."
+    },
+    {
+      "id": "pt_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "De qual plataforma sai o próximo trem para o aeroporto?",
+      "pronunciation": "Jee kwahl plah-tah-FOR-mah sai oo PROH-see-moh trem?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "In Portugal, train is 'comboio'; in Brazil, 'trem'."
+    },
+    {
+      "id": "pt_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "Uma mesa para dois, por favor. Vocês aceitam cartão de crédito ou só dinheiro?",
+      "pronunciation": "OO-mah MEH-zah PAH-rah doys, por fah-VOR.",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Contactless cards are accepted widely."
+    },
+    {
+      "id": "pt_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "Tenho uma reserva. Posso deixar minha bagagem antes do check-in?",
+      "pronunciation": "TEN-yoh OO-mah heh-ZEHR-vah.",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Most hotels offer complimentary luggage storage."
+    },
+    {
+      "id": "pt_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "Podemos alinhar os próximos passos e responsáveis antes de encerrar?",
+      "pronunciation": "Poh-DEH-mohs ah-leen-YAR ohs PROH-see-mohs PAH-sohs?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Natural executive phrasing across Brazil and Portugal."
+    }
+  ]
+}

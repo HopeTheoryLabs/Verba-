@@ -1,0 +1,123 @@
+{
+  "langCode": "el",
+  "version": "2.0.0",
+  "regionLabel": "Greece & Cyprus",
+  "entries": [
+    {
+      "id": "el_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "Χρειάζομαι έναν γιατρό. Παρακαλώ καλέστε ένα ασθενοφόρο.",
+      "pronunciation": "Hree-AH-zoh-meh EH-nahn yah-TROH. Pah-rah-kah-LOH kah-LEHS-teh EH-nah ahs-theh-noh-FOH-roh.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 112 (EU) or 166 (EKAB ambulance) in Greece."
+    },
+    {
+      "id": "el_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "Έχω σοβαρή αλλεργία στα φιστίκια και τους ξηρούς καρπούς. Έχει ξηρούς καρπούς αυτό το πιάτο;",
+      "pronunciation": "EH-hoh soh-vah-REE ah-lehr-GHEE-ah stah fee-STEE-kyah.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Pastries like baklava contain walnuts, almonds, or pistachios."
+    },
+    {
+      "id": "el_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "Παρακαλώ βοηθήστε με. Έχασα το διαβατήριο και το πορτοφόλι μου.",
+      "pronunciation": "Pah-rah-kah-LOH voh-ee-THEE-steh meh.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Dial 100 for police or 171 for Tourist Police."
+    },
+    {
+      "id": "el_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "Από ποια αποβάθρα φεύγει το επόμενο τρένο για το αεροδρόμιο;",
+      "pronunciation": "Ah-POH pyah ah-poh-VAH-thrah FEHV-yee toh eh-POH-meh-noh TREH-noh?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "Athens Metro Line 3 connects Syntagma directly to the airport."
+    },
+    {
+      "id": "el_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "Ένα τραπέζι για δύο, παρακαλώ. Δέχεστε πιστωτικές κάρτες ή μόνο μετρητά;",
+      "pronunciation": "EH-nah trah-PEH-zee yah THEE-oh, pah-rah-kah-LOH.",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "POS card terminals are legally required across Greek businesses."
+    },
+    {
+      "id": "el_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "Έχω κράτηση. Μπορώ να αφήσω τις αποσκευές μου πριν το check-in;",
+      "pronunciation": "EH-hoh KRAH-tee-see.",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Hotels gladly hold bags before check-in."
+    },
+    {
+      "id": "el_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "Μπορούμε να συμφωνήσουμε στα επόμενα βήματα και στους υπεύθυνους πριν ολοκληρώσουμε;",
+      "pronunciation": "Boh-ROO-meh nah seem-foh-NEE-soo-meh stah eh-POH-meh-nah VEE-mah-tah?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Professional Greek closing."
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 2,
+  "updatedAt": "2026-12-25",
+  "packs": [
+    {
+      "langCode": "ja",
+      "version": "2.0.0",
+      "regionLabel": "Japan · Tokyo, Kyoto & Osaka",
+      "phraseCount": 12,
+      "bytes": 6787,
+      "url": "/packs/ja.v2.json"
+    },
+    {
+      "langCode": "es",
+      "version": "2.0.0",
+      "regionLabel": "Spain & Latin America",
+      "phraseCount": 10,
+      "bytes": 5518,
+      "url": "/packs/es.v2.json"
+    },
+    {
+      "langCode": "fr",
+      "version": "2.0.0",
+      "regionLabel": "France, Belgium, Switzerland & Québec",
+      "phraseCount": 8,
+      "bytes": 4509,
+      "url": "/packs/fr.v2.json"
+    },
+    {
+      "langCode": "zh",
+      "version": "2.0.0",
+      "regionLabel": "Mandarin · China, Taiwan & Singapore",
+      "phraseCount": 7,
+      "bytes": 3892,
+      "url": "/packs/zh.v2.json"
+    },
+    {
+      "langCode": "ko",
+      "version": "2.0.0",
+      "regionLabel": "South Korea · Seoul & Busan",
+      "phraseCount": 7,
+      "bytes": 3953,
+      "url": "/packs/ko.v2.json"
+    },
+    {
+      "langCode": "de",
+      "version": "2.0.0",
+      "regionLabel": "Germany, Austria & Switzerland",
+      "phraseCount": 7,
+      "bytes": 3948,
+      "url": "/packs/de.v2.json"
+    },
+    {
+      "langCode": "it",
+      "version": "2.0.0",
+      "regionLabel": "Italy & Ticino",
+      "phraseCount": 7,
+      "bytes": 3746,
+      "url": "/packs/it.v2.json"
+    },
+    {
+      "langCode": "pt",
+      "version": "2.0.0",
+      "regionLabel": "Brazil & Portugal",
+      "phraseCount": 7,
+      "bytes": 3772,
+      "url": "/packs/pt.v2.json"
+    },
+    {
+      "langCode": "ar",
+      "version": "2.0.0",
+      "regionLabel": "Modern Standard Arabic · MENA",
+      "phraseCount": 7,
+      "bytes": 4134,
+      "url": "/packs/ar.v2.json"
+    },
+    {
+      "langCode": "hi",
+      "version": "2.0.0",
+      "regionLabel": "India · Delhi, Mumbai & Bengaluru",
+      "phraseCount": 7,
+      "bytes": 4696,
+      "url": "/packs/hi.v2.json"
+    },
+    {
+      "langCode": "bn",
+      "version": "2.0.0",
+      "regionLabel": "Bangladesh (Dhaka & Chittagong) · West Bengal (Kolkata)",
+      "phraseCount": 8,
+      "bytes": 5438,
+      "url": "/packs/bn.v2.json"
+    },
+    {
+      "langCode": "th",
+      "version": "2.0.0",
+      "regionLabel": "Thailand · Bangkok & Chiang Mai",
+      "phraseCount": 7,
+      "bytes": 4422,
+      "url": "/packs/th.v2.json"
+    },
+    {
+      "langCode": "vi",
+      "version": "2.0.0",
+      "regionLabel": "Vietnam · Hanoi & Ho Chi Minh City",
+      "phraseCount": 7,
+      "bytes": 3905,
+      "url": "/packs/vi.v2.json"
+    },
+    {
+      "langCode": "tr",
+      "version": "2.0.0",
+      "regionLabel": "Türkiye · Istanbul & Ankara",
+      "phraseCount": 7,
+      "bytes": 3860,
+      "url": "/packs/tr.v2.json"
+    },
+    {
+      "langCode": "nl",
+      "version": "2.0.0",
+      "regionLabel": "Netherlands & Flanders",
+      "phraseCount": 7,
+      "bytes": 3834,
+      "url": "/packs/nl.v2.json"
+    },
+    {
+      "langCode": "el",
+      "version": "2.0.0",
+      "regionLabel": "Greece & Cyprus",
+      "phraseCount": 7,
+      "bytes": 4265,
+      "url": "/packs/el.v2.json"
+    },
+    {
+      "langCode": "id",
+      "version": "2.0.0",
+      "regionLabel": "Indonesia · Jakarta & Bali",
+      "phraseCount": 7,
+      "bytes": 3908,
+      "url": "/packs/id.v2.json"
+    },
+    {
+      "langCode": "pl",
+      "version": "2.0.0",
+      "regionLabel": "Poland · Warsaw & Kraków",
+      "phraseCount": 7,
+      "bytes": 3692,
+      "url": "/packs/pl.v2.json"
+    }
+  ]
+}

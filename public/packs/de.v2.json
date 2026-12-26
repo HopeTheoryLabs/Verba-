@@ -1,0 +1,123 @@
+{
+  "langCode": "de",
+  "version": "2.0.0",
+  "regionLabel": "Germany, Austria & Switzerland",
+  "entries": [
+    {
+      "id": "de_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "Ich brauche einen Arzt. Bitte rufen Sie einen Krankenwagen.",
+      "pronunciation": "Ikh BROW-kheh EYE-nen Artst. BIT-teh ROO-fen zee EYE-nen KRANK-en-vah-gen.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 112 across DACH for medical emergencies."
+    },
+    {
+      "id": "de_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "Ich habe eine schwere Erdnuss- und Nussallergie. Enthält dieses Gericht Nüsse?",
+      "pronunciation": "Ikh HAH-beh EYE-neh SHVEH-reh EHRT-noos oont NOOS-ah-lehr-gee.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Menus mark allergens with letter codes in the footer."
+    },
+    {
+      "id": "de_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "Bitte helfen Sie mir. Ich habe meinen Reisepass und mein Portemonnaie verloren.",
+      "pronunciation": "BIT-teh HEL-fen zee meer. Ikh HAH-beh MY-nen RYE-zeh-pahs fehr-LOH-ren.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Dial 110 for police in Germany."
+    },
+    {
+      "id": "de_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "Von welchem Gleis fährt der nächste Zug zum Flughafen ab?",
+      "pronunciation": "Fon VEL-khem Glice fehrt dehr NEKH-steh Tsoog tsoom FLOOG-hah-fen ahp?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "Watch for 'Gleisänderung' (platform change announcements)."
+    },
+    {
+      "id": "de_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "Einen Tisch für zwei, bitte. Akzeptieren Sie Kreditkarten oder nur Bargeld?",
+      "pronunciation": "EYE-nen Tish fyoor tsvye, BIT-teh.",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Some smaller cafés are 'nur Barzahlung' (cash only)."
+    },
+    {
+      "id": "de_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "Ich habe eine Reservierung. Kann ich mein Gepäck vor dem Check-in abstellen?",
+      "pronunciation": "Ikh HAH-beh EYE-neh Reh-zehr-VEE-roong.",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Ask for a 'Bewirtungsbeleg' for business meal receipts."
+    },
+    {
+      "id": "de_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "Können wir vor dem Abschluss die nächsten Schritte und Zuständigkeiten abstimmen?",
+      "pronunciation": "KUH-nen veer for dehm AHP-shloos dee NEKH-sten SHRIT-teh ahp-SHTIM-men?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Direct and structured — appreciated in DACH business culture."
+    }
+  ]
+}

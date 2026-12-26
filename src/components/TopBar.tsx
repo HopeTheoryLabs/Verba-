@@ -9,6 +9,7 @@ interface TopBarProps {
   activeTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
   downloadedCount: number;
+  isLiveActive: boolean;
   theme: ThemeMode;
   onToggleTheme: () => void;
 }
@@ -22,6 +23,7 @@ export function TopBar({
   activeTab,
   onSelectTab,
   downloadedCount,
+  isLiveActive,
   theme,
   onToggleTheme,
 }: TopBarProps) {
@@ -43,6 +45,12 @@ export function TopBar({
           <span className="font-display text-lg font-extrabold tracking-tight text-white">
             Verba
           </span>
+          {isLiveActive && activeTab !== 'interpret' && (
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-red-600/20 border border-red-500/40 text-[11px] font-semibold text-red-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" aria-hidden="true" />
+              Live
+            </span>
+          )}
         </a>
 
         <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">
@@ -100,17 +108,19 @@ export function TopBar({
 
 export function MobileBottomNav({
   activeTab,
+  isLiveActive,
   onSelectTab,
 }: {
   activeTab: AppTab;
+  isLiveActive: boolean;
   onSelectTab: (tab: AppTab) => void;
 }) {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#0b1220]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 h-14 transition-colors"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#0b1220]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)] transition-colors"
     >
-      <div className="grid grid-cols-2 h-full">
+      <div className="grid grid-cols-2 h-14">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -120,13 +130,21 @@ export function MobileBottomNav({
               type="button"
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelectTab(item.id)}
-              className={`flex flex-col items-center justify-center min-h-[44px] gap-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#c59633] ${
+              className={`relative flex flex-col items-center justify-center min-h-[44px] gap-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#c59633] ${
                 isActive
                   ? 'text-[#8f6814] dark:text-[#d9ac48]'
                   : 'text-slate-500 dark:text-slate-400 hover:text-[#0b1220] dark:hover:text-white'
               }`}
             >
-              <Icon className="w-4 h-4" strokeWidth={isActive ? 2.25 : 1.75} />
+              <span className="relative">
+                <Icon className="w-4 h-4" strokeWidth={isActive ? 2.25 : 1.75} />
+                {item.id === 'interpret' && isLiveActive && !isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-red-500"
+                  />
+                )}
+              </span>
               <span className="text-[11px] font-medium leading-none whitespace-nowrap">
                 {item.label}
               </span>

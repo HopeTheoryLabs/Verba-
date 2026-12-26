@@ -1,0 +1,139 @@
+{
+  "langCode": "fr",
+  "version": "2.0.0",
+  "regionLabel": "France, Belgium, Switzerland & Québec",
+  "entries": [
+    {
+      "id": "fr_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "J'ai besoin d'un médecin. S'il vous plaît, appelez une ambulance.",
+      "pronunciation": "Zhay buh-zwan duhn mayd-san. Seel voo play, ahp-lay oon ahm-boo-lahns.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 15 (SAMU) or 112 across France and the EU."
+    },
+    {
+      "id": "fr_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "J'ai une allergie grave aux arachides et aux noix. Est-ce que ce plat en contient ?",
+      "pronunciation": "Zhay oon ah-lehr-zhee grahv ohz ah-rah-sheed ay oh nwah.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "French menus must legally list the 14 major allergens."
+    },
+    {
+      "id": "fr_med_3",
+      "category": "medical",
+      "english": "Where is the nearest open pharmacy? I need fever or pain medicine.",
+      "translated": "Où est la pharmacie ouverte la plus proche ? J'ai besoin d'un médicament contre la fièvre ou la douleur.",
+      "pronunciation": "Oo ay lah far-mah-see oo-vehrt lah ploo prosh?",
+      "keywords": [
+        "pharmacy",
+        "medicine",
+        "fever",
+        "pain",
+        "drugstore",
+        "painkiller"
+      ],
+      "note": "Always open with 'Bonjour' before asking your question."
+    },
+    {
+      "id": "fr_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "Aidez-moi s'il vous plaît. J'ai perdu mon passeport et mon portefeuille.",
+      "pronunciation": "Eh-day mwah seel voo play. Zhay pehr-doo mohn pahs-por.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Dial 17 for police in France or visit the nearest Commissariat."
+    },
+    {
+      "id": "fr_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "De quelle voie part le prochain train pour l'aéroport ?",
+      "pronunciation": "Duh kehl vwah par luh proh-shan tran poor lah-eh-roh-por?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "TGV platforms ('voie') are posted ~20 minutes before departure."
+    },
+    {
+      "id": "fr_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "Bonjour, une table pour deux s'il vous plaît. Acceptez-vous la carte bancaire ?",
+      "pronunciation": "Bohn-zhoor, oon tah-bluh poor duh seel voo play.",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Service is already included ('service compris') in France."
+    },
+    {
+      "id": "fr_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "Bonjour, j'ai une réservation. Puis-je déposer mes bagages avant l'enregistrement ?",
+      "pronunciation": "Bohn-zhoor, zhay oon ray-zehr-vah-syohn.",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Opening with 'Bonjour' is essential etiquette."
+    },
+    {
+      "id": "fr_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "Pouvons-nous confirmer les prochaines étapes et les responsables avant de conclure ?",
+      "pronunciation": "Poo-vohn noo kohn-feer-may lay proh-shen ay-tahp?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Use formal 'vous' in business meetings."
+    }
+  ]
+}

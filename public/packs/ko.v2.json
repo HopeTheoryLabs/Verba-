@@ -1,0 +1,123 @@
+{
+  "langCode": "ko",
+  "version": "2.0.0",
+  "regionLabel": "South Korea · Seoul & Busan",
+  "entries": [
+    {
+      "id": "ko_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "의사가 필요합니다. 구급차를 불러 주세요.",
+      "pronunciation": "Uisaga piryohamnida. Gugeupchareul bulleo juseyo.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 119 for emergency ambulance and fire rescue."
+    },
+    {
+      "id": "ko_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "땅콩과 견과류 심한 알레르기가 있어요. 이 음식에 견과류가 들어 있나요?",
+      "pronunciation": "Ttangkong-gwa gyeongwaryu simhan allereugiga isseoyo.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Specify sesame oil ('chamgireum') separately if needed."
+    },
+    {
+      "id": "ko_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "도와주세요. 여권과 지갑을 잃어버렸어요.",
+      "pronunciation": "Dowajuseyo. Yeogwon-gwa jigabeul ireobeoryeosseoyo.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Dial 112 for police or 1330 for 24/7 Korea Travel Helpline."
+    },
+    {
+      "id": "ko_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "다음 공항행 직통 열차는 몇 번 승강장에서 출발하나요?",
+      "pronunciation": "Daeum gonghang-haeng jiktong yeolchaneun myeot beon seunggangjang-eseo chulbalhanayo?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "AREX Express runs nonstop between Seoul Station and Incheon Airport."
+    },
+    {
+      "id": "ko_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "두 명입니다. 신용카드 결제 되나요, 아니면 현금만 되나요?",
+      "pronunciation": "Du myeong-imnida. Sinyongkadeu gyeolje doenayo?",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Credit cards are accepted almost everywhere; tipping is not expected."
+    },
+    {
+      "id": "ko_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "예약했습니다. 체크인 전에 짐을 맡길 수 있을까요?",
+      "pronunciation": "Yeyakhaetseumnida. Chekeuin jeone jimeul matgil su isseulkkayo?",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Business hotels readily store bags ahead of check-in."
+    },
+    {
+      "id": "ko_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "마무리하기 전에 다음 단계와 담당자를 확인해 볼까요?",
+      "pronunciation": "Mamurihagi jeone daeum dangye-wa damdangjareul hwaginhae bolkkayo?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Polite professional phrasing."
+    }
+  ]
+}

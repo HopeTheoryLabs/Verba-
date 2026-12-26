@@ -1,0 +1,123 @@
+{
+  "langCode": "hi",
+  "version": "2.0.0",
+  "regionLabel": "India · Delhi, Mumbai & Bengaluru",
+  "entries": [
+    {
+      "id": "hi_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "मुझे डॉक्टर की ज़रूरत है। कृपया एम्बुलेंस बुलाइए।",
+      "pronunciation": "Mujhe doctor ki zaroorat hai. Kripaya ambulance bulaiye.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 112 (all-in-one emergency) or 108/102 for ambulance in India."
+    },
+    {
+      "id": "hi_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "मुझे मूंगफली और मेवे से गंभीर एलर्जी है। क्या इसमें मेवे हैं?",
+      "pronunciation": "Mujhe moongfali aur meve se gambheer allergy hai. Kya ismein meve hain?",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Many rich gravies use cashew ('kaju') or almond paste."
+    },
+    {
+      "id": "hi_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "कृपया मेरी मदद कीजिए। मेरा पासपोर्ट और बटुआ खो गया है।",
+      "pronunciation": "Kripaya meri madad kijiye. Mera passport aur batua kho gaya hai.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Dial 112 for police and request an FIR copy for your embassy."
+    },
+    {
+      "id": "hi_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "एयरपोर्ट के लिए अगली एक्सप्रेस ट्रेन किस प्लेटफॉर्म से जाएगी?",
+      "pronunciation": "Airport ke liye agli express train kis platform se jayegi?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "Airport Express metro lines have dedicated luggage racks."
+    },
+    {
+      "id": "hi_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "दो लोगों के लिए टेबल चाहिए। क्या आप क्रेडिट कार्ड लेते हैं या केवल नकद?",
+      "pronunciation": "Do logon ke liye table chahiye. Kya aap credit card lete hain ya keval nakad?",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "UPI and cards are widely accepted in urban restaurants."
+    },
+    {
+      "id": "hi_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "मेरी बुकिंग है। क्या मैं चेक-इन से पहले अपना सामान यहाँ रख सकता हूँ?",
+      "pronunciation": "Meri booking hai. Kya main check-in se pehle apna saamaan yahan rakh sakta hoon?",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Carry your passport and visa page for hotel check-in."
+    },
+    {
+      "id": "hi_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "समाप्त करने से पहले, क्या हम अगले कदम और ज़िम्मेदारियों पर सहमति बना सकते हैं?",
+      "pronunciation": "Samaapt karne se pehle, kya hum agle kadam aur zimmedariyon par sahmati bana sakte hain?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Polite formal Hindi for business meetings."
+    }
+  ]
+}

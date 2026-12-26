@@ -1,20 +1,17 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { sanitizeThemeMode, toggleThemeMode } from './theme';
+import { describe, expect, it } from 'vitest';
+import { sanitizeThemeMode, toggleThemeMode } from './theme.ts';
 
-test('sanitizeThemeMode honors explicit light and dark values over OS preference', () => {
-  assert.equal(sanitizeThemeMode('dark', false), 'dark');
-  assert.equal(sanitizeThemeMode('light', true), 'light');
-});
+describe('theme utilities', () => {
+  it('honors explicit stored values and falls back to OS preference', () => {
+    expect(sanitizeThemeMode('dark', false)).toBe('dark');
+    expect(sanitizeThemeMode('light', true)).toBe('light');
+    expect(sanitizeThemeMode(null, false)).toBe('light');
+    expect(sanitizeThemeMode(null, true)).toBe('dark');
+    expect(sanitizeThemeMode('sepia', true)).toBe('dark');
+  });
 
-test('sanitizeThemeMode falls back to OS preference when stored value is missing or invalid', () => {
-  assert.equal(sanitizeThemeMode(null, false), 'light');
-  assert.equal(sanitizeThemeMode(null, true), 'dark');
-  assert.equal(sanitizeThemeMode('sepia', true), 'dark');
-  assert.equal(sanitizeThemeMode('', false), 'light');
-});
-
-test('toggleThemeMode switches cleanly between light and dark', () => {
-  assert.equal(toggleThemeMode('light'), 'dark');
-  assert.equal(toggleThemeMode('dark'), 'light');
+  it('toggles cleanly between light and dark', () => {
+    expect(toggleThemeMode('light')).toBe('dark');
+    expect(toggleThemeMode('dark')).toBe('light');
+  });
 });

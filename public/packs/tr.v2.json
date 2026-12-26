@@ -1,0 +1,123 @@
+{
+  "langCode": "tr",
+  "version": "2.0.0",
+  "regionLabel": "Türkiye · Istanbul & Ankara",
+  "entries": [
+    {
+      "id": "tr_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "Doktora ihtiyacım var. Lütfen ambulans çağırın.",
+      "pronunciation": "Dok-toh-rah eeh-tee-yah-jum var. Loot-fen ahm-boo-lahns chah-uh-run.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 112 for all emergencies in Türkiye."
+    },
+    {
+      "id": "tr_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "Yer fıstığı ve kuruyemişe ciddi alerjim var. Bu yemekte kuruyemiş var mı?",
+      "pronunciation": "Yehr fus-tuh-uh veh koo-roo-yeh-mee-sheh jeed-dee ah-lehr-jeem var.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Desserts frequently contain pistachios ('Antep fıstığı') or walnuts."
+    },
+    {
+      "id": "tr_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "Lütfen bana yardım edin. Pasaportumu ve cüzdanımı kaybettim.",
+      "pronunciation": "Loot-fen bah-nah yar-dum eh-deen.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Dial 112 or visit the nearest 'Polis Merkezi'."
+    },
+    {
+      "id": "tr_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "Havalimanına giden bir sonraki hızlı tren hangi perondan kalkıyor?",
+      "pronunciation": "Hah-vah-lee-mah-nuh-nah gee-den beer sohn-rah-kee huz-luh tren hahn-gee peh-rohn-dahn?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "'Peron' is platform; Istanbulkart covers metro and tram."
+    },
+    {
+      "id": "tr_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "İki kişilik masa lütfen. Kredi kartı geçiyor mu yoksa sadece nakit mi?",
+      "pronunciation": "Ee-kee kee-shee-leek mah-sah loot-fen.",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Contactless cards are widely accepted in cities."
+    },
+    {
+      "id": "tr_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "Rezervasyonum var. Giriş yapmadan önce bagajımı bırakabilir miyim?",
+      "pronunciation": "Reh-zehr-vahs-yoh-noom var.",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Warm hospitality is standard across hotels."
+    },
+    {
+      "id": "tr_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "Bitirmeden önce sonraki adımları ve sorumluları netleştirebilir miyiz?",
+      "pronunciation": "Bee-teer-meh-den uhn-jeh sohn-rah-kee ah-dum-lah-ruh?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Clear formal Turkish for team alignment."
+    }
+  ]
+}

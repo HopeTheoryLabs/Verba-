@@ -1,0 +1,123 @@
+{
+  "langCode": "id",
+  "version": "2.0.0",
+  "regionLabel": "Indonesia · Jakarta & Bali",
+  "entries": [
+    {
+      "id": "id_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "Saya butuh dokter. Tolong panggil ambulans.",
+      "pronunciation": "SAH-yah BOO-tooh DOK-tehr. TOH-long PAHNG-geel ahm-BOO-lahns.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 112 (national emergency) or 118/119 for ambulance."
+    },
+    {
+      "id": "id_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "Saya alergi berat terhadap kacang tanah dan kacang-kacangan. Apakah makanan ini mengandung kacang?",
+      "pronunciation": "SAH-yah ah-LEHR-gee beh-raht tehr-HAH-dahp KAH-chahng.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Peanut sauce ('bumbu kacang') is widely used in satay and gado-gado."
+    },
+    {
+      "id": "id_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "Tolong bantu saya. Paspor dan dompet saya hilang.",
+      "pronunciation": "TOH-long BAHN-too SAH-yah. PAHS-por dahn DOHM-peht SAH-yah HEE-lahng.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Dial 110 for police assistance."
+    },
+    {
+      "id": "id_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "Kereta ekspres berikutnya ke bandara berangkat dari peron berapa?",
+      "pronunciation": "Keh-REH-tah ehk-sprehs beh-ree-koot-nyah keh bahn-DAH-rah?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "Soekarno-Hatta Airport Rail Link departs from BNI City / Manggarai."
+    },
+    {
+      "id": "id_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "Meja untuk dua orang, tolong. Apakah menerima kartu kredit atau hanya tunai?",
+      "pronunciation": "MEH-jah OON-took DOO-ah OH-rahng, TOH-long.",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "QRIS and cards are common in cities; carry IDR cash for warungs."
+    },
+    {
+      "id": "id_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "Saya sudah memesan kamar. Bolehkah saya menitipkan koper sebelum check-in?",
+      "pronunciation": "SAH-yah SOO-dah meh-meh-sahn KAH-mar.",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Polite tone ('Bolehkah...') is warmly appreciated."
+    },
+    {
+      "id": "id_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "Sebelum kita akhiri, bisakah kita menyepakati langkah selanjutnya dan penanggung jawabnya?",
+      "pronunciation": "Seh-beh-loom KEE-tah ah-KHEE-ree, bee-SAH-kah kee-tah?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Respectful Bahasa Indonesia for business alignment."
+    }
+  ]
+}

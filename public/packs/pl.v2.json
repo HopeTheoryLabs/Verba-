@@ -1,0 +1,123 @@
+{
+  "langCode": "pl",
+  "version": "2.0.0",
+  "regionLabel": "Poland · Warsaw & Kraków",
+  "entries": [
+    {
+      "id": "pl_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "Potrzebuję lekarza. Proszę wezwać karetkę.",
+      "pronunciation": "Poh-tsheh-BOO-yeh leh-KAH-zhah. PROH-sheh VEHZ-vatch kah-REHT-keh.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Dial 112 or 999 for emergency medical services in Poland."
+    },
+    {
+      "id": "pl_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "Mam silną alergię na orzeszki ziemne i orzechy. Czy to danie zawiera orzechy?",
+      "pronunciation": "Mahm SEEL-nohm ah-LEHR-gyeh nah oh-ZHEHSH-kee.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "EU allergen numbering is listed on restaurant menus."
+    },
+    {
+      "id": "pl_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "Proszę o pomoc. Zgubiłem paszport i portfel.",
+      "pronunciation": "PROH-sheh oh POH-mohts.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Dial 112 or 997 for police."
+    },
+    {
+      "id": "pl_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "Z którego peronu odjeżdża następny pociąg na lotnisko?",
+      "pronunciation": "S ktoo-REH-goh peh-ROH-noo ohd-YEHZH-jah?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "'Peron' is platform; 'tor' is track."
+    },
+    {
+      "id": "pl_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "Stolik dla dwóch osób, proszę. Czy akceptują Państwo karty czy tylko gotówkę?",
+      "pronunciation": "STOH-leek dlah dvookh OH-soop, PROH-sheh.",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Contactless cards and BLIK are accepted almost everywhere."
+    },
+    {
+      "id": "pl_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "Mam rezerwację. Czy mogę zostawić bagaż przed zameldowaniem?",
+      "pronunciation": "Mahm reh-zehr-VAHT-syeh.",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Front desk storage is standard at hotels."
+    },
+    {
+      "id": "pl_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "Czy przed zakończeniem możemy ustalić kolejne kroki i osoby odpowiedzialne?",
+      "pronunciation": "Chee pshehd zah-kohn-CHEH-nyem moh-ZHEH-mee?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Polite formal business Polish."
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import React from 'react';
+import { captureClientException } from '../lib/sentryClient';
 import { HOPE_THEORY_BRAND, HtlMonogram } from './BrandMark';
 
 interface Props {
@@ -25,6 +26,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: Error): void {
     console.error('Verba ErrorBoundary caught:', error);
+    captureClientException(error, { boundary: 'root' });
   }
 
   render() {

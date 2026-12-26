@@ -1,0 +1,202 @@
+{
+  "langCode": "ja",
+  "version": "2.0.0",
+  "regionLabel": "Japan · Tokyo, Kyoto & Osaka",
+  "entries": [
+    {
+      "id": "ja_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "医者が必要です。救急車を呼んでください。",
+      "pronunciation": "Isha ga hitsuyou desu. Kyuukyuusha wo yonde kudasai.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "help",
+        "sick"
+      ],
+      "note": "Emergency ambulance number in Japan is 119."
+    },
+    {
+      "id": "ja_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "ピーナッツとナッツ類に重いアレルギーがあります。これはナッツが入っていますか？",
+      "pronunciation": "Piinattsu to nattsurui ni omoi arerugii ga arimasu.",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Show screen clearly to kitchen staff before ordering."
+    },
+    {
+      "id": "ja_med_3",
+      "category": "medical",
+      "english": "Where is the nearest open pharmacy? I need fever or pain medicine.",
+      "translated": "一番近くで開いている薬局はどこですか？解熱剤か痛み止めが必要です。",
+      "pronunciation": "Ichiban chikaku de aite iru yakkyoku wa doko desu ka?",
+      "keywords": [
+        "pharmacy",
+        "medicine",
+        "fever",
+        "pain",
+        "drugstore",
+        "painkiller"
+      ],
+      "note": "Ask for 'yakkyoku' (薬局) for a licensed pharmacist."
+    },
+    {
+      "id": "ja_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "助けてください。パスポートと財布をなくしました。",
+      "pronunciation": "Tasukete kudasai. Pasupooto to saifu wo nakushimashita.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "Visit the nearest 'koban' (police box) or dial 110."
+    },
+    {
+      "id": "ja_emg_2",
+      "category": "emergency",
+      "english": "Where is the nearest police station or embassy?",
+      "translated": "一番近い警察署か交番はどこですか？",
+      "pronunciation": "Ichiban chikai keisatsusho ka kouban wa doko desu ka?",
+      "keywords": [
+        "police",
+        "station",
+        "embassy",
+        "koban",
+        "report"
+      ],
+      "note": "Neighborhood 'koban' assist with lost items and directions."
+    },
+    {
+      "id": "ja_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "次の空港行きの特急電車は何番線から出発しますか？",
+      "pronunciation": "Tsugi no kuukou-yuki no tokkyuu densha wa nanbansen kara shuppatsu shimasu ka?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "Platform numbers end in '-bansen' (番線)."
+    },
+    {
+      "id": "ja_trn_2",
+      "category": "transit",
+      "english": "Where can I buy a train ticket or recharge my transit card?",
+      "translated": "電車の切符はどこで買えますか？ICカードにチャージしたいです。",
+      "pronunciation": "Densha no kippu wa doko de kaemasu ka? IC kaado ni chaaji shitai desu.",
+      "keywords": [
+        "ticket",
+        "train",
+        "recharge",
+        "card",
+        "suica",
+        "pasmo",
+        "buy"
+      ],
+      "note": "IC recharge machines accept cash even during peak hours."
+    },
+    {
+      "id": "ja_trn_3",
+      "category": "transit",
+      "english": "Please take me to this address by taxi.",
+      "translated": "タクシーでこの住所までお願いします。",
+      "pronunciation": "Takushii de kono juusho made onegaishimasu.",
+      "keywords": [
+        "taxi",
+        "address",
+        "driver",
+        "take me",
+        "ride"
+      ],
+      "note": "Rear taxi doors open and close automatically in Japan."
+    },
+    {
+      "id": "ja_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "2名です。クレジットカードは使えますか？それとも現金のみですか？",
+      "pronunciation": "Nimei desu. Kurejitto kaado wa tsukaemasu ka? Soretomo genkin nomi desu ka?",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Tipping is not customary in Japan."
+    },
+    {
+      "id": "ja_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "予約をしています。チェックイン前に荷物を預かっていただけますか？",
+      "pronunciation": "Yoyaku wo shite imasu. Chekku-in mae ni nimotsu wo azukatte itadakemasu ka?",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Hotels are legally required to photocopy foreign passports."
+    },
+    {
+      "id": "ja_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "終了前に、次のステップと担当者について認識を合わせてもよろしいですか？",
+      "pronunciation": "Shuuryou mae ni, tsugi no suteppu to tantousha ni tsuite ninshiki wo awasete mo yoroshii desu ka?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Polite keigo phrasing ideal for client briefings."
+    },
+    {
+      "id": "ja_biz_2",
+      "category": "business",
+      "english": "Do you accept corporate credit cards, and could I get an itemized receipt?",
+      "translated": "クレジットカードは使えますか？明細付きの領収書をいただけますか？",
+      "pronunciation": "Kurejitto kaado wa tsukaemasu ka? Meisai-tsuki no ryoushuusho wo itadakemasu ka?",
+      "keywords": [
+        "receipt",
+        "invoice",
+        "corporate",
+        "card",
+        "expense",
+        "bill"
+      ],
+      "note": "Ask for a 'ryoushuusho' (領収書) for corporate reimbursement."
+    }
+  ]
+}

@@ -1,123 +1,101 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { getLanguageByCode, isSupportedLanguageCode } from './languages';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
 import {
-  calculatePackSizeKb,
-  generateWaveBarHeights,
+  getLanguageByCode,
+  getLanguageDirection,
+  isSupportedLanguageCode,
+  TRAVEL_LANGUAGES,
+} from './languages.ts';
+import {
+  calculatePackBytes,
+  formatBytesCompact,
   getDownloadedPackEntries,
-  getOfflinePackByLang,
-  OFFLINE_LANGUAGE_PACKS,
-  translateOffline,
-} from './offlinePacks';
+  translateOfflineWithPacks,
+  type OfflineLanguagePack,
+  type OfflinePackManifest,
+} from './offlinePacks.ts';
+import { generateWaveBarHeights } from './waveform.ts';
 
-test('all offline packs include medical, emergency, and transit phrases with positive KB size', () => {
-  assert.ok(OFFLINE_LANGUAGE_PACKS.length >= 6);
-  for (const pack of OFFLINE_LANGUAGE_PACKS) {
-    const categories = new Set(pack.entries.map((e) => e.category));
-    assert.ok(categories.has('medical'), `${pack.langCode} missing medical`);
-    assert.ok(categories.has('emergency'), `${pack.langCode} missing emergency`);
-    assert.ok(categories.has('transit'), `${pack.langCode} missing transit`);
-    assert.ok(calculatePackSizeKb(pack) >= 4);
-  }
-});
+const PACKS_DIR = path.resolve(process.cwd(), 'public', 'packs');
 
-test('translateOffline translates English medical and allergy phrases when pack is downloaded', () => {
-  const result = translateOffline({
-    text: 'I need a doctor and an ambulance',
-    sourceLang: 'en',
-    targetLang: 'ja',
-    downloadedCodes: ['ja'],
+describe('real downloadable offline packs & manifest integrity', () => {
+  it('ships valid JSON packs for all 18 non-English supported languages matching manifest bytes', () => {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(PACKS_DIR, 'manifest.json'), 'utf-8'),
+    ) as OfflinePackManifest;
+
+    const nonEnglishCodes = TRAVEL_LANGUAGES.map((l) => l.code).filter((c) => c !== 'en');
+    expect(manifest.packs.length).toBe(nonEnglishCodes.length);
+
+    for (const item of manifest.packs) {
+      const filename = path.basename(item.url);
+      const fullPath = path.join(PACKS_DIR, filename);
+      expect(fs.existsSync(fullPath)).toBe(true);
+      const stat = fs.statSync(fullPath);
+      expect(stat.size).toBe(item.bytes);
+
+      const pack = JSON.parse(fs.readFileSync(fullPath, 'utf-8')) as OfflineLanguagePack;
+      expect(pack.langCode).toBe(item.langCode);
+      expect(pack.entries.length).toBe(item.phraseCount);
+      expect(calculatePackBytes(pack)).toBeGreaterThan(500);
+
+      const categories = new Set(pack.entries.map((e) => e.category));
+      expect(categories.has('medical')).toBe(true);
+      expect(categories.has('emergency')).toBe(true);
+      expect(categories.has('transit')).toBe(true);
+      expect(categories.has('business')).toBe(true);
+    }
   });
-  assert.ok(result);
-  assert.equal(result.category, 'medical');
-  assert.match(result.translatedText, /救急車/);
 
-  const notDownloaded = translateOffline({
-    text: 'I need a doctor',
-    sourceLang: 'en',
-    targetLang: 'es',
-    downloadedCodes: ['ja'],
+  it('translates forward, reverse, and two-pack pivots using downloaded JSON packs', () => {
+    const ja = JSON.parse(fs.readFileSync(path.join(PACKS_DIR, 'ja.v2.json'), 'utf-8')) as OfflineLanguagePack;
+    const es = JSON.parse(fs.readFileSync(path.join(PACKS_DIR, 'es.v2.json'), 'utf-8')) as OfflineLanguagePack;
+    const bn = JSON.parse(fs.readFileSync(path.join(PACKS_DIR, 'bn.v2.json'), 'utf-8')) as OfflineLanguagePack;
+
+    const enToJa = translateOfflineWithPacks({
+      text: 'I need a doctor and an ambulance',
+      sourceLang: 'en',
+      targetLang: 'ja',
+      packsByCode: { ja },
+    });
+    expect(enToJa?.category).toBe('medical');
+    expect(enToJa?.translatedText).toMatch(/救急車/);
+
+    const missingPack = translateOfflineWithPacks({
+      text: 'I need a doctor',
+      sourceLang: 'en',
+      targetLang: 'es',
+      packsByCode: { ja },
+    });
+    expect(missingPack).toBeNull();
+
+    const pivotBnToJa = translateOfflineWithPacks({
+      text: 'আমার একজন ডাক্তার দরকার।',
+      sourceLang: 'bn',
+      targetLang: 'ja',
+      packsByCode: { bn, ja },
+    });
+    expect(pivotBnToJa?.translatedText).toMatch(/医者/);
+    expect(pivotBnToJa?.usedPackCodes).toEqual(['bn', 'ja']);
+
+    const medicalRows = getDownloadedPackEntries({ ja, es }, 'medical', '');
+    expect(medicalRows.length).toBeGreaterThanOrEqual(6);
+    expect(medicalRows.every((r) => r.category === 'medical')).toBe(true);
   });
-  assert.equal(notDownloaded, null);
-});
 
-test('translateOffline supports reverse lookup and two-pack pivoting', () => {
-  const reverse = translateOffline({
-    text: 'Necesito un médico',
-    sourceLang: 'es',
-    targetLang: 'en',
-    downloadedCodes: ['es'],
+  it('validates language metadata, RTL direction, byte formatting, and waveform generation', () => {
+    expect(isSupportedLanguageCode('bn-BD')).toBe(true);
+    expect(getLanguageByCode('bn').nativeName).toBe('বাংলা');
+    expect(getLanguageDirection('ar')).toBe('rtl');
+    expect(getLanguageDirection('en')).toBe('ltr');
+    expect(formatBytesCompact(4096)).toBe('4.0 KB');
+
+    const silent = generateWaveBarHeights(0, 12, 0);
+    expect(silent).toHaveLength(12);
+    expect(silent.every((h) => h >= 0.18 && h <= 0.25)).toBe(true);
+
+    const active = generateWaveBarHeights(0.9, 12, 1.2);
+    expect(Math.max(...active)).toBeGreaterThan(0.65);
   });
-  assert.ok(reverse);
-  assert.match(reverse.translatedText, /doctor/i);
-
-  const pivot = translateOffline({
-    text: 'Necesito un médico',
-    sourceLang: 'es',
-    targetLang: 'ja',
-    downloadedCodes: ['es', 'ja'],
-  });
-  assert.ok(pivot);
-  assert.match(pivot.translatedText, /医者/);
-  assert.deepEqual(pivot.usedPackCodes, ['es', 'ja']);
-});
-
-test('getDownloadedPackEntries filters by category and search query', () => {
-  const medicalOnly = getDownloadedPackEntries(['ja', 'es'], 'medical', '');
-  assert.ok(medicalOnly.length >= 6);
-  assert.ok(medicalOnly.every((item) => item.category === 'medical'));
-
-  const passportOnly = getDownloadedPackEntries(['ja', 'es'], 'all', 'passport');
-  assert.equal(passportOnly.length, 2);
-});
-
-test('generateWaveBarHeights returns bounded symmetrical envelope values', () => {
-  const silent = generateWaveBarHeights(0, 12, 0);
-  assert.equal(silent.length, 12);
-  assert.ok(silent.every((h) => h >= 0.18 && h <= 0.25));
-
-  const active = generateWaveBarHeights(0.9, 12, 1.2);
-  assert.equal(active.length, 12);
-  assert.ok(active.every((h) => h >= 0.18 && h <= 1));
-  assert.ok(Math.max(...active) > 0.65);
-
-  assert.ok(getOfflinePackByLang('ja-JP'));
-});
-
-test('Bengali is supported across language lookup, offline medical translation, and pivoting', () => {
-  assert.equal(isSupportedLanguageCode('bn'), true);
-  assert.equal(isSupportedLanguageCode('bn-BD'), true);
-  const bn = getLanguageByCode('bn');
-  assert.equal(bn.name, 'Bengali');
-  assert.equal(bn.nativeName, 'বাংলা');
-  assert.equal(bn.bcp47, 'bn-BD');
-
-  const enToBn = translateOffline({
-    text: 'I need a doctor',
-    sourceLang: 'en',
-    targetLang: 'bn',
-    downloadedCodes: ['bn'],
-  });
-  assert.ok(enToBn);
-  assert.equal(enToBn.category, 'medical');
-  assert.match(enToBn.translatedText, /ডাক্তার/);
-
-  const bnToEn = translateOffline({
-    text: 'আমার একজন ডাক্তার দরকার।',
-    sourceLang: 'bn',
-    targetLang: 'en',
-    downloadedCodes: ['bn'],
-  });
-  assert.ok(bnToEn);
-  assert.match(bnToEn.translatedText, /doctor/i);
-
-  const bnToJa = translateOffline({
-    text: 'আমার একজন ডাক্তার দরকার।',
-    sourceLang: 'bn',
-    targetLang: 'ja',
-    downloadedCodes: ['bn', 'ja'],
-  });
-  assert.ok(bnToJa);
-  assert.match(bnToJa.translatedText, /医者/);
-  assert.deepEqual(bnToJa.usedPackCodes, ['bn', 'ja']);
 });

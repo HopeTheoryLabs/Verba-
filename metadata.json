@@ -1,6 +1,6 @@
 {
-  "name": "Verba — Live Travel Interpreter",
-  "description": "Real-time speech-to-speech travel interpreter with live dual-language captions, face-to-face mode, live transcription, voice concierge, and synced phrasebook.",
+  "name": "Verba by Hope Theory Labs — Live Voice Interpreter",
+  "description": "Real-time hands-free speech-to-speech interpreter with adaptive pause detection, dual-view split captions, and downloadable offline language packs.",
   "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

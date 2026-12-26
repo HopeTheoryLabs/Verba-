@@ -8,19 +8,19 @@ import { HopeTheoryFooter } from './components/BrandMark';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { InterpreterView } from './components/InterpreterView';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAUpdatePrompt } from './components/PWAUpdatePrompt';
 import { MobileBottomNav, TopBar, type AppTab } from './components/TopBar';
-
-const OfflinePacksView = lazy(() =>
-  import('./components/OfflinePacksView').then((mod) => ({ default: mod.OfflinePacksView })),
-);
+import { useOfflinePacks } from './hooks/useOfflinePacks';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { useTranscriptHistory } from './hooks/useTranscriptHistory';
 import { HAPTICS_STORAGE_KEY } from './utils/haptics';
+import { swapLanguagePair } from './utils/interpreterState';
 import {
-  SEED_CONVERSATION_TURNS,
-  swapLanguagePair,
-  type ConversationTurn,
-} from './utils/interpreterState';
-import type { VoicePreset } from './utils/languages';
-import { OFFLINE_MODE_STORAGE_KEY, OFFLINE_PACK_STORAGE_KEY } from './utils/offlinePacks';
+  sanitizeSupportedLangCode,
+  sanitizeVoicePreset,
+  type VoicePreset,
+} from './utils/languages';
+import { OFFLINE_MODE_STORAGE_KEY } from './utils/offlinePacks';
 import {
   DELAY_PRESET_STORAGE_KEY,
   sanitizeDelayPreset,
@@ -34,54 +34,60 @@ import {
   type ThemeMode,
 } from './utils/theme';
 
+const OfflinePacksView = lazy(() =>
+  import('./components/OfflinePacksView').then((mod) => ({ default: mod.OfflinePacksView })),
+);
+
 const SOURCE_LANG_KEY = 'verba_source_lang';
 const TARGET_LANG_KEY = 'verba_target_lang';
 const VOICE_PRESET_KEY = 'verba_voice_preset';
 
-function readLocalJson<T>(key: string, fallback: T): T {
+function readLocalBoolean(key: string, fallback: boolean): boolean {
   try {
     const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+    return fallback;
   } catch {
     return fallback;
   }
 }
 
-function readLocalString(key: string, fallback: string): string {
+function readLocalString(key: string): string | null {
   try {
-    return window.localStorage.getItem(key) || fallback;
+    return window.localStorage.getItem(key);
   } catch {
-    return fallback;
+    return null;
   }
 }
 
 function VerbaApp() {
   const [activeTab, setActiveTab] = useState<AppTab>('interpret');
-  const [sourceLang, setSourceLang] = useState(() => readLocalString(SOURCE_LANG_KEY, 'en'));
-  const [targetLang, setTargetLang] = useState(() => readLocalString(TARGET_LANG_KEY, 'ja'));
-  const [voicePreset, setVoicePreset] = useState<VoicePreset>(
-    () => readLocalString(VOICE_PRESET_KEY, 'mirror') as VoicePreset,
+  const [sourceLang, setSourceLang] = useState(() =>
+    sanitizeSupportedLangCode(readLocalString(SOURCE_LANG_KEY), 'en'),
+  );
+  const [targetLang, setTargetLang] = useState(() =>
+    sanitizeSupportedLangCode(readLocalString(TARGET_LANG_KEY), 'ja'),
+  );
+  const [voicePreset, setVoicePreset] = useState<VoicePreset>(() =>
+    sanitizeVoicePreset(readLocalString(VOICE_PRESET_KEY)),
   );
   const [delayPreset, setDelayPreset] = useState<TranslationDelayPreset>(() =>
-    sanitizeDelayPreset(readLocalString(DELAY_PRESET_STORAGE_KEY, 'natural')),
+    sanitizeDelayPreset(readLocalString(DELAY_PRESET_STORAGE_KEY)),
   );
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() =>
-    readLocalJson<boolean>(HAPTICS_STORAGE_KEY, true),
+    readLocalBoolean(HAPTICS_STORAGE_KEY, true),
   );
   const [theme, setTheme] = useState<ThemeMode>(() => readInitialTheme());
   const [faceToFace, setFaceToFace] = useState(false);
-  const [turns, setTurns] = useState<ConversationTurn[]>(SEED_CONVERSATION_TURNS);
-
-  const [downloadedCodes, setDownloadedCodes] = useState<string[]>(() =>
-    readLocalJson<string[]>(OFFLINE_PACK_STORAGE_KEY, []),
-  );
   const [offlineMode, setOfflineMode] = useState<boolean>(() =>
-    readLocalJson<boolean>(OFFLINE_MODE_STORAGE_KEY, false),
+    readLocalBoolean(OFFLINE_MODE_STORAGE_KEY, false),
   );
-  const [deviceOnline, setDeviceOnline] = useState<boolean>(() =>
-    typeof navigator !== 'undefined' ? navigator.onLine : true,
-  );
+  const [isLiveSessionActive, setIsLiveSessionActive] = useState(false);
+
+  const deviceOnline = useOnlineStatus();
+  const offlinePacks = useOfflinePacks();
+  const history = useTranscriptHistory();
 
   useEffect(() => {
     try {
@@ -89,19 +95,11 @@ function VerbaApp() {
       window.localStorage.setItem(TARGET_LANG_KEY, targetLang);
       window.localStorage.setItem(VOICE_PRESET_KEY, voicePreset);
       window.localStorage.setItem(DELAY_PRESET_STORAGE_KEY, delayPreset);
-      window.localStorage.setItem(HAPTICS_STORAGE_KEY, JSON.stringify(hapticsEnabled));
+      window.localStorage.setItem(HAPTICS_STORAGE_KEY, String(hapticsEnabled));
     } catch {
       // Ignore storage errors
     }
   }, [sourceLang, targetLang, voicePreset, delayPreset, hapticsEnabled]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(OFFLINE_PACK_STORAGE_KEY, JSON.stringify(downloadedCodes));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [downloadedCodes]);
 
   useEffect(() => {
     applyThemeToDocument(theme);
@@ -114,22 +112,11 @@ function VerbaApp() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(OFFLINE_MODE_STORAGE_KEY, JSON.stringify(offlineMode));
+      window.localStorage.setItem(OFFLINE_MODE_STORAGE_KEY, String(offlineMode));
     } catch {
       // Ignore storage errors
     }
   }, [offlineMode]);
-
-  useEffect(() => {
-    const handleOnline = () => setDeviceOnline(true);
-    const handleOffline = () => setDeviceOnline(false);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
 
   const handleSwapLanguages = () => {
     const [nextSource, nextTarget] = swapLanguagePair(sourceLang, targetLang);
@@ -139,16 +126,31 @@ function VerbaApp() {
 
   return (
     <div className="min-h-screen bg-[#f7f8fa] dark:bg-[#070c16] text-[#0b1220] dark:text-slate-100 flex flex-col transition-colors">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[#c59633] focus:text-[#0b1220] focus:font-semibold focus:text-sm focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       <TopBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        downloadedCount={downloadedCodes.length}
+        downloadedCount={offlinePacks.downloadedCodes.length}
+        isLiveActive={isLiveSessionActive}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => toggleThemeMode(prev))}
       />
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-6 pb-20 md:pb-10">
-        {activeTab === 'interpret' && (
+      <PWAUpdatePrompt isLiveSessionActive={isLiveSessionActive} />
+
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-6 pb-20 md:pb-10 focus:outline-none"
+      >
+        {/* Keep InterpreterView mounted across tab switches so live voice calls are never dropped */}
+        <div className={activeTab === 'interpret' ? '' : 'hidden'} aria-hidden={activeTab !== 'interpret'}>
           <InterpreterView
             sourceLang={sourceLang}
             targetLang={targetLang}
@@ -158,8 +160,10 @@ function VerbaApp() {
             faceToFace={faceToFace}
             offlineMode={offlineMode}
             deviceOnline={deviceOnline}
-            downloadedCodes={downloadedCodes}
-            turns={turns}
+            ephemeralMode={history.ephemeralMode}
+            canUndoClear={history.canUndoClear}
+            installedPacks={offlinePacks.installedPacks}
+            turns={history.turns}
             onChangeSourceLang={setSourceLang}
             onChangeTargetLang={setTargetLang}
             onSwapLanguages={handleSwapLanguages}
@@ -168,10 +172,16 @@ function VerbaApp() {
             onToggleHaptics={() => setHapticsEnabled((prev) => !prev)}
             onToggleFaceToFace={() => setFaceToFace((prev) => !prev)}
             onToggleOfflineMode={() => setOfflineMode((prev) => !prev)}
+            onToggleEphemeralMode={history.toggleEphemeralMode}
             onOpenOfflinePacks={() => setActiveTab('offline')}
-            onUpdateTurns={setTurns}
+            onUpdateTurns={history.setTurns}
+            onExportTurns={(fmt) => history.exportTurns(sourceLang, targetLang, fmt)}
+            onClearTurns={history.clearTurnsWithUndo}
+            onUndoClear={history.undoClear}
+            onDismissUndo={history.dismissUndo}
+            onLiveActiveChange={setIsLiveSessionActive}
           />
-        )}
+        </div>
 
         {activeTab === 'offline' && (
           <Suspense
@@ -187,22 +197,24 @@ function VerbaApp() {
             <OfflinePacksView
               offlineMode={offlineMode}
               deviceOnline={deviceOnline}
-              downloadedCodes={downloadedCodes}
+              manifestPacks={offlinePacks.manifestPacks}
+              installedPacks={offlinePacks.installedPacks}
+              downloadProgress={offlinePacks.downloadProgress}
+              storageSummary={offlinePacks.storageSummary}
+              loadingManifest={offlinePacks.loadingManifest}
+              packError={offlinePacks.packError}
               voicePreset={voicePreset}
               onToggleOfflineMode={() => setOfflineMode((prev) => !prev)}
-              onDownloadPack={(code) => {
-                setDownloadedCodes((prev) => (prev.includes(code) ? prev : [...prev, code]));
-              }}
-              onRemovePack={(code) => {
-                setDownloadedCodes((prev) => prev.filter((c) => c !== code));
-              }}
+              onDownloadPack={offlinePacks.installPack}
+              onRemovePack={offlinePacks.uninstallPack}
+              onClearPackError={offlinePacks.clearPackError}
               onUseOfflinePhrase={({ targetLang: packTarget, english, translated, note }) => {
                 setSourceLang('en');
                 setTargetLang(packTarget);
-                setTurns((prev) => [
+                history.setTurns((prev) => [
                   ...prev,
                   {
-                    id: `turn_${Date.now()}`,
+                    id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
                     speaker: 'a',
                     sourceLang: 'en',
                     targetLang: packTarget,
@@ -226,11 +238,15 @@ function VerbaApp() {
       <HopeTheoryFooter />
 
       <OfflineIndicator
-        downloadedCount={downloadedCodes.length}
+        downloadedCount={offlinePacks.downloadedCodes.length}
         onOpenOfflinePacks={() => setActiveTab('offline')}
       />
 
-      <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+      <MobileBottomNav
+        activeTab={activeTab}
+        isLiveActive={isLiveSessionActive}
+        onSelectTab={setActiveTab}
+      />
     </div>
   );
 }

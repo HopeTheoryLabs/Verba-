@@ -1,4 +1,5 @@
-import type { VoicePreset } from './languages';
+import { getLanguageByCode } from './languages.ts';
+import type { OfflineLanguagePack } from './offlinePacks.ts';
 
 export type SpeakerSide = 'a' | 'b';
 
@@ -8,7 +9,7 @@ export type PhraseCategory =
   | 'transit'
   | 'hotel'
   | 'emergency'
-  | 'custom';
+  | 'business';
 
 export interface ConversationTurn {
   id: string;
@@ -22,165 +23,16 @@ export interface ConversationTurn {
   culturalNote?: string;
 }
 
-export interface SavedPhraseItem {
+export interface OneTapPhraseItem {
   id: string;
   sourceLang: string;
   targetLang: string;
   sourceText: string;
-  translatedText: string;
-  category: PhraseCategory;
-  culturalNote: string;
-  isSeed?: boolean;
-  createdAtMs?: number;
-}
-
-export interface SavedSessionItem {
-  id: string;
-  sourceLang: string;
-  targetLang: string;
-  title: string;
-  previewText: string;
-  turnCount: number;
-  status: 'active' | 'archived';
-  createdAtMs?: number;
-}
-
-export interface CulturalAnalysis {
-  summary: string;
-  etiquetteTips: string[];
-  recommendedPhrase: string;
-  pronunciationGuide: string;
-  watchOuts: string[];
-}
-
-export const BLUEPRINT_LIMITS = {
-  idPattern: /^[a-zA-Z0-9_-]{1,128}$/,
-  langPattern: /^[a-z]{2}(-[A-Z]{2})?$/,
-  phraseSourceMax: 500,
-  phraseTranslatedMax: 800,
-  culturalNoteMax: 600,
-  sessionTitleMax: 120,
-  sessionPreviewMax: 300,
-  turnSourceMax: 1000,
-  turnTranslatedMax: 1500,
-  validCategories: ['essentials', 'dining', 'transit', 'hotel', 'emergency', 'custom'] as const,
-  validVoices: ['mirror', 'Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir'] as const,
-};
-
-export function truncateText(input: string, maxLength: number): string {
-  const cleaned = input.trim();
-  if (cleaned.length <= maxLength) return cleaned;
-  return cleaned.slice(0, maxLength).trimEnd();
-}
-
-export function sanitizeId(raw: string): string {
-  const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
-  return cleaned.length > 0 ? cleaned : `id_${Date.now()}`;
-}
-
-export function sanitizeLangCode(code: string, fallback = 'en'): string {
-  const trimmed = code.trim();
-  if (BLUEPRINT_LIMITS.langPattern.test(trimmed)) return trimmed;
-  const base = trimmed.toLowerCase().slice(0, 2);
-  return BLUEPRINT_LIMITS.langPattern.test(base) ? base : fallback;
-}
-
-export function sanitizePhrasePayload(input: {
-  ownerId: string;
-  sourceLang: string;
-  targetLang: string;
-  sourceText: string;
+  /** Empty when pair has no local pack yet (will live-translate on tap when online). */
   translatedText: string;
   category: PhraseCategory;
   culturalNote?: string;
-}) {
-  const sourceText = truncateText(input.sourceText, BLUEPRINT_LIMITS.phraseSourceMax);
-  const translatedText = truncateText(input.translatedText, BLUEPRINT_LIMITS.phraseTranslatedMax);
-  if (!sourceText || !translatedText) {
-    throw new Error('Both source text and translated text are required.');
-  }
-  const category: PhraseCategory = (BLUEPRINT_LIMITS.validCategories as readonly string[]).includes(
-    input.category,
-  )
-    ? input.category
-    : 'custom';
-
-  return {
-    ownerId: sanitizeId(input.ownerId),
-    sourceLang: sanitizeLangCode(input.sourceLang, 'en'),
-    targetLang: sanitizeLangCode(input.targetLang, 'ja'),
-    sourceText,
-    translatedText,
-    category,
-    culturalNote: truncateText(input.culturalNote ?? '', BLUEPRINT_LIMITS.culturalNoteMax),
-  };
-}
-
-export function sanitizeProfilePayload(input: {
-  ownerId: string;
-  defaultSourceLang: string;
-  defaultTargetLang: string;
-  voicePreset: VoicePreset;
-  faceToFaceDefault: boolean;
-}) {
-  const voicePreset: VoicePreset = (BLUEPRINT_LIMITS.validVoices as readonly string[]).includes(
-    input.voicePreset,
-  )
-    ? input.voicePreset
-    : 'mirror';
-
-  return {
-    ownerId: sanitizeId(input.ownerId),
-    defaultSourceLang: sanitizeLangCode(input.defaultSourceLang, 'en'),
-    defaultTargetLang: sanitizeLangCode(input.defaultTargetLang, 'ja'),
-    voicePreset,
-    faceToFaceDefault: Boolean(input.faceToFaceDefault),
-  };
-}
-
-export function sanitizeSessionPayload(input: {
-  ownerId: string;
-  sourceLang: string;
-  targetLang: string;
-  title: string;
-  previewText: string;
-  turnCount: number;
-}) {
-  const title = truncateText(input.title, BLUEPRINT_LIMITS.sessionTitleMax) || 'Travel conversation';
-  return {
-    ownerId: sanitizeId(input.ownerId),
-    sourceLang: sanitizeLangCode(input.sourceLang, 'en'),
-    targetLang: sanitizeLangCode(input.targetLang, 'ja'),
-    title,
-    previewText: truncateText(input.previewText, BLUEPRINT_LIMITS.sessionPreviewMax),
-    turnCount: Math.max(0, Math.min(500, Math.floor(input.turnCount))),
-    status: 'active' as const,
-  };
-}
-
-export function sanitizeTurnPayload(input: {
-  sessionId: string;
-  ownerId: string;
-  speaker: SpeakerSide;
-  sourceLang: string;
-  targetLang: string;
-  sourceText: string;
-  translatedText: string;
-}) {
-  const sourceText = truncateText(input.sourceText, BLUEPRINT_LIMITS.turnSourceMax);
-  const translatedText = truncateText(input.translatedText, BLUEPRINT_LIMITS.turnTranslatedMax);
-  if (!sourceText || !translatedText) {
-    throw new Error('Turn requires non-empty source and translated text.');
-  }
-  return {
-    sessionId: sanitizeId(input.sessionId),
-    ownerId: sanitizeId(input.ownerId),
-    speaker: input.speaker === 'b' ? ('b' as const) : ('a' as const),
-    sourceLang: sanitizeLangCode(input.sourceLang, 'en'),
-    targetLang: sanitizeLangCode(input.targetLang, 'ja'),
-    sourceText,
-    translatedText,
-  };
+  requiresLiveTranslation?: boolean;
 }
 
 export function swapLanguagePair(langA: string, langB: string): [string, string] {
@@ -242,105 +94,208 @@ export function finalizeLiveDraftTurns(turns: ConversationTurn[]): ConversationT
     .filter((turn) => turn.sourceText.trim().length > 0 || turn.translatedText.trim().length > 0);
 }
 
-export function filterPhrases(
-  phrases: SavedPhraseItem[],
-  category: PhraseCategory | 'all',
-  searchQuery: string,
-): SavedPhraseItem[] {
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  return phrases.filter((item) => {
-    const matchesCategory = category === 'all' || item.category === category;
-    if (!matchesCategory) return false;
-    if (!normalizedQuery) return true;
-    return (
-      item.sourceText.toLowerCase().includes(normalizedQuery) ||
-      item.translatedText.toLowerCase().includes(normalizedQuery) ||
-      item.culturalNote.toLowerCase().includes(normalizedQuery)
-    );
-  });
+const UNIVERSAL_STARTER_PROMPTS: Array<{
+  id: string;
+  category: PhraseCategory;
+  english: string;
+}> = [
+  {
+    id: 'starter_agenda',
+    category: 'business',
+    english: 'Could we align on the next steps and action owners before we wrap up?',
+  },
+  {
+    id: 'starter_platform',
+    category: 'transit',
+    english: 'Which platform does the next express train to the airport depart from?',
+  },
+  {
+    id: 'starter_allergy',
+    category: 'emergency',
+    english: 'I have a severe peanut and nut allergy. Does this contain nuts?',
+  },
+  {
+    id: 'starter_checkin',
+    category: 'hotel',
+    english: 'I have a reservation. Could I leave my luggage before check-in?',
+  },
+  {
+    id: 'starter_receipt',
+    category: 'dining',
+    english: 'A table for two, please. Do you accept credit cards or cash only?',
+  },
+  {
+    id: 'starter_pharmacy',
+    category: 'emergency',
+    english: 'Where is the nearest open pharmacy? I need fever or pain medicine.',
+  },
+];
+
+/**
+ * Builds dynamic One-Tap Phrases tailored to the currently selected `(sourceLang, targetLang)` pair.
+ * Pulls instant pre-translated entries from downloaded packs when available; otherwise provides
+ * one-tap live-translation starters for the active pair (never showing Japanese when Spanish is selected).
+ */
+export function buildOneTapPhrasesForPair(
+  sourceLang: string,
+  targetLang: string,
+  packsByCode: Record<string, OfflineLanguagePack>,
+): OneTapPhraseItem[] {
+  const src = sourceLang.toLowerCase();
+  const tgt = targetLang.toLowerCase();
+
+  // Case 1: English -> target with downloaded pack
+  if (src === 'en' && packsByCode[tgt]) {
+    return packsByCode[tgt].entries.slice(0, 6).map((entry) => ({
+      id: `pack_${entry.id}`,
+      sourceLang: 'en',
+      targetLang: tgt,
+      sourceText: entry.english,
+      translatedText: entry.translated,
+      category: entry.category === 'medical' ? 'emergency' : entry.category,
+      culturalNote: [entry.pronunciation, entry.note].filter(Boolean).join(' · ') || undefined,
+    }));
+  }
+
+  // Case 2: source with downloaded pack -> English
+  if (tgt === 'en' && packsByCode[src]) {
+    return packsByCode[src].entries.slice(0, 6).map((entry) => ({
+      id: `pack_rev_${entry.id}`,
+      sourceLang: src,
+      targetLang: 'en',
+      sourceText: entry.translated,
+      translatedText: entry.english,
+      category: entry.category === 'medical' ? 'emergency' : entry.category,
+      culturalNote: entry.note || undefined,
+    }));
+  }
+
+  // Case 3: Pivot between two downloaded non-English packs
+  if (packsByCode[src] && packsByCode[tgt]) {
+    const pivoted: OneTapPhraseItem[] = [];
+    for (const sEntry of packsByCode[src].entries) {
+      const tEntry = packsByCode[tgt].entries.find((e) => e.english === sEntry.english);
+      if (tEntry) {
+        pivoted.push({
+          id: `pivot_${sEntry.id}_${tEntry.id}`,
+          sourceLang: src,
+          targetLang: tgt,
+          sourceText: sEntry.translated,
+          translatedText: tEntry.translated,
+          category: tEntry.category === 'medical' ? 'emergency' : tEntry.category,
+          culturalNote: [tEntry.pronunciation, tEntry.note].filter(Boolean).join(' · ') || undefined,
+        });
+      }
+      if (pivoted.length >= 6) break;
+    }
+    if (pivoted.length > 0) return pivoted;
+  }
+
+  // Fallback: language-aware greeting + universal starters that live-translate on tap
+  const srcInfo = getLanguageByCode(src);
+  const tgtInfo = getLanguageByCode(tgt);
+  const items: OneTapPhraseItem[] = [
+    {
+      id: `greeting_${src}_${tgt}`,
+      sourceLang: src,
+      targetLang: tgt,
+      sourceText: srcInfo.sampleGreeting,
+      translatedText: tgtInfo.sampleGreeting,
+      category: 'essentials',
+      culturalNote: `${srcInfo.name} → ${tgtInfo.name} polite opener`,
+    },
+  ];
+
+  for (const starter of UNIVERSAL_STARTER_PROMPTS.slice(0, 5)) {
+    items.push({
+      id: `${starter.id}_${src}_${tgt}`,
+      sourceLang: 'en',
+      targetLang: tgt,
+      sourceText: starter.english,
+      translatedText: '',
+      category: starter.category,
+      requiresLiveTranslation: true,
+    });
+  }
+  return items;
 }
 
-export const SEED_CONVERSATION_TURNS: ConversationTurn[] = [
-  {
-    id: 'seed_turn_1',
-    speaker: 'a',
-    sourceLang: 'en',
-    targetLang: 'ja',
-    sourceText: 'Thank you for meeting today. Could we review the rollout timeline before lunch?',
-    translatedText: '本日はお時間をいただきありがとうございます。昼食前に展開スケジュールを確認できますか？',
-    timestamp: '10:12',
-    culturalNote: 'Using polite business Japanese ("honjitsu wa o-jikan wo itadaki...") sets a respectful executive tone.',
-  },
-  {
-    id: 'seed_turn_2',
-    speaker: 'b',
-    sourceLang: 'ja',
-    targetLang: 'en',
-    sourceText: 'はい、もちろんです。まず主なマイルストーンから確認しましょう。',
-    translatedText: 'Yes, of course. Let’s start by walking through the key milestones.',
-    timestamp: '10:12',
-  },
-];
+/**
+ * Optional on-demand sample conversation tailored to the selected language pair
+ * (never auto-injected on first visit).
+ */
+export function createSampleConversation(
+  sourceLang: string,
+  targetLang: string,
+): ConversationTurn[] {
+  const src = getLanguageByCode(sourceLang);
+  const tgt = getLanguageByCode(targetLang);
+  const time = new Date().toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
 
-export const ESSENTIAL_TRAVEL_PHRASES: SavedPhraseItem[] = [
-  {
-    id: 'seed_phrase_agenda',
-    sourceLang: 'en',
-    targetLang: 'ja',
-    sourceText: 'Could we align on the next steps and action owners before we wrap up?',
-    translatedText: '終了前に、次のステップと担当者について認識を合わせてもよろしいですか？',
-    category: 'essentials',
-    culturalNote: 'Clear closing recap phrasing works well across partner and client briefings.',
-    isSeed: true,
-  },
-  {
-    id: 'seed_phrase_platform',
-    sourceLang: 'en',
-    targetLang: 'ja',
-    sourceText: 'Which platform does the next express train to the airport depart from?',
-    translatedText: '次の空港行きの特急電車は何番線から出発しますか？',
-    category: 'transit',
-    culturalNote: 'Platform numbers are followed by "bansen" (番線).',
-    isSeed: true,
-  },
-  {
-    id: 'seed_phrase_allergy',
-    sourceLang: 'en',
-    targetLang: 'ja',
-    sourceText: 'I have a severe peanut and tree nut allergy. Does this dish contain any nuts?',
-    translatedText: 'ピーナッツとナッツ類に重いアレルギーがあります。この料理にナッツは入っていますか？',
-    category: 'emergency',
-    culturalNote: 'Show this caption directly to kitchen staff during client dinners to verify sauces and oils.',
-    isSeed: true,
-  },
-  {
-    id: 'seed_phrase_checkin',
-    sourceLang: 'en',
-    targetLang: 'ja',
-    sourceText: 'I have a reservation under my name. Could I leave my luggage before check-in?',
-    translatedText: '予約をしています。チェックイン前に荷物を預かっていただけますか？',
-    category: 'hotel',
-    culturalNote: 'Most business hotels gladly store luggage ahead of afternoon meetings.',
-    isSeed: true,
-  },
-  {
-    id: 'seed_phrase_receipt',
-    sourceLang: 'en',
-    targetLang: 'ja',
-    sourceText: 'Do you accept corporate credit cards, and could I get an itemized receipt?',
-    translatedText: 'クレジットカードは使えますか？明細付きの領収書をいただけますか？',
-    category: 'dining',
-    culturalNote: 'Ask for a "ryoushuusho" (領収書) for corporate expense reporting.',
-    isSeed: true,
-  },
-  {
-    id: 'seed_phrase_pharmacy',
-    sourceLang: 'en',
-    targetLang: 'ja',
-    sourceText: 'Where is the nearest open pharmacy or medical clinic?',
-    translatedText: '一番近くで開いている薬局や病院はどこですか？',
-    category: 'emergency',
-    culturalNote: 'Specify whether you need a drugstore ("yakkyoku") or a doctor ("byouin").',
-    isSeed: true,
-  },
-];
+  return [
+    {
+      id: `sample_1_${Date.now()}`,
+      speaker: 'a',
+      sourceLang: src.code,
+      targetLang: tgt.code,
+      sourceText: src.sampleGreeting,
+      translatedText: tgt.sampleGreeting,
+      timestamp: time,
+      culturalNote: `Sample ${src.name} → ${tgt.name} exchange (tap Clear anytime).`,
+    },
+  ];
+}
+
+export function formatTranscriptExport(
+  turns: ConversationTurn[],
+  format: 'txt' | 'md' | 'json',
+): { content: string; mimeType: string; extension: string } {
+  if (format === 'json') {
+    return {
+      content: JSON.stringify(
+        {
+          exportedAt: new Date().toISOString(),
+          service: 'Verba by Hope Theory Labs',
+          turnCount: turns.length,
+          turns: turns.map(({ isLiveDraft: _ignored, ...rest }) => rest),
+        },
+        null,
+        2,
+      ),
+      mimeType: 'application/json;charset=utf-8',
+      extension: 'json',
+    };
+  }
+
+  if (format === 'md') {
+    const header = `# Verba Conversation Transcript\n\n_Exported ${new Date().toLocaleString()}_\n\n`;
+    const body = turns
+      .map((t) => {
+        const from = getLanguageByCode(t.sourceLang).name;
+        const to = getLanguageByCode(t.targetLang).name;
+        const note = t.culturalNote ? `\n> ${t.culturalNote}` : '';
+        return `### [${t.timestamp}] ${from} → ${to}\n\n- **Original:** ${t.sourceText}\n- **Translation:** ${t.translatedText}${note}\n`;
+      })
+      .join('\n');
+    return {
+      content: header + body,
+      mimeType: 'text/markdown;charset=utf-8',
+      extension: 'md',
+    };
+  }
+
+  const lines = turns.map((t) => {
+    const from = getLanguageByCode(t.sourceLang).name;
+    const to = getLanguageByCode(t.targetLang).name;
+    return `[${t.timestamp}] ${from} → ${to}\n${t.sourceText}\n${t.translatedText}\n`;
+  });
+  return {
+    content: lines.join('\n'),
+    mimeType: 'text/plain;charset=utf-8',
+    extension: 'txt',
+  };
+}

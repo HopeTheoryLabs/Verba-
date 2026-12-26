@@ -5,6 +5,7 @@ export interface TravelLanguage {
   nativeName: string;
   regionHint: string;
   sampleGreeting: string;
+  rtl?: boolean;
 }
 
 export type VoicePreset = 'mirror' | 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
@@ -24,8 +25,17 @@ export const VOICE_OPTIONS: VoiceOption[] = [
   { id: 'Fenrir', label: 'Fenrir', detail: 'Steady, articulated tone' },
 ];
 
+const DEFAULT_LANGUAGE: TravelLanguage = {
+  code: 'en',
+  bcp47: 'en-US',
+  name: 'English',
+  nativeName: 'English',
+  regionHint: 'Global',
+  sampleGreeting: 'Excuse me, could you help me?',
+};
+
 export const TRAVEL_LANGUAGES: TravelLanguage[] = [
-  { code: 'en', bcp47: 'en-US', name: 'English', nativeName: 'English', regionHint: 'Global', sampleGreeting: 'Excuse me, could you help me?' },
+  DEFAULT_LANGUAGE,
   { code: 'ja', bcp47: 'ja-JP', name: 'Japanese', nativeName: '日本語', regionHint: 'Japan', sampleGreeting: 'すみません、助けていただけますか？' },
   { code: 'es', bcp47: 'es-ES', name: 'Spanish', nativeName: 'Español', regionHint: 'Spain & LatAm', sampleGreeting: 'Disculpe, ¿podría ayudarme?' },
   { code: 'fr', bcp47: 'fr-FR', name: 'French', nativeName: 'Français', regionHint: 'France & Canada', sampleGreeting: 'Excusez-moi, pourriez-vous m’aider ?' },
@@ -34,7 +44,7 @@ export const TRAVEL_LANGUAGES: TravelLanguage[] = [
   { code: 'de', bcp47: 'de-DE', name: 'German', nativeName: 'Deutsch', regionHint: 'DACH', sampleGreeting: 'Entschuldigung, könnten Sie mir helfen?' },
   { code: 'it', bcp47: 'it-IT', name: 'Italian', nativeName: 'Italiano', regionHint: 'Italy', sampleGreeting: 'Mi scusi, potrebbe aiutarmi?' },
   { code: 'pt', bcp47: 'pt-BR', name: 'Portuguese', nativeName: 'Português', regionHint: 'Brazil & Portugal', sampleGreeting: 'Com licença, pode me ajudar?' },
-  { code: 'ar', bcp47: 'ar-SA', name: 'Arabic', nativeName: 'العربية', regionHint: 'MENA', sampleGreeting: 'عذرًا، هل يمكنك مساعدتي؟' },
+  { code: 'ar', bcp47: 'ar-SA', name: 'Arabic', nativeName: 'العربية', regionHint: 'MENA', sampleGreeting: 'عذرًا، هل يمكنك مساعدتي؟', rtl: true },
   { code: 'hi', bcp47: 'hi-IN', name: 'Hindi', nativeName: 'हिन्दी', regionHint: 'India', sampleGreeting: 'माफ़ कीजिए, क्या आप मेरी मदद कर सकते हैं?' },
   { code: 'bn', bcp47: 'bn-BD', name: 'Bengali', nativeName: 'বাংলা', regionHint: 'Bangladesh & West Bengal', sampleGreeting: 'মাফ করবেন, আপনি কি আমাকে একটু সাহায্য করতে পারেন?' },
   { code: 'th', bcp47: 'th-TH', name: 'Thai', nativeName: 'ไทย', regionHint: 'Thailand', sampleGreeting: 'ขอโทษครับ ช่วยผมหน่อยได้ไหมครับ' },
@@ -47,14 +57,30 @@ export const TRAVEL_LANGUAGES: TravelLanguage[] = [
 ];
 
 export function getLanguageByCode(code: string): TravelLanguage {
-  const normalized = code.trim().toLowerCase().split('-')[0];
+  const normalized = (code.trim().toLowerCase().split('-')[0] ?? '');
   return (
-    TRAVEL_LANGUAGES.find((lang) => lang.code === normalized) ??
-    TRAVEL_LANGUAGES[0]
+    TRAVEL_LANGUAGES.find((lang) => lang.code === normalized) ?? DEFAULT_LANGUAGE
   );
 }
 
 export function isSupportedLanguageCode(code: string): boolean {
-  const normalized = code.trim().toLowerCase().split('-')[0];
+  const normalized = (code.trim().toLowerCase().split('-')[0] ?? '');
   return TRAVEL_LANGUAGES.some((lang) => lang.code === normalized);
+}
+
+export function sanitizeVoicePreset(raw: string | null | undefined): VoicePreset {
+  if (raw && VOICE_OPTIONS.some((v) => v.id === raw)) {
+    return raw as VoicePreset;
+  }
+  return 'mirror';
+}
+
+export function sanitizeSupportedLangCode(raw: string | null | undefined, fallback: string): string {
+  if (!raw) return fallback;
+  const normalized = (raw.trim().toLowerCase().split('-')[0] ?? '');
+  return isSupportedLanguageCode(normalized) ? normalized : fallback;
+}
+
+export function getLanguageDirection(code: string): 'rtl' | 'ltr' {
+  return getLanguageByCode(code).rtl ? 'rtl' : 'ltr';
 }

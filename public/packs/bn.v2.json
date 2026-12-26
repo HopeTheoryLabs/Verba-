@@ -1,0 +1,139 @@
+{
+  "langCode": "bn",
+  "version": "2.0.0",
+  "regionLabel": "Bangladesh (Dhaka & Chittagong) · West Bengal (Kolkata)",
+  "entries": [
+    {
+      "id": "bn_med_1",
+      "category": "medical",
+      "english": "I need a doctor. Please call an ambulance.",
+      "translated": "আমার একজন ডাক্তার দরকার। দয়া করে অ্যাম্বুলেন্স ডাকুন।",
+      "pronunciation": "Aamar ekjon daktar dorkar. Doya kore ambulance dakun.",
+      "keywords": [
+        "doctor",
+        "ambulance",
+        "hospital",
+        "medical",
+        "sick",
+        "help"
+      ],
+      "note": "Emergency number is 999 in Bangladesh and 112 in India."
+    },
+    {
+      "id": "bn_med_2",
+      "category": "medical",
+      "english": "I have a severe peanut and nut allergy. Does this contain nuts?",
+      "translated": "আমার চিনাবাদাম ও বাদামে তীব্র অ্যালার্জি আছে। এই খাবারে কি বাদাম আছে?",
+      "pronunciation": "Aamar chinabadam o badame tibro allergy ache. Ei khabare ki badam ache?",
+      "keywords": [
+        "allergy",
+        "allergic",
+        "peanut",
+        "peanuts",
+        "nut",
+        "nuts",
+        "epipen"
+      ],
+      "note": "Cashew and almond pastes are common in rich curries and sweets."
+    },
+    {
+      "id": "bn_med_3",
+      "category": "medical",
+      "english": "Where is the nearest open pharmacy? I need fever or pain medicine.",
+      "translated": "সবচেয়ে কাছের ফার্মেসি কোথায়? আমার জ্বর ও ব্যথার ওষুধ দরকার।",
+      "pronunciation": "Shobcheye kacher pharmacy kothay? Aamar jor o byathar oshudh dorkar.",
+      "keywords": [
+        "pharmacy",
+        "medicine",
+        "fever",
+        "pain",
+        "drugstore",
+        "chemist"
+      ],
+      "note": "Ask for 'pharmacy' or 'oshudher dokan'."
+    },
+    {
+      "id": "bn_emg_1",
+      "category": "emergency",
+      "english": "Please help me. I lost my passport and wallet.",
+      "translated": "দয়া করে আমাকে সাহায্য করুন। আমার পাসপোর্ট আর মানিব্যাগ হারিয়ে গেছে।",
+      "pronunciation": "Doya kore aamake shahajjo korun. Aamar passport aar moneybag hariye geche.",
+      "keywords": [
+        "passport",
+        "wallet",
+        "lost",
+        "stolen",
+        "police",
+        "emergency",
+        "help"
+      ],
+      "note": "File a General Diary (GD) at the nearest police station ('thana')."
+    },
+    {
+      "id": "bn_trn_1",
+      "category": "transit",
+      "english": "Which platform does the next express train to the airport depart from?",
+      "translated": "বিমানবন্দরের পরবর্তী ট্রেনটি কোন প্ল্যাটফর্ম থেকে ছাড়বে?",
+      "pronunciation": "Bimanbondorer poroborti train-ti kon platform theke charbe?",
+      "keywords": [
+        "platform",
+        "train",
+        "airport",
+        "express",
+        "station",
+        "depart"
+      ],
+      "note": "Keep printed or digital tickets ready for station checks."
+    },
+    {
+      "id": "bn_din_1",
+      "category": "dining",
+      "english": "A table for two, please. Do you accept credit cards or cash only?",
+      "translated": "দুইজনের জন্য একটি টেবিল দিন। আপনারা কি কার্ড নেন, নাকি শুধু নগদ টাকা?",
+      "pronunciation": "Duijoner jonno ekti table din. Aapnara ki card nen, naki shudhu nogod taka?",
+      "keywords": [
+        "table",
+        "credit",
+        "card",
+        "cash",
+        "pay",
+        "restaurant",
+        "menu"
+      ],
+      "note": "Small eateries often accept cash or mobile wallets (bKash/Nagad)."
+    },
+    {
+      "id": "bn_htl_1",
+      "category": "hotel",
+      "english": "I have a reservation. Could I leave my luggage before check-in?",
+      "translated": "আমার নামে একটি বুকিং আছে। চেক-ইনের আগে আমি কি আমার ব্যাগ রাখতে পারি?",
+      "pronunciation": "Aamar naame ekti booking ache. Check-in-er aage aami ki aamar bag rakhte pari?",
+      "keywords": [
+        "hotel",
+        "reservation",
+        "luggage",
+        "bag",
+        "check-in",
+        "checkin"
+      ],
+      "note": "Keep your passport accessible for foreign guest registration."
+    },
+    {
+      "id": "bn_biz_1",
+      "category": "business",
+      "english": "Could we align on the next steps and action owners before we wrap up?",
+      "translated": "শেষ করার আগে, আমরা কি পরবর্তী ধাপ এবং দায়ীদের বিষয়ে একমত হতে পারি?",
+      "pronunciation": "Shesh korar aage, aamra ki poroborti dhap ebong dayider bishoye ekmot hote pari?",
+      "keywords": [
+        "business",
+        "meeting",
+        "next steps",
+        "action",
+        "owner",
+        "wrap up",
+        "agenda"
+      ],
+      "note": "Respectful 'aapni' register appropriate for executive meetings."
+    }
+  ]
+}
