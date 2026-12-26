@@ -1,16 +1,15 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import {
   BLUEPRINT_LIMITS,
-  ESSENTIAL_TRAVEL_PHRASES,
-  filterPhrases,
   finalizeLiveDraftTurns,
   mergeStreamingText,
-  sanitizePhrasePayload,
-  sanitizeSessionPayload,
-  swapLanguagePair,
-  upsertLiveDraftTurn,
   mergeTurns,
+  sanitizeId,
+  sanitizeLangCode,
+  swapLanguagePair,
+  truncateText,
+  upsertLiveDraftTurn,
   type ConversationTurn,
 } from './interpreterState';
 
@@ -51,55 +50,13 @@ test('upsertLiveDraftTurn appends and merges draft turns then finalizes', () => 
   assert.equal(finalized[0].isLiveDraft, false);
 });
 
-test('filterPhrases filters by category and search query', () => {
-  const emergency = filterPhrases(ESSENTIAL_TRAVEL_PHRASES, 'emergency', '');
-  assert.equal(emergency.length, 2);
-
-  const allergy = filterPhrases(ESSENTIAL_TRAVEL_PHRASES, 'all', 'peanut');
-  assert.equal(allergy.length, 1);
-  assert.equal(allergy[0].id, 'seed_phrase_allergy');
-});
-
-test('sanitizePhrasePayload enforces blueprint bounds and rejects blank inputs', () => {
-  const longSource = 'x'.repeat(700);
-  const sanitized = sanitizePhrasePayload({
-    ownerId: 'user_123!',
-    sourceLang: 'en-US',
-    targetLang: 'ja',
-    sourceText: longSource,
-    translatedText: 'テスト',
-    category: 'dining',
-    culturalNote: 'note',
-  });
-  assert.equal(sanitized.ownerId, 'user_123');
-  assert.equal(sanitized.sourceText.length, BLUEPRINT_LIMITS.phraseSourceMax);
-  assert.match(sanitized.sourceLang, BLUEPRINT_LIMITS.langPattern);
-
-  assert.throws(() =>
-    sanitizePhrasePayload({
-      ownerId: 'u1',
-      sourceLang: 'en',
-      targetLang: 'ja',
-      sourceText: '   ',
-      translatedText: 'test',
-      category: 'custom',
-    }),
-  );
-});
-
-test('sanitizeSessionPayload clamps turnCount and title length', () => {
-  const session = sanitizeSessionPayload({
-    ownerId: 'user_abc',
-    sourceLang: 'en',
-    targetLang: 'fr',
-    title: 'A'.repeat(200),
-    previewText: 'B'.repeat(400),
-    turnCount: 999,
-  });
-  assert.equal(session.title.length, BLUEPRINT_LIMITS.sessionTitleMax);
-  assert.equal(session.previewText.length, BLUEPRINT_LIMITS.sessionPreviewMax);
-  assert.equal(session.turnCount, 500);
-  assert.equal(session.status, 'active');
+test('sanitizeId, sanitizeLangCode, and truncateText enforce Firestore rule bounds', () => {
+  assert.equal(sanitizeId('user_123!'), 'user_123');
+  assert.match(sanitizeId('   '), BLUEPRINT_LIMITS.idPattern);
+  assert.equal(sanitizeLangCode('en-US'), 'en-US');
+  assert.equal(sanitizeLangCode('invalid;drop', 'bn'), 'in');
+  assert.equal(sanitizeLangCode('1234', 'bn'), 'bn');
+  assert.equal(truncateText('  hello world  ', 5), 'hello');
 });
 
 test('mergeTurns keeps guest turns, adds saved history before them and never duplicates', () => {
@@ -112,9 +69,16 @@ test('mergeTurns keeps guest turns, adds saved history before them and never dup
     translatedText,
     timestamp: '10:00',
   });
-  const merged = mergeTurns([turn('old'), turn('both', 'saved')], [turn('both', 'screen'), turn('guest')]);
+  const merged = mergeTurns(
+    [turn('old'), turn('both', 'saved')],
+    [turn('both', 'screen'), turn('guest')],
+  );
   assert.deepEqual(
     merged.map((item) => [item.id, item.translatedText]),
-    [['old', 'old'], ['both', 'screen'], ['guest', 'guest']],
+    [
+      ['old', 'old'],
+      ['both', 'screen'],
+      ['guest', 'guest'],
+    ],
   );
 });

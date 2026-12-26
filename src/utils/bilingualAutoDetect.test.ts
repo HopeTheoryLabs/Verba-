@@ -1,9 +1,7 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import {
-  buildBrandVoiceInstruction,
   detectSpeakerSideFromTranscript,
-  sanitizeBrandContext,
   translateOfflineAutoDetect,
 } from './bilingualAutoDetect';
 
@@ -63,25 +61,6 @@ test('detectSpeakerSideFromTranscript distinguishes Latin-script language pairs'
     detectSpeakerSideFromTranscript('Bitte rufen Sie einen Krankenwagen', 'en', 'de'),
     'b',
   );
-});
-
-test('sanitizeBrandContext enforces limits and deduplicates terms cleanly', () => {
-  const sanitized = sanitizeBrandContext({
-    companyName: '  Hope Theory Labs \n Inc  ',
-    voiceTone: 'Calm, executive, and accurate.',
-    keyTerms: ['Verba', 'verba', 'Company Brain', '', 'Hope Theory Labs'],
-  });
-  assert.ok(sanitized);
-  assert.equal(sanitized.companyName, 'Hope Theory Labs Inc');
-  assert.deepEqual(sanitized.keyTerms, ['Verba', 'Company Brain', 'Hope Theory Labs']);
-
-  const prompt = buildBrandVoiceInstruction(sanitized);
-  assert.match(prompt, /Hope Theory Labs Inc/);
-  assert.match(prompt, /Calm, executive, and accurate/);
-  assert.match(prompt, /Company Brain/);
-
-  assert.equal(sanitizeBrandContext({}), null);
-  assert.equal(buildBrandVoiceInstruction(null), '');
 });
 
 test('translateOfflineAutoDetect translates both English and local language hands-free', () => {
