@@ -1,4 +1,4 @@
-import { Check, Copy, Send, Square, Volume2 } from 'lucide-react';
+import { ArrowLeftRight, Check, Copy, History, Send, Square, Volume2 } from 'lucide-react';
 import type { FormEvent, RefObject } from 'react';
 import type { ConversationTurn, SpeakerSide } from '../utils/interpreterState';
 import { getLanguageByCode, textAttributes, type TravelLanguage } from '../utils/languages';
@@ -14,6 +14,9 @@ interface ConversationFeedProps {
   effectiveOffline: boolean;
   playingTurnId: string | null;
   copiedTurnId: string | null;
+  flippingTurnId: string | null;
+  hasMoreHistory?: boolean;
+  loadingOlder?: boolean;
   hapticPulseKey: number;
   typedText: string;
   typedSpeaker: TypedSpeakerMode;
@@ -24,6 +27,8 @@ interface ConversationFeedProps {
   onSubmitTyped: (e?: FormEvent) => void;
   onPlayTurn: (turn: ConversationTurn) => void;
   onCopyTurn: (turn: ConversationTurn) => void;
+  onFlipTurn?: (turn: ConversationTurn) => void;
+  onLoadOlderTurns?: () => void;
 }
 
 export function ConversationFeed({
@@ -33,6 +38,9 @@ export function ConversationFeed({
   effectiveOffline,
   playingTurnId,
   copiedTurnId,
+  flippingTurnId,
+  hasMoreHistory = false,
+  loadingOlder = false,
   hapticPulseKey,
   typedText,
   typedSpeaker,
@@ -43,6 +51,8 @@ export function ConversationFeed({
   onSubmitTyped,
   onPlayTurn,
   onCopyTurn,
+  onFlipTurn,
+  onLoadOlderTurns,
 }: ConversationFeedProps) {
   return (
     <section
@@ -65,6 +75,20 @@ export function ConversationFeed({
         tabIndex={0}
         className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[440px] overflow-y-auto px-5"
       >
+        {hasMoreHistory && onLoadOlderTurns && (
+          <div className="py-3 flex justify-center">
+            <button
+              type="button"
+              disabled={loadingOlder}
+              onClick={onLoadOlderTurns}
+              className="min-h-[44px] px-4 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>{loadingOlder ? 'Loading earlier turns…' : 'Load earlier turns'}</span>
+            </button>
+          </div>
+        )}
+
         {turns.length === 0 ? (
           <div className="py-12 text-center space-y-1">
             <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
@@ -79,6 +103,7 @@ export function ConversationFeed({
             const fromLang = getLanguageByCode(turn.sourceLang);
             const toLang = getLanguageByCode(turn.targetLang);
             const isPlayingThis = playingTurnId === turn.id;
+            const isFlippingThis = flippingTurnId === turn.id;
             return (
               <article key={turn.id} className="py-4 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -90,13 +115,13 @@ export function ConversationFeed({
 
                 <p
                   {...textAttributes(turn.targetLang)}
-                  className="font-display text-lg font-semibold text-slate-900 dark:text-white leading-snug"
+                  className="font-display text-lg font-semibold text-slate-900 dark:text-white leading-snug rtl:text-right"
                 >
                   {turn.translatedText || '…'}
                 </p>
                 <p
                   {...textAttributes(turn.sourceLang)}
-                  className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed"
+                  className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed rtl:text-right"
                 >
                   {turn.sourceText}
                 </p>
@@ -172,6 +197,19 @@ export function ConversationFeed({
                       </>
                     )}
                   </button>
+
+                  {onFlipTurn && !turn.isLiveDraft && (
+                    <button
+                      type="button"
+                      disabled={isFlippingThis}
+                      onClick={() => onFlipTurn(turn)}
+                      aria-label={`Flip direction to ${toLang.name} → ${fromLang.name}`}
+                      className="min-h-[44px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5 disabled:opacity-45"
+                    >
+                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                      <span>{isFlippingThis ? 'Flipping…' : 'Flip direction'}</span>
+                    </button>
+                  )}
                 </div>
               </article>
             );

@@ -81,13 +81,13 @@ export function QuickMicCaptions({
                 </div>
                 <p
                   {...textAttributes(turn.targetLang)}
-                  className="font-display text-base sm:text-lg font-semibold text-[#0b1220] dark:text-white leading-snug"
+                  className="font-display text-base sm:text-lg font-semibold text-[#0b1220] dark:text-white leading-snug rtl:text-right"
                 >
                   {turn.translatedText}
                 </p>
                 <p
                   {...textAttributes(turn.sourceLang)}
-                  className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed mt-1"
+                  className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed mt-1 rtl:text-right"
                 >
                   {turn.sourceText}
                 </p>
@@ -110,7 +110,7 @@ export function QuickMicCaptions({
               {draftInput && (
                 <p
                   {...textAttributes(draftSourceLang.code)}
-                  className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed"
+                  className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed rtl:text-right"
                 >
                   {draftInput}
                 </p>
@@ -118,7 +118,7 @@ export function QuickMicCaptions({
               {draftOutput && (
                 <p
                   {...textAttributes(draftTargetLang.code)}
-                  className="font-display text-base sm:text-lg font-semibold text-[#0b1220] dark:text-white leading-snug"
+                  className="font-display text-base sm:text-lg font-semibold text-[#0b1220] dark:text-white leading-snug rtl:text-right"
                 >
                   {draftOutput}
                 </p>

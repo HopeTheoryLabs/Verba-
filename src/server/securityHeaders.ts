@@ -10,12 +10,11 @@ export function buildContentSecurityPolicy(options: {
     // apis.google.com hosts the Google sign-in helper that Firebase Auth loads.
     "script-src 'self' https://apis.google.com",
     // Inline style attributes drive the audio meter and countdown bars.
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
     "img-src 'self' data: https://*.googleusercontent.com",
     "media-src 'self' data: blob:",
-    // fonts.* are listed because the service worker fetches them for offline use.
-    "connect-src 'self' ws: wss: https://*.googleapis.com https://fonts.gstatic.com",
+    "connect-src 'self' ws: wss: https://*.googleapis.com",
     `frame-src https://${options.firebaseAuthDomain} https://accounts.google.com`,
     "worker-src 'self'",
     "manifest-src 'self'",

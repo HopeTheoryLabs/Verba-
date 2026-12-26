@@ -29,6 +29,19 @@ export async function saveUserPreferences(
   window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 }
 
+export async function loadRecentTurnsPage(
+  _uid: string,
+  maxItems = 40,
+  _cursor: unknown = null,
+) {
+  const all = readTurns();
+  return {
+    turns: all.slice(-maxItems),
+    cursor: null,
+    hasMore: all.length > maxItems,
+  };
+}
+
 export async function loadRecentTurns(_uid: string, maxItems = 40): Promise<ConversationTurn[]> {
   return readTurns().slice(-maxItems);
 }

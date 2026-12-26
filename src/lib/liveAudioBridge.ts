@@ -1,8 +1,8 @@
 import {
   base64ToInt16,
   computeRmsLevel,
-  float32ToBase64Pcm16,
   int16ToFloat32Pcm,
+  StreamingResampler,
 } from '../utils/audioPcm';
 import {
   createSilencePcm16Base64,
@@ -118,6 +118,17 @@ export class LiveAudioBridge {
       throw new Error('This browser does not support microphone access.');
     }
 
+    // Unlock playback AudioContext synchronously inside the user's tap gesture (required on iOS Safari).
+    try {
+      this.outputCtx = new AudioContext({ sampleRate: PLAYBACK_RATE });
+      this.nextStartTime = this.outputCtx.currentTime;
+      if (this.outputCtx.state === 'suspended') {
+        void this.outputCtx.resume?.();
+      }
+    } catch {
+      this.outputCtx = null;
+    }
+
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -129,6 +140,7 @@ export class LiveAudioBridge {
         },
       });
     } catch (err) {
+      this.stop();
       throw new Error(describeMicrophoneError(err), { cause: err });
     }
     if (this.stopped) {
@@ -138,8 +150,10 @@ export class LiveAudioBridge {
     this.mediaStream = stream;
 
     try {
-      this.outputCtx = new AudioContext({ sampleRate: PLAYBACK_RATE });
-      this.nextStartTime = this.outputCtx.currentTime;
+      if (!this.outputCtx) {
+        this.outputCtx = new AudioContext({ sampleRate: PLAYBACK_RATE });
+        this.nextStartTime = this.outputCtx.currentTime;
+      }
       await this.setupInputCapture(stream);
     } catch (err) {
       this.stop();
@@ -225,6 +239,7 @@ export class LiveAudioBridge {
     this.inputCtx = ctx;
     this.sourceNode = source;
     const rate = ctx.sampleRate;
+    const resampler = new StreamingResampler(rate, CAPTURE_RATE);
 
     const handleFrame = (samples: Float32Array) => {
       if (this.stopped || this.muted || !this.isSocketOpen()) return;
@@ -233,7 +248,7 @@ export class LiveAudioBridge {
       this.callbacks.onMicLevel?.(level);
       if (level > SPEECH_LEVEL) this.resetIdleTimer();
       const action = this.turnGate.pushFrame(
-        float32ToBase64Pcm16(samples, rate, CAPTURE_RATE),
+        resampler.processToBase64Pcm16(samples),
         level,
         (samples.length / rate) * 1000,
         isOutputPlaying,

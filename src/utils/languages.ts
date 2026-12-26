@@ -16,7 +16,11 @@ export interface VoiceOption {
 }
 
 export const VOICE_OPTIONS: VoiceOption[] = [
-  { id: 'mirror', label: 'Mirror Speaker', detail: 'Preserves each traveler’s natural tone' },
+  {
+    id: 'mirror',
+    label: 'Match Tone (Kore)',
+    detail: 'Adapts speaking pace and tone naturally (uses Kore voice in hands-free mode)',
+  },
   { id: 'Kore', label: 'Kore', detail: 'Clear, balanced studio voice' },
   { id: 'Zephyr', label: 'Zephyr', detail: 'Warm, approachable cadence' },
   { id: 'Puck', label: 'Puck', detail: 'Crisp, upbeat phrasing' },

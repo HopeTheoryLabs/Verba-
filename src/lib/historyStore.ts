@@ -9,8 +9,11 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   where,
   writeBatch,
+  type DocumentData,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import {
   BLUEPRINT_LIMITS,
@@ -26,6 +29,14 @@ import { auth, firebaseApp, firestoreDatabaseId } from './firebase';
 // This module pulls in the Firestore SDK, so import it dynamically and only for signed-in users.
 const db = getFirestore(firebaseApp, firestoreDatabaseId);
 const DELETE_BATCH_SIZE = 200;
+
+export type HistoryPageCursor = QueryDocumentSnapshot<DocumentData> | null;
+
+export interface HistoryTurnPage {
+  turns: ConversationTurn[];
+  cursor: HistoryPageCursor;
+  hasMore: boolean;
+}
 
 /** Logs the operation and error code only: no user ID, email address or transcript text. */
 function reportFailure(operation: string, error: unknown): never {
@@ -95,17 +106,25 @@ export async function saveUserPreferences(
   }
 }
 
-export async function loadRecentTurns(uid: string, maxItems = 40): Promise<ConversationTurn[]> {
+export async function loadRecentTurnsPage(
+  uid: string,
+  maxItems = 40,
+  cursor: HistoryPageCursor = null,
+): Promise<HistoryTurnPage> {
   const safeUid = sanitizeId(uid);
+  const pageSize = Math.max(1, Math.min(50, maxItems));
   try {
-    const q = query(
-      collection(db, 'users', safeUid, 'turns'),
+    const constraints = [
       where('ownerId', '==', safeUid),
       orderBy('createdAt', 'desc'),
-      limit(Math.max(1, Math.min(50, maxItems))),
-    );
+      ...(cursor ? [startAfter(cursor)] : []),
+      limit(pageSize + 1),
+    ];
+    const q = query(collection(db, 'users', safeUid, 'turns'), ...constraints);
     const snapshot = await getDocs(q);
-    const loaded: ConversationTurn[] = snapshot.docs.map((docSnap) => {
+    const hasMore = snapshot.docs.length > pageSize;
+    const pageDocs = hasMore ? snapshot.docs.slice(0, pageSize) : snapshot.docs;
+    const loaded: ConversationTurn[] = pageDocs.map((docSnap) => {
       const data = docSnap.data();
       return {
         id: docSnap.id,
@@ -118,10 +137,19 @@ export async function loadRecentTurns(uid: string, maxItems = 40): Promise<Conve
         culturalNote: typeof data.culturalNote === 'string' ? data.culturalNote : undefined,
       };
     });
-    return loaded.toReversed();
+    return {
+      turns: loaded.toReversed(),
+      cursor: pageDocs[pageDocs.length - 1] ?? null,
+      hasMore,
+    };
   } catch (error) {
     reportFailure('load history', error);
   }
+}
+
+export async function loadRecentTurns(uid: string, maxItems = 40): Promise<ConversationTurn[]> {
+  const page = await loadRecentTurnsPage(uid, maxItems);
+  return page.turns;
 }
 
 export async function saveConversationTurn(

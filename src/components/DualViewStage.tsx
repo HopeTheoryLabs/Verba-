@@ -78,7 +78,7 @@ export function DualViewStage({
         </div>
         <p
           {...textAttributes(latestTurn ? targetLang : 'en')}
-          className="font-display text-2xl sm:text-3xl font-bold leading-snug text-white"
+          className="font-display text-2xl sm:text-3xl font-bold leading-snug text-white rtl:text-right"
         >
           {topPartnerText}
         </p>
@@ -177,7 +177,7 @@ export function DualViewStage({
         </div>
         <p
           {...textAttributes(latestTurn ? sourceLang : 'en')}
-          className="font-display text-2xl sm:text-3xl font-bold leading-snug text-slate-900 dark:text-white"
+          className="font-display text-2xl sm:text-3xl font-bold leading-snug text-slate-900 dark:text-white rtl:text-right"
         >
           {bottomUserText}
         </p>
