@@ -23,6 +23,24 @@ interface SoundWaveVisualizerProps {
   hapticPulseKey?: number;
 }
 
+/** Screen-reader wording for each phase. Kept coarse: a ticking countdown would never stop talking. */
+const PHASE_ANNOUNCEMENTS: Record<WaveMode, string> = {
+  idle: '',
+  listening: 'Listening',
+  recording: 'Recording speech',
+  waiting_pause: '',
+  translating: 'Translating',
+  speaking: 'Playing translation',
+};
+
+export function VoiceStatusAnnouncer({ mode }: { mode: WaveMode }) {
+  return (
+    <p role="status" className="sr-only">
+      {PHASE_ANNOUNCEMENTS[mode]}
+    </p>
+  );
+}
+
 export function SoundWaveVisualizer({
   mode,
   level,
@@ -38,6 +56,7 @@ export function SoundWaveVisualizer({
 
   useEffect(() => {
     if (mode === 'idle') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let frameId = 0;
     let last = performance.now();
 
@@ -133,11 +152,9 @@ export function SoundWaveVisualizer({
   if (compact) {
     return (
       <div
-        key={hapticPulseKey > 0 ? `compact-${hapticPulseKey}` : 'compact-base'}
+        key={hapticPulseKey}
         data-testid="sound-wave-visualizer"
         data-mode={mode}
-        role="status"
-        aria-live="polite"
         className={`inline-flex items-center gap-2.5 ${hapticPulseKey > 0 ? 'animate-haptic-bump rounded-lg' : ''}`}
       >
         <div className="flex items-center gap-[2.5px] h-5" aria-hidden="true">
@@ -158,11 +175,9 @@ export function SoundWaveVisualizer({
 
   return (
     <div
-      key={hapticPulseKey > 0 ? `stage-${hapticPulseKey}` : 'stage-base'}
+      key={hapticPulseKey}
       data-testid="sound-wave-visualizer"
       data-mode={mode}
-      role="status"
-      aria-live="polite"
       className={`rounded-xl border px-4 py-3 transition-colors ${
         accent === 'light'
           ? 'bg-slate-900/70 border-slate-700/80'
@@ -211,7 +226,7 @@ export function SoundWaveVisualizer({
 
       {mode === 'waiting_pause' && (
         <div
-          aria-label="Speech pause countdown"
+          aria-hidden="true"
           className="mt-2.5 h-1.5 w-full rounded-full bg-amber-100 dark:bg-amber-950/70 overflow-hidden"
         >
           <div

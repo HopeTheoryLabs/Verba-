@@ -4,35 +4,32 @@
 
 # Verba by Hope Theory Labs
 
-**Real-time, hands-free multilingual voice interpreter engineered for business travelers and global teams.**
+**A voice interpreter for conversations between two languages.**
 
-> *Your data. Connected. Your business. Smarter.*
-
-Verba delivers low-latency speech-to-speech interpretation with automatic bilingual language detection, intelligent speech pause gating so speakers are never cut off mid-sentence, animated audio wave visualizers with tactile haptic feedback, face-to-face Dual-View split captions, and downloadable offline language packs packaged as an installable Progressive Web App (PWA).
+Two people talk. Verba listens, works out which language was spoken and says the translation aloud, with live captions for both sides. It runs in the browser and installs as an app.
 
 ---
 
-## Core Capabilities
+## What it does
 
-| Capability | Description |
+| Feature | How it works |
 | --- | --- |
-| **Hands-Free Auto-Detect** | Listens continuously across a chosen language pair, detects which participant spoke, and interprets automatically without manual speaker switching. |
-| **Speech Turn Delay Gate** | Buffers audio with pre-roll syllable protection and waits for a natural pause before committing turns—eliminating premature mid-sentence interruptions. Supports **Natural Pause (1.2s)**, **Thoughtful (2.2s)**, **Manual (Tap to Send)**, and **Instant (Live)** modes. |
-| **Half-Duplex Echo Guard** | Automatically pauses microphone capture while translated voice output is playing so speakers never trigger feedback loops. |
-| **Animated Wave Visualizers & Haptics** | Smooth 60fps acoustic waveforms for recording, pause countdowns, translation, and playback, paired with semantic Web Vibration API haptic cues and visual pulse feedback. |
-| **Dual-View Face-to-Face Mode** | Flips the top speaker pane 180° for across-the-table meetings, client visits, and airport or hotel desks. |
-| **Offline Language Packs & PWA** | Downloadable travel and business phrase packs stored locally on-device with Web Speech fallback playback, offline network detection, and one-tap PWA installation. |
+| **Hands-free conversation** | Detects which of the two chosen languages was spoken and translates in the right direction. |
+| **Waits for you to finish** | Holds speech until you pause: 1.2 s, 2.2 s, manual, or instant. |
+| **No echo loops** | Pauses the microphone while the translated voice is playing. |
+| **Dual-View** | Turns the top half of the screen 180° for someone sitting opposite. |
+| **Typed translation** | For noisy places or exact wording. |
+| **Offline phrases** | Nine language packs of 5 to 10 saved phrases (medical, emergency, transit, dining, hotel). |
 
----
+### What needs what
 
-## Branch Architecture
+| | Internet | Google sign-in |
+| --- | --- | --- |
+| Live voice and typed translation | Yes | Yes |
+| Synced history and preferences | Yes | Yes |
+| Offline phrases | No | No |
 
-Hope Theory Labs maintains a disciplined two-branch release model so production stability is never compromised by experimental integrations:
-
-- **`main` (`Stable Core` — current branch)**: Lean, zero-external-database production core requiring only `GEMINI_API_KEY`. Fast boot, minimal attack surface, local browser persistence, and full voice + offline interpreter functionality.
-- **`dev` (`Full Integrations`)**: Active development branch housing extended enterprise integrations (Firebase Authentication & Firestore cloud sync, Google Workspace Company Brain integration for Drive/Docs/Sheets/Calendar, Voice Concierge, and global/regional billing architecture).
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow for promoting verified features from `dev` to `main`.
+Offline mode is a phrasebook, not a translator. If no saved phrase means what you said, Verba says so instead of guessing. A similar phrase is shown as itself and marked to be checked before use.
 
 ---
 
@@ -43,11 +40,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow for promoting verified f
 - **Node.js 22+** (LTS)
 - **npm 10+**
 - A server-side **Gemini API key**
+- A **Firebase project** with Google sign-in and Firestore. `firebase-applet-config.json` points to the Hope Theory Labs project; replace it to use your own.
 
 ### 1. Install Dependencies
 
 ```bash
-npm install
+npm ci
 ```
 
 ### 2. Configure Environment Variables
@@ -78,17 +76,18 @@ Open `http://localhost:3000` in a modern browser with microphone access enabled.
 
 ---
 
-## Available Scripts
+## Scripts
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Starts the Express + Vite middleware development server on port `3000`. |
-| `npm run build` | Builds the optimized production client bundle and PWA service worker into `dist/`. |
-| `npm start` | Runs the production Express + WebSocket server (`NODE_ENV=production npm start`). |
-| `npm run lint` | Runs strict TypeScript typechecking (`tsc --noEmit`). |
-| `npm test` | Executes the unit test suite (`src/utils/*.test.ts`) using Node's native test runner via `tsx`. |
-| `npm run check` | Runs `lint`, `test`, and `build` sequentially—identical to CI validation. |
-| `npm run clean` | Removes generated build artifacts (`dist/`, `dev-dist/`). |
+| `npm run dev` | Development server with hot reload on port `3000`. |
+| `npm run build` | Builds the client into `dist/` and the server into `dist-server/`. |
+| `npm start` | Runs the production build. Run `npm run build` first. |
+| `npm run typecheck` | Strict TypeScript check. |
+| `npm run lint` | Lints the code (oxlint) and the Firestore rules (ESLint). |
+| `npm test` | Unit and integration tests, using Node's test runner. No network needed. |
+| `npm run smoke` | Starts the production build and checks that it really serves the app. |
+| `npm run check` | All of the above, in the same order as CI. |
 
 ---
 
@@ -96,86 +95,55 @@ Open `http://localhost:3000` in a modern browser with microphone access enabled.
 
 ```text
 .
-├── server.ts                      # Express HTTP + WebSocket server, healthz, security headers, graceful shutdown
-├── index.html                     # Entry HTML with OpenGraph, Twitter Cards & Schema.org JSON-LD
-├── vite.config.ts                 # Vite + Tailwind v4 + Workbox PWA + vendor chunk splitting
-├── Dockerfile                     # Multi-stage non-root Alpine container for Cloud Run / Docker
-├── docs/
-│   └── ARCHITECTURE.md            # Audio pipeline, turn gate, WebSocket protocol & caching specs
-├── public/                        # PWA icons, SVG favicon, and Hope Theory Labs brand assets
-└── src/
-    ├── App.tsx                    # Root shell with lazy-loaded Offline Packs and ErrorBoundary
-    ├── index.css                  # Hope Theory Labs design tokens (Obsidian & Burnished Gold) & animations
-    ├── components/
-    │   ├── BrandMark.tsx          # Geometric HTL monogram & corporate footer
-    │   ├── ErrorBoundary.tsx      # Branded crash recovery boundary
-    │   ├── InterpreterView.tsx    # Live voice interpreter, Dual-View mode & transcript timeline
-    │   ├── OfflineIndicator.tsx   # Offline status banner
-    │   ├── OfflinePacksView.tsx   # Downloadable offline phrase packs & local audio playback
-    │   ├── PWAInstallButton.tsx   # Install prompt trigger
-    │   ├── SoundWaveVisualizer.tsx# Animated 60fps acoustic waveform & pause countdown bar
-    │   └── TopBar.tsx             # Desktop header & mobile bottom navigation
-    ├── hooks/                     # Online state and PWA installation hooks
-    ├── lib/
-    │   └── audioBridge.ts         # Web Audio PCM16 capture, SpeechTurnGate integration & 24kHz playback
-    ├── server/
-    │   └── gemini.ts              # Server-side Live API, quick text translation & TTS helpers
-    └── utils/                     # Pure decoupled logic + unit tests (*.test.ts)
-        ├── audioPcm.ts            # Float32 <-> PCM16 base64 encoding/decoding & RMS metering
-        ├── bilingualAutoDetect.ts # Script & language pair detection helpers
-        ├── haptics.ts             # Semantic Web Vibration API cues & visual fallback trigger
-        ├── interpreterState.ts    # Conversation turn management & language pair utilities
-        ├── languages.ts           # Supported languages, BCP-47 locales & voice presets
-        ├── offlinePacks.ts        # Curated offline phrase packs & fuzzy search
-        └── speechTurnGate.ts      # Utterance buffering, pre-roll & silence pause timer engine
+├── server.ts                 # Entry point: reads config, starts HTTP and WebSocket, shuts down cleanly
+├── src/
+│   ├── App.tsx               # App shell and settings
+│   ├── components/           # Screens and UI
+│   ├── hooks/                # Account and cloud sync, online status, install prompt
+│   ├── lib/                  # Browser side effects: live audio, speech, Firebase, API client
+│   ├── server/               # HTTP API, live sessions, auth, rate limits, Gemini
+│   └── utils/                # Pure logic: turn gate, language detection, offline phrases
+├── public/                   # Icons, theme script, microphone worklet
+├── scripts/                  # Server bundling and smoke test
+├── docs/                     # Architecture, roadmap, work packages, launch checklist
+├── firestore.rules           # Who can read and write what
+└── firestore.indexes.json    # Index that loading history needs
 ```
 
 ---
 
-## Production Deployment
-
-### Docker / Google Cloud Run
-
-Verba ships with a hardened, multi-stage, non-root `Dockerfile` and a `/healthz` readiness endpoint:
+## Deployment
 
 ```bash
-# Build container image
-docker build -t hope-theory-labs/verba:1.1.0 .
-
-# Run container locally
-docker run -p 8080:8080 -e GEMINI_API_KEY="your_key" hope-theory-labs/verba:1.1.0
+docker build -t verba .
+docker run -p 8080:8080 -e GEMINI_API_KEY="your_key" verba
+node scripts/smoke.mjs http://localhost:8080
 ```
 
-Verify health:
+Deploy the Firestore rules and index once, and again whenever they change. Without the index, saved history cannot load:
 
 ```bash
-curl http://localhost:8080/healthz
+npx firebase-tools deploy --only firestore --project YOUR_PROJECT_ID
 ```
 
-Expected response:
+Before launch, in the Firebase and Google Cloud consoles:
 
-```json
-{
-  "status": "ok",
-  "service": "verba",
-  "vendor": "Hope Theory Labs",
-  "edition": "stable-core",
-  "version": "1.1.0",
-  "uptimeSeconds": 12
-}
-```
+1. Add your domain under **Authentication → Settings → Authorized domains**.
+2. Restrict the browser API key to your domains.
+3. Set a budget alert and quota limits for the Gemini API.
 
-### Production Runtime Characteristics
+On Cloud Run, deploy with `--timeout=3600`. The default ends every live connection after 5 minutes.
 
-- **Immutable Asset Caching**: Hashed `/assets/*` bundles are served with `Cache-Control: public, max-age=31536000, immutable`, while `index.html`, `sw.js`, and `manifest.webmanifest` use `Cache-Control: no-cache` so PWA updates activate cleanly.
-- **WebSocket Resilience**: Connections to `/ws/translate` enforce a 256 KB frame payload cap and 25-second ping/pong heartbeats to clean up abandoned clients and upstream sessions.
-- **Graceful Shutdown**: Handles `SIGTERM` and `SIGINT` by closing active WebSocket clients cleanly before exiting.
+Rate limits, WebSocket tickets and session counts are kept in memory, so run **one instance** until they move to shared storage (see the [roadmap](docs/ROADMAP.md)). `.env.example` lists every setting.
 
 ---
 
 ## Documentation
 
 - [Architecture Guide](docs/ARCHITECTURE.md) — Deep dive into the audio pipeline, speech pause gating, WebSocket protocol, and PWA caching.
+- [Roadmap](docs/ROADMAP.md) — What 10/10 means for Verba and the route to it.
+- [Work packages](docs/WORK_PACKAGES.md) — Steps and a pass/fail test for every roadmap item.
+- [Launch checklist](docs/LAUNCH_CHECKLIST.md) — What must be true before a release.
 - [Changelog](CHANGELOG.md) — Version history and release notes.
 - [Contributing Guide](CONTRIBUTING.md) — Engineering workflow, testing standards, and PR expectations.
 - [Security Policy](SECURITY.md) — Threat model, API key handling, and vulnerability reporting.

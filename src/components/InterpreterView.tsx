@@ -21,7 +21,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { authPostJson } from '../lib/apiClient';
-import { LiveAudioBridge, playTravelTts, stopActiveTts } from '../lib/audioBridge';
+import { createLiveBridge, type LiveAudioBridge } from '../lib/live';
+import { playTravelTts, stopActiveTts } from '../lib/tts';
 import {
   detectSpeakerSideFromTranscript,
   translateOfflineAutoDetect,
@@ -35,6 +36,8 @@ import {
 } from '../utils/interpreterState';
 import {
   getLanguageByCode,
+  languageLabel,
+  textAttributes,
   TRAVEL_LANGUAGES,
   VOICE_OPTIONS,
   type VoicePreset,
@@ -51,7 +54,9 @@ import {
   type SpeechGateSnapshot,
   type TranslationDelayPreset,
 } from '../utils/speechTurnGate';
-import { SoundWaveVisualizer, type WaveMode } from './SoundWaveVisualizer';
+import { createOfflineTurn, createTurn, currentTimeLabel, isApproximateTurn } from '../utils/turns';
+import { Dialog } from './Dialog';
+import { SoundWaveVisualizer, VoiceStatusAnnouncer, type WaveMode } from './SoundWaveVisualizer';
 
 type LiveSpeakerMode = SpeakerSide | 'auto';
 type TypedSpeakerMode = SpeakerSide | 'auto';
@@ -80,7 +85,7 @@ interface InterpreterViewProps {
   onToggleFaceToFace: () => void;
   onToggleOfflineMode: () => void;
   onOpenOfflinePacks: () => void;
-  onClearHistory: () => void;
+  onClearHistory: () => Promise<void>;
   onUpdateTurns: (updater: (prev: ConversationTurn[]) => ConversationTurn[]) => void;
 }
 
@@ -116,11 +121,6 @@ function getBrowserSpeechRecognition(): SpeechRecognitionCtor | null {
     webkitSpeechRecognition?: SpeechRecognitionCtor;
   };
   return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
-}
-
-function nowTimeLabel(): string {
-  const d = new Date();
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
 const DEFAULT_GATE_SNAPSHOT: SpeechGateSnapshot = {
@@ -180,6 +180,8 @@ export function InterpreterView({
 
   const [playingTurnId, setPlayingTurnId] = useState<string | null>(null);
   const [copiedTurnId, setCopiedTurnId] = useState<string | null>(null);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
 
   const bridgeRef = useRef<LiveAudioBridge | null>(null);
   const speechRecRef = useRef<BrowserSpeechRecognition | null>(null);
@@ -193,9 +195,11 @@ export function InterpreterView({
   const feedEndRef = useRef<HTMLDivElement | null>(null);
   const prevTurnCountRef = useRef(turns.length);
 
-  sourceLangRef.current = sourceLang;
-  targetLangRef.current = targetLang;
-  hapticsEnabledRef.current = hapticsEnabled;
+  useEffect(() => {
+    sourceLangRef.current = sourceLang;
+    targetLangRef.current = targetLang;
+    hapticsEnabledRef.current = hapticsEnabled;
+  }, [sourceLang, targetLang, hapticsEnabled]);
 
   const langA = getLanguageByCode(sourceLang);
   const langB = getLanguageByCode(targetLang);
@@ -306,7 +310,7 @@ export function InterpreterView({
     if (!Ctor) {
       fireHaptic('error');
       setLiveError(
-        'Offline voice capture is not available in this browser. Type a phrase below to translate with your downloaded language packs.',
+        'This browser cannot recognise speech offline. Type a phrase below instead.',
       );
       return;
     }
@@ -361,8 +365,8 @@ export function InterpreterView({
           fireHaptic('error');
           setLiveError(
             missingPack
-              ? 'Download the offline language pack for this pair to translate without internet.'
-              : 'No matching phrase found in your downloaded offline packs. Try medical, emergency, or transit keywords.',
+              ? 'Add the offline pack for this language to use saved phrases.'
+              : 'No saved phrase means exactly that. Try a keyword such as “doctor” or “ticket”, or go online.',
           );
           return;
         }
@@ -371,19 +375,16 @@ export function InterpreterView({
         setLiveError(null);
         setMissingOfflinePackPrompt(false);
         fireHaptic('turnCommitted');
-        const turn: ConversationTurn = {
-          id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          speaker: resolvedSide,
-          sourceLang: resolvedFrom,
-          targetLang: resolvedTo,
-          sourceText: spokenText,
-          translatedText: match.translatedText,
-          timestamp: nowTimeLabel(),
-          culturalNote: [match.pronunciation, match.note, 'Offline pack']
-            .filter(Boolean)
-            .join(' · '),
-        };
-        onUpdateTurns((prev) => [...prev, turn]);
+        onUpdateTurns((prev) => [
+          ...prev,
+          createOfflineTurn(spokenText, match, {
+            speaker: resolvedSide,
+            sourceLang: resolvedFrom,
+            targetLang: resolvedTo,
+          }),
+        ]);
+        // Only read out exactly what was said. An approximate match waits for the user to check it.
+        if (!match.isExact) return;
         setOutputPlaying(true);
         void playTravelTts({
           text: match.translatedText,
@@ -463,7 +464,7 @@ export function InterpreterView({
     setReconnectingMsg(null);
     fireHaptic('recordingStart');
 
-    const bridge = new LiveAudioBridge();
+    const bridge = createLiveBridge();
     bridgeRef.current = bridge;
 
     try {
@@ -471,8 +472,6 @@ export function InterpreterView({
         {
           sourceLang: sessionSource,
           targetLang: sessionTarget,
-          sourceLangName: getLanguageByCode(sessionSource).name,
-          targetLangName: getLanguageByCode(sessionTarget).name,
           autoDetect: isAuto,
           voicePreset,
           delayPreset,
@@ -510,7 +509,7 @@ export function InterpreterView({
                   sourceLang: fromCode,
                   targetLang: toCode,
                   inputDelta: text,
-                  timestamp: nowTimeLabel(),
+                  timestamp: currentTimeLabel(),
                 }),
               );
               return;
@@ -521,7 +520,7 @@ export function InterpreterView({
                 sourceLang: sessionSource,
                 targetLang: sessionTarget,
                 inputDelta: text,
-                timestamp: nowTimeLabel(),
+                timestamp: currentTimeLabel(),
               }),
             );
           },
@@ -536,7 +535,7 @@ export function InterpreterView({
                   sourceLang: fromCode,
                   targetLang: toCode,
                   outputDelta: text,
-                  timestamp: nowTimeLabel(),
+                  timestamp: currentTimeLabel(),
                 }),
               );
               return;
@@ -547,7 +546,7 @@ export function InterpreterView({
                 sourceLang: sessionSource,
                 targetLang: sessionTarget,
                 outputDelta: text,
-                timestamp: nowTimeLabel(),
+                timestamp: currentTimeLabel(),
               }),
             );
           },
@@ -569,34 +568,21 @@ export function InterpreterView({
           onReconnecting: (reason) => setReconnectingMsg(reason),
           onReconnected: () => setReconnectingMsg(null),
           onIdleTimeout: () => {
-            setLiveError('Live mic paused after 90 seconds of silence.');
+            setLiveError('The microphone turned off after 90 seconds of silence. Start again when you are ready.');
             stopLiveSession(true);
           },
           onError: (message) => {
             fireHaptic('error');
             setLiveError(message);
-            setConnectingSpeaker(null);
-            setActiveSpeaker(null);
-            setReconnectingMsg(null);
-            activeSpeakerRef.current = null;
+            stopLiveSession(false);
           },
-          onClose: () => {
-            setConnectingSpeaker(null);
-            setActiveSpeaker(null);
-            setMuted(false);
-            setReconnectingMsg(null);
-            setMicLevel(0);
-            setOutputLevel(0);
-            setOutputPlaying(false);
-            setGateSnapshot(DEFAULT_GATE_SNAPSHOT);
-            activeSpeakerRef.current = null;
-            onUpdateTurns((prev) => finalizeLiveDraftTurns(prev));
-          },
+          onClose: () => stopLiveSession(false),
         },
       );
     } catch (err) {
+      if (bridgeRef.current !== bridge) return; // Stopped or restarted meanwhile.
       fireHaptic('error');
-      setLiveError(err instanceof Error ? err.message : 'Unable to start live audio.');
+      setLiveError(err instanceof Error ? err.message : 'Live audio could not start.');
       stopLiveSession(false);
     }
   };
@@ -639,24 +625,12 @@ export function InterpreterView({
       }
 
       if (match) {
-        const newTurn: ConversationTurn = {
-          id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        const turn = createOfflineTurn(cleaned, match, {
           speaker: resolvedSide,
           sourceLang: resolvedFrom,
           targetLang: resolvedTo,
-          sourceText: cleaned,
-          translatedText: match.translatedText,
-          timestamp: nowTimeLabel(),
-          culturalNote:
-            [
-              match.pronunciation,
-              match.note,
-              typedSpeaker === 'auto' ? 'Auto-detected · Offline pack' : 'Offline pack',
-            ]
-              .filter(Boolean)
-              .join(' · ') || 'Offline pack',
-        };
-        onUpdateTurns((prev) => [...prev, newTurn]);
+        });
+        onUpdateTurns((prev) => [...prev, turn]);
         setTypedText('');
         fireHaptic('turnCommitted');
       } else {
@@ -667,8 +641,8 @@ export function InterpreterView({
         fireHaptic('error');
         setLiveError(
           missingPack
-            ? 'Download the offline language pack for this pair in Offline Packs, or switch Online.'
-            : 'No offline pack match found for that phrase. Try emergency, medical, or transit keywords, or switch Online.',
+            ? 'Add the offline pack for this language to use saved phrases, or go online.'
+            : 'No saved phrase means exactly that. Try a keyword such as “doctor” or “ticket”, or go online.',
         );
       }
       setIsTranslatingText(false);
@@ -696,26 +670,18 @@ export function InterpreterView({
         briefNote?: string;
       }>('/api/translate/quick', {
         text: cleaned,
-        sourceLangName: getLanguageByCode(fromCode).name,
-        targetLangName: getLanguageByCode(toCode).name,
+        sourceLang: fromCode,
+        targetLang: toCode,
       });
 
-      const newTurn: ConversationTurn = {
-        id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      const newTurn = createTurn({
         speaker: guessedSide,
         sourceLang: fromCode,
         targetLang: toCode,
         sourceText: cleaned,
         translatedText: data.translatedText,
-        timestamp: nowTimeLabel(),
-        culturalNote: [
-          isAutoTyped ? `Auto-detected ${getLanguageByCode(fromCode).name}` : null,
-          data.pronunciation,
-          data.briefNote,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      };
+        culturalNote: [data.pronunciation, data.briefNote].filter(Boolean).join(' · '),
+      });
       onUpdateTurns((prev) => [...prev, newTurn]);
       setTypedText('');
       fireHaptic('turnCommitted');
@@ -766,16 +732,14 @@ export function InterpreterView({
   };
 
   const handleTapQuickPhrase = (phrase: DynamicQuickPhrase) => {
-    const newTurn: ConversationTurn = {
-      id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    const newTurn = createTurn({
       speaker: 'a',
       sourceLang: phrase.sourceLang,
       targetLang: phrase.targetLang,
       sourceText: phrase.sourceText,
       translatedText: phrase.translatedText,
-      timestamp: nowTimeLabel(),
-      culturalNote: phrase.culturalNote || undefined,
-    };
+      culturalNote: phrase.culturalNote,
+    });
     onUpdateTurns((prev) => [...prev, newTurn]);
     fireHaptic('buttonTap');
   };
@@ -792,7 +756,7 @@ export function InterpreterView({
     ? latestTurn.speaker === 'a'
       ? latestTurn.sourceText
       : latestTurn.translatedText
-    : `Tap Auto-Detect or speak in ${langA.name}`;
+    : 'Tap Start hands-free, then speak';
 
   const isAutoLive = activeSpeaker === 'auto' || connectingSpeaker === 'auto';
   const hasPackForPair =
@@ -817,7 +781,7 @@ export function InterpreterView({
         ? 'Microphone muted'
         : gateSnapshot.phase === 'recording'
           ? delayPreset === 'manual'
-            ? 'Recording speech — tap Translate Now when finished'
+            ? 'Recording. Tap Translate now when you finish'
             : 'Recording speech...'
           : gateSnapshot.phase === 'waiting_pause'
             ? `Pause detected · translating in ${(gateSnapshot.pauseRemainingMs / 1000).toFixed(1)}s`
@@ -826,17 +790,17 @@ export function InterpreterView({
               : 'Listening for speech...';
 
   const liveWaveSublabel = isAnyPlaybackActive
-    ? 'Mic paused during playback to prevent echo'
+    ? 'The microphone is paused while the voice plays'
     : !activeSpeaker
       ? delayMeta.description
       : muted
         ? 'Unmute to resume capturing speech'
         : gateSnapshot.ambientQuality === 'noisy'
-          ? `Noisy room detected · Adaptive noise filter active (${delayMeta.shortLabel})`
+          ? 'Noisy place: hold the phone closer'
           : gateSnapshot.phase === 'waiting_pause'
-            ? 'Keep speaking to extend, or tap Translate Now'
+            ? 'Keep talking, or tap Translate now'
             : delayPreset === 'manual'
-              ? 'Your words are buffered until you tap Translate Now'
+              ? 'Nothing is sent until you tap Translate now'
               : `Auto-translates after ${delayMeta.shortLabel} of silence`;
 
   const liveWaveLevel = isAnyPlaybackActive
@@ -845,8 +809,48 @@ export function InterpreterView({
       ? micLevel
       : 0;
 
+  const handleConfirmClear = async () => {
+    setIsClearing(true);
+    stopLiveSession(false);
+    await onClearHistory();
+    setIsClearing(false);
+    setConfirmingClear(false);
+  };
+
   return (
     <div className="space-y-5">
+      <VoiceStatusAnnouncer mode={liveWaveMode} />
+
+      {confirmingClear && (
+        <Dialog
+          title={isAuthenticated ? 'Delete all saved conversations?' : 'Clear this conversation?'}
+          onClose={() => setConfirmingClear(false)}
+        >
+          <p>
+            {isAuthenticated
+              ? 'This removes every conversation saved to your account, on all your devices. It cannot be undone.'
+              : 'This removes the conversation from this device. It cannot be undone.'}
+          </p>
+          <div className="flex justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setConfirmingClear(false)}
+              className="min-h-[44px] cursor-pointer rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              Keep it
+            </button>
+            <button
+              type="button"
+              disabled={isClearing}
+              onClick={() => void handleConfirmClear()}
+              className="min-h-[44px] cursor-pointer rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+            >
+              {isClearing ? 'Deleting…' : isAuthenticated ? 'Delete all' : 'Clear conversation'}
+            </button>
+          </div>
+        </Dialog>
+      )}
+
       {!isAuthenticated && authReady && !effectiveOffline && (
         <div
           role="region"
@@ -860,7 +864,8 @@ export function InterpreterView({
                 Sign in with Google for live voice &amp; text translation
               </p>
               <p className="text-slate-600 dark:text-slate-300 text-xs mt-0.5">
-                Protects live API usage and syncs your bilingual history securely. Offline Packs remain available anytime.
+                Audio is translated by Google Gemini. Verba saves the text to your account, not the
+                audio. Saved phrases work without signing in.
               </p>
             </div>
           </div>
@@ -887,7 +892,7 @@ export function InterpreterView({
                 htmlFor="source-language-select"
                 className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
               >
-                Language A
+                Your language
               </label>
               <select
                 id="source-language-select"
@@ -900,7 +905,7 @@ export function InterpreterView({
               >
                 {TRAVEL_LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
-                    {lang.name} ({lang.nativeName})
+                    {languageLabel(lang)}
                   </option>
                 ))}
               </select>
@@ -924,7 +929,7 @@ export function InterpreterView({
                 htmlFor="target-language-select"
                 className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
               >
-                Language B
+                Their language
               </label>
               <select
                 id="target-language-select"
@@ -937,7 +942,7 @@ export function InterpreterView({
               >
                 {TRAVEL_LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
-                    {lang.name} ({lang.nativeName})
+                    {languageLabel(lang)}
                   </option>
                 ))}
               </select>
@@ -950,7 +955,7 @@ export function InterpreterView({
                 htmlFor="voice-preset-select"
                 className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
               >
-                Voice Output
+                Voice
               </label>
               <select
                 id="voice-preset-select"
@@ -972,7 +977,7 @@ export function InterpreterView({
                 className="flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
               >
                 <Timer className="w-3.5 h-3.5 text-[#8f6814] dark:text-[#d9ac48] shrink-0" />
-                <span className="truncate">Translation Timing</span>
+                <span className="truncate">When to translate</span>
               </label>
               <select
                 id="translation-delay-select"
@@ -1003,7 +1008,7 @@ export function InterpreterView({
                 fireHaptic('buttonTap');
               }}
               aria-pressed={faceToFace}
-              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
                 faceToFace
                   ? 'bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220] border-[#0b1220] dark:border-[#c59633]'
                   : 'bg-white dark:bg-[#141f35] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/90 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
@@ -1021,7 +1026,7 @@ export function InterpreterView({
                 fireHaptic('buttonTap');
               }}
               aria-pressed={offlineMode}
-              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
                 effectiveOffline
                   ? 'bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220] border-[#0b1220] dark:border-[#c59633]'
                   : 'bg-white dark:bg-[#141f35] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/90 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
@@ -1049,7 +1054,7 @@ export function InterpreterView({
               }}
               aria-pressed={hapticsEnabled}
               data-testid="haptics-toggle-btn"
-              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
                 hapticsEnabled
                   ? 'bg-amber-50 dark:bg-amber-500/15 text-[#8f6814] dark:text-[#d9ac48] border-amber-200 dark:border-amber-500/35'
                   : 'bg-white dark:bg-[#141f35] text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700/90 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
@@ -1063,7 +1068,7 @@ export function InterpreterView({
               <button
                 type="button"
                 onClick={onOpenOfflinePacks}
-                className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium text-[#8f6814] dark:text-[#d9ac48] hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors"
+                className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium text-[#8f6814] dark:text-[#d9ac48] hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors"
               >
                 {hasPackForPair
                   ? `${downloadedCodes.length} pack${downloadedCodes.length === 1 ? '' : 's'} ready`
@@ -1078,7 +1083,7 @@ export function InterpreterView({
               disabled={turns.length === 0}
               onClick={handleExportTranscript}
               aria-label="Export conversation transcript as text file"
-              className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-[#141f35] hover:bg-slate-50 dark:hover:bg-[#1c2a42] text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 disabled:opacity-45"
+              className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-[#141f35] hover:bg-slate-50 dark:hover:bg-[#1c2a42] text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 disabled:opacity-45"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export</span>
@@ -1087,11 +1092,11 @@ export function InterpreterView({
               type="button"
               disabled={turns.length === 0}
               onClick={() => {
-                onClearHistory();
+                setConfirmingClear(true);
                 fireHaptic('buttonTap');
               }}
               aria-label="Clear conversation history"
-              className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-[#141f35] hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 dark:hover:text-red-300 text-xs font-medium text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 disabled:opacity-45"
+              className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-[#141f35] hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 dark:hover:text-red-300 text-xs font-medium text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 disabled:opacity-45"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear</span>
@@ -1154,7 +1159,7 @@ export function InterpreterView({
           >
             <div className="flex items-center justify-between gap-3 text-xs text-slate-300">
               <span className="font-semibold text-[#d9ac48]">
-                {langB.name} ({langB.nativeName})
+                {languageLabel(langB)}
               </span>
               <SoundWaveVisualizer
                 mode={liveWaveMode}
@@ -1166,7 +1171,10 @@ export function InterpreterView({
                 hapticPulseKey={hapticPulseKey}
               />
             </div>
-            <p className="font-display text-2xl sm:text-3xl font-bold leading-snug text-white">
+            <p
+              {...textAttributes(latestTurn ? targetLang : 'en')}
+              className="font-display text-2xl sm:text-3xl font-bold leading-snug text-white"
+            >
               {topPartnerText}
             </p>
           </div>
@@ -1186,12 +1194,12 @@ export function InterpreterView({
                 {isAutoLive ? (
                   <>
                     <Square className="w-4 h-4 fill-current" />
-                    <span>Stop Auto-Detect</span>
+                    <span>Stop hands-free</span>
                   </>
                 ) : (
                   <>
                     <Radio className="w-4 h-4 text-[#d9ac48] dark:text-[#0b1220]" />
-                    <span>Hands-Free Auto-Detect</span>
+                    <span>Start hands-free</span>
                   </>
                 )}
               </button>
@@ -1203,7 +1211,7 @@ export function InterpreterView({
                   className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#c59633] hover:bg-[#b58626] text-[#0b1220] text-xs font-bold inline-flex items-center gap-1.5"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Translate Now</span>
+                  <span>Translate now</span>
                 </button>
               )}
 
@@ -1233,7 +1241,7 @@ export function InterpreterView({
                   fireHaptic('buttonTap');
                 }}
                 aria-label="Swap Dual-View languages"
-                className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] hover:bg-slate-100 dark:hover:bg-[#1c2a42] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
+                className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] hover:bg-slate-100 dark:hover:bg-[#1c2a42] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
                 <span>Swap</span>
@@ -1244,7 +1252,7 @@ export function InterpreterView({
                   onToggleFaceToFace();
                   fireHaptic('buttonTap');
                 }}
-                className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] hover:bg-slate-100 dark:hover:bg-[#1c2a42] text-xs font-semibold text-slate-700 dark:text-slate-200"
+                className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] hover:bg-slate-100 dark:hover:bg-[#1c2a42] text-xs font-semibold text-slate-700 dark:text-slate-200"
               >
                 Exit Dual-View
               </button>
@@ -1258,7 +1266,7 @@ export function InterpreterView({
           >
             <div className="flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
               <span className="font-semibold text-slate-900 dark:text-slate-100">
-                {langA.name} ({langA.nativeName})
+                {languageLabel(langA)}
               </span>
               {latestTurn && (
                 <button
@@ -1271,7 +1279,10 @@ export function InterpreterView({
                 </button>
               )}
             </div>
-            <p className="font-display text-2xl sm:text-3xl font-bold leading-snug text-slate-900 dark:text-white">
+            <p
+              {...textAttributes(latestTurn ? sourceLang : 'en')}
+              className="font-display text-2xl sm:text-3xl font-bold leading-snug text-slate-900 dark:text-white"
+            >
               {bottomUserText}
             </p>
             {gateSnapshot.phase === 'waiting_pause' && (
@@ -1301,7 +1312,7 @@ export function InterpreterView({
                   </h1>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {effectiveOffline
-                      ? 'Offline mode active — translating locally with downloaded language packs.'
+                      ? 'Offline: using the saved phrases in your language packs.'
                       : `${delayMeta.description}`}
                   </p>
                 </div>
@@ -1313,17 +1324,17 @@ export function InterpreterView({
                         type="button"
                         onClick={handleCommitNow}
                         data-testid="translate-now-btn"
-                        className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#c59633] hover:bg-[#b58626] text-[#0b1220] text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                        className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[#c59633] hover:bg-[#b58626] text-[#0b1220] text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
                       >
                         <Send className="w-3.5 h-3.5" />
-                        <span>Translate Now</span>
+                        <span>Translate now</span>
                       </button>
                     )}
                     {activeSpeaker && (
                       <button
                         type="button"
                         onClick={handleToggleMute}
-                        className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
+                        className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
                           muted
                             ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300'
                             : 'bg-white dark:bg-[#141f35] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
@@ -1341,10 +1352,10 @@ export function InterpreterView({
                       <button
                         type="button"
                         onClick={handleInterruptSpeech}
-                        className="min-h-[38px] px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 text-amber-900 dark:text-amber-200 text-xs font-semibold inline-flex items-center gap-1.5"
+                        className="min-h-[44px] px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 text-amber-900 dark:text-amber-200 text-xs font-semibold inline-flex items-center gap-1.5"
                       >
                         <Hand className="w-3.5 h-3.5" />
-                        <span>Stop Voice</span>
+                        <span>Stop voice</span>
                       </button>
                     )}
                   </div>
@@ -1376,21 +1387,21 @@ export function InterpreterView({
                   {connectingSpeaker === 'auto' ? (
                     <>
                       <RefreshCw className="w-4 h-4 animate-spin text-[#d9ac48] dark:text-[#0b1220]" />
-                      <span>Connecting hands-free mic...</span>
+                      <span>Connecting…</span>
                     </>
                   ) : activeSpeaker === 'auto' ? (
                     <>
                       <Square className="w-4 h-4 fill-current" />
                       <span>
-                        Stop Hands-Free ({detectedLiveSide === 'a' ? langA.name : langB.name}{' '}
-                        detected)
+                        Stop hands-free · hearing{' '}
+                        {detectedLiveSide === 'a' ? langA.name : langB.name}
                       </span>
                     </>
                   ) : (
                     <>
                       <Radio className="w-4 h-4 text-[#d9ac48] dark:text-[#0b1220]" />
                       <span>
-                        Hands-Free Auto-Detect ({langA.name} ↔ {langB.name})
+                        Start hands-free
                       </span>
                     </>
                   )}
@@ -1414,7 +1425,7 @@ export function InterpreterView({
                     )}
                     <span>
                       {connectingSpeaker === 'a'
-                        ? 'Connecting...'
+                        ? 'Connecting…'
                         : activeSpeaker === 'a'
                           ? `Stop ${langA.name}`
                           : `Speak ${langA.name}`}
@@ -1437,7 +1448,7 @@ export function InterpreterView({
                     )}
                     <span>
                       {connectingSpeaker === 'b'
-                        ? 'Connecting...'
+                        ? 'Connecting…'
                         : activeSpeaker === 'b'
                           ? `Stop ${langB.name}`
                           : `Speak ${langB.name}`}
@@ -1463,6 +1474,9 @@ export function InterpreterView({
 
               <div
                 data-testid="conversation-feed"
+                role="log"
+                aria-label="Conversation"
+                tabIndex={0}
                 className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[440px] overflow-y-auto px-5"
               >
                 {turns.length === 0 ? (
@@ -1488,15 +1502,27 @@ export function InterpreterView({
                           <span className="font-mono">{turn.timestamp}</span>
                         </div>
 
-                        <p className="font-display text-lg font-semibold text-slate-900 dark:text-white leading-snug">
+                        <p
+                          {...textAttributes(turn.targetLang)}
+                          className="font-display text-lg font-semibold text-slate-900 dark:text-white leading-snug"
+                        >
                           {turn.translatedText || '…'}
                         </p>
-                        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <p
+                          {...textAttributes(turn.sourceLang)}
+                          className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed"
+                        >
                           {turn.sourceText}
                         </p>
 
                         {turn.culturalNote && (
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                          <p
+                            className={
+                              isApproximateTurn(turn)
+                                ? 'rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:bg-amber-500/15 dark:text-amber-200'
+                                : 'text-xs text-slate-500 dark:text-slate-400'
+                            }
+                          >
                             {turn.culturalNote}
                           </p>
                         )}
@@ -1508,10 +1534,10 @@ export function InterpreterView({
                             onClick={() => void handlePlayTurn(turn)}
                             aria-label={
                               isPlayingThis
-                                ? `Stop ${toLang.name} audio for turn ${turn.id}`
-                                : `Play ${toLang.name} audio for turn ${turn.id}`
+                                ? `Stop ${toLang.name} audio`
+                                : `Play “${turn.sourceText}” in ${toLang.name}`
                             }
-                            className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-45 ${
+                            className={`min-h-[44px] px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-45 ${
                               isPlayingThis
                                 ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/40 text-[#8f6814] dark:text-[#d9ac48] font-semibold'
                                 : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
@@ -1546,7 +1572,7 @@ export function InterpreterView({
                             disabled={!turn.translatedText.trim()}
                             onClick={() => void handleCopyTurn(turn)}
                             aria-label={`Copy ${toLang.name} translation`}
-                            className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5 disabled:opacity-45"
+                            className="min-h-[44px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5 disabled:opacity-45"
                           >
                             {copiedTurnId === turn.id ? (
                               <>
@@ -1583,8 +1609,9 @@ export function InterpreterView({
                       <button
                         key={mode}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => setTypedSpeaker(mode)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                        className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                           active
                             ? 'bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220]'
                             : 'bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -1604,11 +1631,13 @@ export function InterpreterView({
                     id="quick-translate-input"
                     type="text"
                     value={typedText}
+                    maxLength={1500}
+                    dir="auto"
                     onChange={(e) => setTypedText(e.target.value)}
                     placeholder={
                       effectiveOffline
-                        ? 'Type an emergency, medical, or transit phrase (offline)...'
-                        : `Type in ${langA.name} or ${langB.name}...`
+                        ? 'Type a keyword, such as doctor…'
+                        : `Type ${langA.name} or ${langB.name}…`
                     }
                     className="flex-1 min-h-[44px] px-3.5 py-2 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
                   />
@@ -1619,7 +1648,7 @@ export function InterpreterView({
                     className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0b1220] dark:bg-[#c59633] hover:bg-[#162238] dark:hover:bg-[#d9ac48] text-white dark:text-[#0b1220] text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 shrink-0"
                   >
                     <Send className="w-4 h-4 text-[#d9ac48] dark:text-[#0b1220]" />
-                    <span>{isTranslatingText ? 'Translating...' : 'Translate'}</span>
+                    <span>{isTranslatingText ? 'Translating…' : 'Translate'}</span>
                   </button>
                 </div>
               </form>
@@ -1633,10 +1662,10 @@ export function InterpreterView({
           >
             <div>
               <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-                One-Tap Phrases · {langA.name} ↔ {langB.name}
+                Ready-made phrases
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Synced to your active languages. Tap any phrase to speak or display it immediately.
+                {langA.name} to {langB.name}. Tap one to add it to the conversation.
               </p>
             </div>
 
@@ -1648,10 +1677,16 @@ export function InterpreterView({
                   onClick={() => handleTapQuickPhrase(phrase)}
                   className="w-full text-left py-3 hover:bg-slate-50 dark:hover:bg-[#141f35] px-2 -mx-2 rounded-lg transition-colors space-y-1 cursor-pointer"
                 >
-                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">
+                  <p
+                    {...textAttributes(phrase.sourceLang)}
+                    className="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug"
+                  >
                     {phrase.sourceText}
                   </p>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                  <p
+                    {...textAttributes(phrase.targetLang)}
+                    className="text-sm text-slate-600 dark:text-slate-400 leading-snug"
+                  >
                     {phrase.translatedText}
                   </p>
                 </button>

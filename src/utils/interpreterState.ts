@@ -242,6 +242,15 @@ export function finalizeLiveDraftTurns(turns: ConversationTurn[]): ConversationT
     .filter((turn) => turn.sourceText.trim().length > 0 || turn.translatedText.trim().length > 0);
 }
 
+/** Combines saved turns with turns already on screen, without duplicates; on-screen turns win. */
+export function mergeTurns(
+  saved: ConversationTurn[],
+  onScreen: ConversationTurn[],
+): ConversationTurn[] {
+  const onScreenIds = new Set(onScreen.map((turn) => turn.id));
+  return [...saved.filter((turn) => !onScreenIds.has(turn.id)), ...onScreen];
+}
+
 export function filterPhrases(
   phrases: SavedPhraseItem[],
   category: PhraseCategory | 'all',

@@ -6,16 +6,32 @@ Hope Theory Labs takes the security and privacy of **Verba** users seriously.
 
 | Version | Branch | Security Support |
 | --- | --- | --- |
-| `1.1.x` | `main` (Stable Core) | Actively maintained |
-| `dev` | `dev` (Full Integrations) | Pre-release / active development |
+| `1.3.x` | `main` | Maintained |
+| Older | — | Please upgrade |
 
-## Security Architecture
+## How Verba is protected
 
-- **Server-Side Secret Isolation**: `GEMINI_API_KEY` is loaded strictly on the Node.js server (`server.ts` and `src/server/gemini.ts`) and is never exposed in Vite client bundles or `VITE_*` variables.
-- **Input Validation & Bounds**: All REST endpoints (`/api/translate/quick`, `/api/tts`) and WebSocket parameters (`/ws/translate`) validate types, enforce character/size limits, and cap WebSocket frame payloads at 256 KB.
-- **HTTP Hardening**: Production responses disable `x-powered-by` and emit `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: microphone=(self)`.
-- **Non-Root Containers**: The production `Dockerfile` runs exclusively as the unprivileged `node` user.
-- **Local-First Privacy (`Stable Core`)**: User language preferences and downloaded offline packs are stored locally in browser `localStorage`; Verba Stable Core does not store audio recordings on disk or in external databases.
+- **API key**: `GEMINI_API_KEY` stays on the server and is never part of the browser bundle.
+- **Sign-in**: the server checks the signature, audience, issuer and expiry of every Firebase ID token.
+- **Live sessions**: each connection needs a single-use ticket that expires after 30 seconds, and browser connections must come from an allowed origin.
+- **Limits**: requests are limited per user and per IP address, and live sessions per user and in total. Limits are held in memory for a single instance.
+- **Input**: sizes and languages are validated. Language names used in prompts come from the server.
+- **Errors**: details are logged on the server; users see a general message.
+- **Browser**: a Content-Security-Policy forbids inline scripts, and other sites cannot embed Verba unless configured.
+- **Database**: Firestore rules let a user reach only their own documents and validate every field.
+- **Container**: runs as a non-root user with production dependencies only.
+
+## What happens to user data
+
+| Data | Where it goes |
+| --- | --- |
+| Microphone audio | Streamed through the server to Google Gemini. Verba does not store it. |
+| Typed text | Sent through the server to Google Gemini. |
+| Conversation text | Saved in Firestore for signed-in users until they delete it. |
+| Language and voice settings | Saved on the device, and in Firestore when signed in. |
+| Offline phrases | Stay on the device. In Chrome, spoken offline input may use the browser's own speech service. |
+
+Server logs contain no transcripts, tokens or email addresses. Google's handling of Gemini API data depends on the plan attached to the API key; check it before launch.
 
 ## Reporting a Vulnerability
 

@@ -1,16 +1,15 @@
-## Summary
+## What and why
 
-<!-- Briefly describe what this PR changes and why. -->
+<!-- What changes for the user or the team, and why it is needed. -->
 
-## Target Branch
+## How it was tested
 
-- [ ] `dev` (Full Integrations)
-- [ ] `main` (Stable Core — bug fix or promoted verified feature)
+- [ ] `npm run check` passes
+- [ ] New behavior has a test, and bug fixes have a test that failed before
+- [ ] Checked on a phone-sized and a desktop screen, in light and dark mode
+- [ ] Checked with the keyboard only
+- [ ] No secrets, tokens or personal data in code, logs or screenshots
 
-## Verification Checklist
+## Risk and rollback
 
-- [ ] `npm run lint` passes with zero TypeScript errors
-- [ ] `npm test` passes all unit tests (new logic includes `*.test.ts` coverage)
-- [ ] `npm run build` succeeds cleanly
-- [ ] Verified desktop and mobile layouts in a browser with zero console errors
-- [ ] Confirmed no secrets, `.env` files, or API keys are committed
+<!-- What could go wrong, and how to undo it. -->

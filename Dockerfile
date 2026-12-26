@@ -1,35 +1,21 @@
-# Stage 1: Build Vite client bundle and verify TypeScript
+# Stage 1: build the client bundle and the server bundle
 FROM node:22-alpine AS builder
 WORKDIR /app
-
-COPY package.json package-lock.json* ./
-RUN npm ci
-
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-# Stage 2: Minimal non-root Cloud Run / Docker production image
+# Stage 2: runtime image with production dependencies only, running as a non-root user
 FROM node:22-alpine AS runner
 WORKDIR /app
-
-ENV NODE_ENV=production
-ENV PORT=8080
-
-COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev && npm install --no-save tsx
-
+ENV NODE_ENV=production PORT=8080
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/server.ts ./server.ts
-COPY --from=builder /app/src/server ./src/server
-COPY --from=builder /app/src/utils ./src/utils
-
-# Run strictly as unprivileged non-root user
-RUN chown -R node:node /app
+COPY --from=builder /app/dist-server ./dist-server
 USER node
-
 EXPOSE 8080
-
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:${PORT}/healthz || exit 1
-
-CMD ["npx", "--no-install", "tsx", "server.ts"]
+  CMD wget -qO- "http://127.0.0.1:${PORT}/healthz" || exit 1
+CMD ["node", "dist-server/server.js"]

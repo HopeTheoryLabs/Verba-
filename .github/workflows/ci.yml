@@ -4,7 +4,9 @@ on:
   push:
     branches: [main, dev]
   pull_request:
-    branches: [main, dev]
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -12,27 +14,35 @@ concurrency:
 
 jobs:
   verify:
-    name: Typecheck, Unit Tests & Production Build
+    name: Typecheck, lint, test, build and smoke test
     runs-on: ubuntu-latest
-
+    timeout-minutes: 15
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run smoke
+      - name: Fail on known vulnerabilities in production dependencies
+        run: npm audit --omit=dev --audit-level=high
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Typecheck (tsc --noEmit)
-        run: npm run lint
-
-      - name: Run unit tests
-        run: npm test
-
-      - name: Build production bundle
-        run: npm run build
+  docker:
+    name: Build and smoke test the container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: docker build -t verba:ci .
+      - run: docker run -d --name verba -p 8080:8080 -e GEMINI_API_KEY=smoke-test verba:ci
+      - run: node scripts/smoke.mjs http://127.0.0.1:8080
+      - if: failure()
+        run: docker logs verba

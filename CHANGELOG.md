@@ -4,6 +4,40 @@ All notable changes to **Verba by Hope Theory Labs** are documented in this file
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] — 2026-12-26
+
+### Fixed
+- **Offline safety**: offline mode no longer offers a phrase with a different meaning. A shellfish allergy could be shown as a peanut allergy, and "I lost my child" as "I lost my passport". Every meaningful word must now match, and similar phrases are clearly marked and never played automatically.
+- **Production**: opening `/` returned 404 because the code used Express 5 routes with Express 4 installed. The app now runs on Express 5.
+- **Installation**: `npm install`, `npm ci` and the Docker build failed. There is now one lockfile (`package-lock.json`), and the image no longer misses the Firebase configuration.
+- **Stability**: malformed connection requests and oversized frames no longer stop the server.
+- **Live sessions**: leaving while connecting no longer keeps a session slot and an upstream session open.
+- **Microphone**: it is now always released after an error, a failed reconnect, or a stop during the permission prompt.
+- **Reconnecting**: a failed reconnect retries and then reports an error instead of waiting forever.
+- **History**: clearing deletes everything, not only 50 turns, and says so if it fails. Turns made before signing in are kept.
+- **Captions**: Bengali, Japanese and other text is no longer split by extra spaces on the Speak tab, and stopping mid-sentence keeps the caption.
+- **Voice playback**: says when the device has no voice for a language instead of staying silent.
+- **Firefox**: records at the microphone's own rate when 16 kHz is not supported.
+
+### Added
+- Content-Security-Policy, WebSocket origin check, structured logs and optional `ALLOWED_ORIGINS` and `FRAME_ANCESTORS` settings.
+- Firestore index and deployment configuration.
+- Tests for the HTTP API, live sessions, token verification, microphone lifecycle and offline safety, plus a smoke test of the shipped build.
+- CI now lints, smoke-tests the build and builds the container.
+- A notice at sign-in explaining what is sent to Google and what is saved, and a confirmation before deleting history.
+
+### Changed
+- The Firestore library loads only after sign-in, which makes the main script about 65% smaller.
+- New versions wait for the user to choose **Update** instead of reloading during a conversation.
+- Accessibility: language and direction on translated text, larger touch targets, better contrast, a skip link, reduced motion, and quieter screen-reader announcements.
+- Clearer wording throughout. Pack sizes are now the real sizes, and the technical roadmap moved from the app to `docs/`, with work packages and a launch checklist.
+
+## [1.2.0] — 2026-12-24
+
+### Added
+- Google sign-in, synced history and preferences, API rate limits and single-use WebSocket tickets.
+- The Speak tab, default languages based on region, dark mode and Docker support.
+
 ## [1.1.0] — 2026-12-21
 
 ### Added

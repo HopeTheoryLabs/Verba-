@@ -1,0 +1,296 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import net, { type AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import test, { type TestContext } from 'node:test';
+import { WebSocket } from 'ws';
+import { createVerbaServer } from './app.ts';
+import { AuthError } from './auth.ts';
+import type { LiveCallbacks, LiveSession, TranslationProvider } from './gemini.ts';
+
+class FakeLiveSession implements LiveSession {
+  closed = false;
+  inputs: Array<Parameters<LiveSession['sendRealtimeInput']>[0]> = [];
+  sendRealtimeInput(input: Parameters<LiveSession['sendRealtimeInput']>[0]) {
+    this.inputs.push(input);
+  }
+  close() {
+    this.closed = true;
+  }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+async function until(condition: () => boolean, label: string): Promise<void> {
+  const deadline = Date.now() + 2_000;
+  while (!condition()) {
+    if (Date.now() > deadline) assert.fail(`Timed out waiting for: ${label}`);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+async function startServer(t: TestContext, overrides: Partial<TranslationProvider> = {}) {
+  const distDir = mkdtempSync(path.join(os.tmpdir(), 'verba-dist-'));
+  mkdirSync(path.join(distDir, 'assets'));
+  writeFileSync(path.join(distDir, 'index.html'), '<div id="root"></div>');
+  writeFileSync(path.join(distDir, 'assets', 'app-abc.js'), 'export {};');
+
+  const verba = createVerbaServer({
+    version: '9.9.9',
+    isProduction: true,
+    firebaseAuthDomain: 'example.firebaseapp.com',
+    verifyToken: async (token) => {
+      if (token === 'out.of.order') throw new Error('certificates unreachable: internal detail');
+      if (token !== 'good.user.token') throw new AuthError('Invalid authentication token.');
+      return { uid: 'user-1', email: null, emailVerified: true };
+    },
+    provider: {
+      connectLive: async () => new FakeLiveSession(),
+      translate: async () => ({ translatedText: 'Hola', pronunciation: '', briefNote: '' }),
+      speak: async () => ({ audioBase64: 'AAAA', mimeType: 'audio/wav' }),
+      ...overrides,
+    },
+  });
+  verba.serveClient(distDir);
+  verba.handleErrors();
+  const server = http.createServer(verba.app);
+  const closeWebSockets = verba.attachWebSockets(server);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  const base = `http://127.0.0.1:${port}`;
+
+  t.after(async () => {
+    closeWebSockets();
+    verba.dispose();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    rmSync(distDir, { recursive: true, force: true });
+  });
+
+  const openSocket = (query = '', options?: { origin?: string }) => {
+    const ticket = verba.issueTicket('user-1');
+    return new WebSocket(
+      `ws://127.0.0.1:${port}/ws/translate?ticket=${ticket}&sourceLang=bn&targetLang=en${query}`,
+      options,
+    );
+  };
+  const post = (url: string, body: unknown, token = 'good.user.token') =>
+    fetch(base + url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+  return { base, port, verba, openSocket, post };
+}
+
+function sendRaw(port: number, target: string, host: string): Promise<string> {
+  return new Promise((resolve) => {
+    const socket = net.connect(port, '127.0.0.1', () => {
+      socket.write(
+        `GET ${target} HTTP/1.1\r\nHost: ${host}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n` +
+          'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
+      );
+    });
+    let data = '';
+    socket.on('data', (chunk) => (data += chunk));
+    socket.on('error', () => resolve(data));
+    socket.on('close', () => resolve(data));
+  });
+}
+
+test('serves the app at the root and for client-side routes', async (t) => {
+  const { base } = await startServer(t);
+  for (const url of ['/', '/index.html', '/interpret/anything']) {
+    const res = await fetch(base + url);
+    assert.equal(res.status, 200, url);
+    assert.match(await res.text(), /id="root"/);
+    assert.equal(res.headers.get('cache-control'), 'no-cache', url);
+  }
+});
+
+test('caches hashed assets forever and never answers a missing one with HTML', async (t) => {
+  const { base } = await startServer(t);
+  const asset = await fetch(`${base}/assets/app-abc.js`);
+  assert.match(asset.headers.get('cache-control') ?? '', /max-age=31536000, immutable/);
+  const missing = await fetch(`${base}/assets/gone.js`);
+  assert.equal(missing.status, 404);
+  assert.match(missing.headers.get('content-type') ?? '', /text\/plain/);
+});
+
+test('sets security headers', async (t) => {
+  const { base } = await startServer(t);
+  const { headers } = await fetch(base);
+  const csp = headers.get('content-security-policy') ?? '';
+  assert.match(csp, /script-src 'self' https:\/\/apis\.google\.com;/);
+  assert.match(csp, /frame-src https:\/\/example\.firebaseapp\.com/);
+  assert.match(csp, /object-src 'none'/);
+  assert.equal(headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(headers.get('x-powered-by'), null);
+});
+
+test('API errors are JSON and never leak internals', async (t) => {
+  const { base, post } = await startServer(t, {
+    translate: async () => {
+      throw new Error('upstream key AIza-secret rejected');
+    },
+  });
+  const unknown = await fetch(`${base}/api/nope`);
+  assert.equal(unknown.status, 404);
+  assert.deepEqual(await unknown.json(), { error: 'Not found.' });
+
+  const malformed = await post('/api/translate/quick', '{bad');
+  assert.equal(malformed.status, 400);
+  assert.deepEqual(await malformed.json(), { error: 'Invalid request.' });
+
+  const upstream = await post('/api/translate/quick', {
+    text: 'hi',
+    sourceLang: 'en',
+    targetLang: 'es',
+  });
+  assert.equal(upstream.status, 502);
+  assert.doesNotMatch(await upstream.text(), /AIza/);
+});
+
+test('separates a bad token (401) from an auth outage (503)', async (t) => {
+  const { base, post } = await startServer(t);
+  assert.equal((await fetch(`${base}/api/ws-ticket`, { method: 'POST' })).status, 401);
+  assert.equal((await post('/api/ws-ticket', {}, 'bad.user.token')).status, 401);
+  const outage = await post('/api/ws-ticket', {}, 'out.of.order');
+  assert.equal(outage.status, 503);
+  assert.doesNotMatch(await outage.text(), /internal detail/);
+  assert.equal((await post('/api/ws-ticket', {})).status, 200);
+});
+
+test('validates translation and speech input', async (t) => {
+  const { post } = await startServer(t);
+  const pair = { sourceLang: 'en', targetLang: 'es' };
+  assert.equal((await post('/api/translate/quick', { ...pair, text: ' ' })).status, 400);
+  assert.equal(
+    (await post('/api/translate/quick', { ...pair, text: 'x'.repeat(1501) })).status,
+    400,
+  );
+  assert.equal(
+    (await post('/api/translate/quick', { text: 'hi', sourceLang: 'en', targetLang: 'xx' })).status,
+    400,
+  );
+  assert.equal((await post('/api/translate/quick', { ...pair, text: 'hi' })).status, 200);
+  assert.equal((await post('/api/tts', { text: 'x'.repeat(801), bcp47: 'es-ES' })).status, 400);
+  assert.equal((await post('/api/tts', { text: 'hola', bcp47: 'es-ES' })).status, 200);
+});
+
+test('rate limits each user', async (t) => {
+  const { post } = await startServer(t);
+  for (let i = 0; i < 15; i += 1) assert.equal((await post('/api/ws-ticket', {})).status, 200);
+  const limited = await post('/api/ws-ticket', {});
+  assert.equal(limited.status, 429);
+  assert.ok(Number(limited.headers.get('retry-after')) > 0);
+});
+
+test('malformed upgrade requests are rejected without stopping the server', async (t) => {
+  const { base, port } = await startServer(t);
+  assert.match(await sendRaw(port, '//', 'localhost'), /^HTTP\/1\.1 400/);
+  assert.match(await sendRaw(port, '/ws/translate', '['), /^HTTP\/1\.1 401/);
+  assert.match(await sendRaw(port, '/other', 'localhost'), /^HTTP\/1\.1 404/);
+  assert.equal((await fetch(`${base}/healthz`)).status, 200);
+});
+
+test('rejects WebSocket upgrades from another site', async (t) => {
+  const { openSocket } = await startServer(t);
+  const ws = openSocket('', { origin: 'https://evil.example' });
+  const status = await new Promise((resolve) => {
+    ws.on('unexpected-response', (_req, res) => resolve(res.statusCode));
+    ws.on('error', () => undefined);
+  });
+  assert.equal(status, 403);
+});
+
+test('an oversized frame ends that session only', async (t) => {
+  const upstream = new FakeLiveSession();
+  const { base, openSocket, verba } = await startServer(t, { connectLive: async () => upstream });
+  const ws = openSocket();
+  ws.on('error', () => undefined);
+  await new Promise((resolve) => ws.once('message', resolve)); // ready
+  ws.send('x'.repeat(300 * 1024));
+  await until(() => verba.activeSessions() === 0, 'slot released');
+  assert.equal(upstream.closed, true);
+  assert.equal((await fetch(`${base}/healthz`)).status, 200);
+});
+
+test('a client leaving during upstream connect releases its slot and the upstream', async (t) => {
+  const gate = deferred<LiveSession>();
+  const { openSocket, verba } = await startServer(t, { connectLive: () => gate.promise });
+  const ws = openSocket();
+  await new Promise((resolve) => ws.once('open', resolve));
+  await until(() => verba.activeSessions() === 1, 'slot taken');
+  ws.close();
+  await until(() => verba.activeSessions() === 0, 'slot released');
+
+  const upstream = new FakeLiveSession();
+  gate.resolve(upstream);
+  await until(() => upstream.closed, 'late upstream closed');
+});
+
+test('buffers early audio and forwards both directions', async (t) => {
+  const gate = deferred<LiveSession>();
+  let callbacks: LiveCallbacks | undefined;
+  const { openSocket } = await startServer(t, {
+    connectLive: (_request, cb) => {
+      callbacks = cb;
+      return gate.promise;
+    },
+  });
+  const ws = openSocket();
+  const received: Array<{ type: string; text?: string }> = [];
+  ws.on('message', (raw) => received.push(JSON.parse(raw.toString())));
+  await new Promise((resolve) => ws.once('open', resolve));
+  ws.send('null');
+  ws.send('not json');
+  ws.send(JSON.stringify({ audio: 'QUJD' }));
+  ws.send(JSON.stringify({ type: 'endOfTurn' }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  const upstream = new FakeLiveSession();
+  gate.resolve(upstream);
+  await until(() => upstream.inputs.length === 2, 'buffered audio forwarded');
+  assert.equal(upstream.inputs[0].audio?.data, 'QUJD');
+  assert.equal(upstream.inputs[1].audioStreamEnd, true);
+
+  callbacks!.onmessage({
+    serverContent: { outputTranscription: { text: 'Hello' }, turnComplete: true },
+  } as never);
+  await until(() => received.some((m) => m.type === 'turnComplete'), 'turn relayed');
+  assert.deepEqual(
+    received.map((m) => m.type),
+    ['ready', 'outputTranscript', 'turnComplete'],
+  );
+  ws.close();
+});
+
+test('explains when a user has too many live sessions', async (t) => {
+  const { openSocket, verba } = await startServer(t);
+  const first = openSocket();
+  const second = openSocket();
+  await until(() => verba.activeSessions() === 2, 'two sessions');
+  const third = openSocket();
+  const message = await new Promise<string>((resolve) =>
+    third.once('message', (raw) => resolve(raw.toString())),
+  );
+  assert.match(message, /Too many simultaneous live sessions/);
+  assert.equal(JSON.parse(message).fatal, true);
+  first.close();
+  second.close();
+  await until(() => verba.activeSessions() === 0, 'all released');
+});
+
+test('a ticket works once', async (t) => {
+  const { verba, port } = await startServer(t);
+  const target = `/ws/translate?ticket=${verba.issueTicket('user-1')}&sourceLang=bn&targetLang=bn`;
+  assert.match(await sendRaw(port, target, 'localhost'), /^HTTP\/1\.1 400/); // same language twice
+  assert.match(await sendRaw(port, target, 'localhost'), /^HTTP\/1\.1 401/); // already consumed
+});

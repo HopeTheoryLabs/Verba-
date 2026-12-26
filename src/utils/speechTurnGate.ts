@@ -30,7 +30,7 @@ export const TRANSLATION_DELAY_PRESETS: DelayPresetMeta[] = [
     label: 'Manual (Tap to Send)',
     shortLabel: 'Manual',
     pauseMs: 0,
-    description: 'Records until you tap Translate Now — zero interruptions.',
+    description: 'Records until you tap Translate now.',
   },
   {
     id: 'instant',

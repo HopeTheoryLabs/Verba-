@@ -2,18 +2,13 @@
 
 Thank you for contributing to **Verba**, built and maintained by **Hope Theory Labs**.
 
-## Branch Strategy
+## Branches
 
-We maintain two long-lived branches with clear responsibilities:
-
-| Branch | Purpose | Stability Standard |
-| --- | --- | --- |
-| `main` | **Verba Stable Core** — lean, zero-database production release requiring only `GEMINI_API_KEY`. | Always deployable; all checks (`npm run check`) must pass. |
-| `dev` | **Full Integrations** — extended enterprise integrations (Firebase, Google Workspace Company Brain, billing, concierge, onboarding). | Active integration branch; feature branches branch from and merge into `dev` first. |
+`main` is the release branch and must always be deployable. Work happens on short-lived branches that are merged through a pull request with green CI.
 
 ### Feature Workflow
 
-1. Create a short-lived branch from `dev` (or from `main` for Stable Core bug fixes):
+1. Create a short-lived branch from `main`:
    ```bash
    git checkout -b feat/your-feature-name
    ```
@@ -23,7 +18,9 @@ We maintain two long-lived branches with clear responsibilities:
    ```bash
    npm run check
    ```
-   This runs TypeScript checking (`npm run lint`), all unit tests (`npm test`), and a full production build (`npm run build`).
+   This runs the type check, linters, tests, production build and smoke test, the same as CI.
+5. Use npm only. `package-lock.json` is the single lockfile; commit it with any dependency change.
+6. Changing the offline matcher? Add the risky phrase to `src/utils/offlineSafety.test.ts` first.
 
 ## Commit Message Convention
 
@@ -39,7 +36,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/):
 ## Security Checklist
 
 - Never commit `.env` files, API keys, service account JSONs, or private OAuth client secrets.
-- Validate and bound all HTTP request bodies and WebSocket query parameters in `server.ts`.
+- Validate and bound all HTTP request bodies and WebSocket query parameters in `src/server/validation.ts`.
 - Keep all external AI SDK calls on the server side (`src/server/`).
 
 ## Contact
