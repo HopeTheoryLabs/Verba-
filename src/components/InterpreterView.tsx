@@ -47,35 +47,19 @@ interface InterpreterViewProps {
   onToggleOfflineMode: () => void;
   onOpenOfflinePacks: () => void;
   onClearHistory: () => Promise<void>;
+  hasMoreHistory?: boolean;
+  loadingOlder?: boolean;
+  onLoadOlderTurns?: () => void;
   onUpdateTurns: (updater: (prev: ConversationTurn[]) => ConversationTurn[]) => void;
 }
 
 export function InterpreterView(props: InterpreterViewProps) {
   const {
-    sourceLang,
-    targetLang,
-    voicePreset,
-    delayPreset,
-    hapticsEnabled,
-    faceToFace,
-    offlineMode,
-    deviceOnline,
-    downloadedCodes,
-    turns,
-    isAuthenticated,
-    authReady,
-    signingIn,
-    onSignIn,
-    onChangeSourceLang,
-    onChangeTargetLang,
-    onSwapLanguages,
-    onChangeVoicePreset,
-    onChangeDelayPreset,
-    onToggleHaptics,
-    onToggleFaceToFace,
-    onToggleOfflineMode,
-    onOpenOfflinePacks,
-    onClearHistory,
+    sourceLang, targetLang, voicePreset, delayPreset, hapticsEnabled, faceToFace,
+    offlineMode, deviceOnline, downloadedCodes, turns, isAuthenticated, authReady, signingIn,
+    onSignIn, onChangeSourceLang, onChangeTargetLang, onSwapLanguages, onChangeVoicePreset,
+    onChangeDelayPreset, onToggleHaptics, onToggleFaceToFace, onToggleOfflineMode,
+    onOpenOfflinePacks, onClearHistory, hasMoreHistory, loadingOlder, onLoadOlderTurns,
     onUpdateTurns,
   } = props;
 
@@ -121,9 +105,20 @@ export function InterpreterView(props: InterpreterViewProps) {
     onUpdateTurns,
   });
 
+  const handleUpdateSingleTurn = useCallback(
+    (turnId: string, updater: (turn: ConversationTurn) => ConversationTurn) => {
+      onUpdateTurns((prev) => prev.map((t) => (t.id === turnId ? updater(t) : t)));
+    },
+    [onUpdateTurns],
+  );
+
   const turnActions = useTurnActions({
     voicePreset,
     preferOffline: effectiveOffline || !isAuthenticated,
+    effectiveOffline,
+    downloadedCodes,
+    isAuthenticated,
+    onUpdateTurn: handleUpdateSingleTurn,
     onError: session.live.setErrorMessage,
     onClearError: session.live.clearError,
     onHaptic: fireHaptic,
@@ -355,6 +350,9 @@ export function InterpreterView(props: InterpreterViewProps) {
               effectiveOffline={effectiveOffline}
               playingTurnId={turnActions.playingTurnId}
               copiedTurnId={turnActions.copiedTurnId}
+              flippingTurnId={turnActions.flippingTurnId}
+              hasMoreHistory={hasMoreHistory}
+              loadingOlder={loadingOlder}
               hapticPulseKey={hapticPulseKey}
               typedText={typed.typedText}
               typedSpeaker={typed.typedSpeaker}
@@ -365,6 +363,8 @@ export function InterpreterView(props: InterpreterViewProps) {
               onSubmitTyped={(e) => void typed.submit(e)}
               onPlayTurn={(turn) => void turnActions.playTurn(turn)}
               onCopyTurn={(turn) => void turnActions.copyTurn(turn)}
+              onFlipTurn={(turn) => void turnActions.flipTurnDirection(turn)}
+              onLoadOlderTurns={onLoadOlderTurns}
             />
           </div>
 

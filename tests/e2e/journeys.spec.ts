@@ -348,6 +348,34 @@ test.describe('Verba core E2E journeys', () => {
       await context.setOffline(false);
     }
   });
+
+  test('9. Arabic translation renders dir="rtl" and Flip direction re-translates turn', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await signIn(page);
+
+    // Select Arabic via the Speak shortcut, then switch to Interpret
+    await page.getByTestId('quick-shortcut-ar').click();
+    await page
+      .getByRole('navigation', { name: 'Primary navigation' })
+      .getByRole('button', { name: 'Interpret' })
+      .click();
+
+    const input = page.getByLabel('Type a phrase to translate');
+    await input.fill('Good morning');
+    await page.getByRole('button', { name: 'Translate typed phrase' }).click();
+
+    const feed = page.getByTestId('conversation-feed');
+    const rtlOutput = feed.locator('[dir="rtl"][lang="ar-SA"]').first();
+    await expect(rtlOutput).toBeVisible();
+    await expect(rtlOutput).toContainText('[ar] Good morning');
+
+    // One-tap Flip direction re-translates into the opposite language (default primary: bn)
+    await feed.getByRole('button', { name: /Flip direction/i }).first().click();
+    await expect(feed).toContainText('Arabic → Bengali');
+    await expect(feed).toContainText('[bn] Good morning');
+  });
 });
 
 test.describe('Accessibility (WCAG 2.2 AA via axe-core)', () => {

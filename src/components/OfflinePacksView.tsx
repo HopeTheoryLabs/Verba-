@@ -314,7 +314,7 @@ export function OfflinePacksView({
 
                     <p
                       {...textAttributes(item.langCode)}
-                      className="font-display text-lg font-semibold text-slate-900 dark:text-white leading-snug"
+                      className="font-display text-lg font-semibold text-slate-900 dark:text-white leading-snug rtl:text-right"
                     >
                       {item.translated}
                     </p>

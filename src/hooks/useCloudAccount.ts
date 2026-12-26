@@ -1,7 +1,7 @@
 import type { User } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { signInWithGoogle, signOutUser, subscribeToAuth } from '../lib/firebase';
-import type { CloudUserPreferences } from '../lib/historyStore';
+import type { CloudUserPreferences, HistoryPageCursor } from '../lib/historyStore';
 import { mergeTurns, type ConversationTurn } from '../utils/interpreterState';
 
 const loadHistoryStore = () => import('../lib/historyStore');
@@ -22,8 +22,11 @@ export function useCloudAccount(options: {
   const [authReady, setAuthReady] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
+  const [hasMoreHistory, setHasMoreHistory] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const savedIds = useRef(new Set<string>());
   const pendingSaves = useRef(new Set<Promise<void>>());
+  const historyCursorRef = useRef<HistoryPageCursor>(null);
   const uid = user?.uid;
 
   useEffect(() => {
@@ -37,24 +40,32 @@ export function useCloudAccount(options: {
       if (previous && previous !== current) {
         // Never carry one account's conversation into a guest session or another account.
         savedIds.current.clear();
+        historyCursorRef.current = null;
+        setHasMoreHistory(false);
         setTurns([]);
       }
-      if (!nextUser) return;
+      if (!nextUser) {
+        historyCursorRef.current = null;
+        setHasMoreHistory(false);
+        return;
+      }
       const loadingFor = nextUser.uid;
       void (async () => {
         const store = await loadHistoryStore();
         const [preferences, history] = await Promise.allSettled([
           store.loadUserPreferences(loadingFor),
-          store.loadRecentTurns(loadingFor, 40),
+          store.loadRecentTurnsPage(loadingFor, 40),
         ]);
         if (current !== loadingFor) return; // Signed out or switched account meanwhile.
         if (preferences.status === 'fulfilled' && preferences.value) {
           onPreferencesLoaded(preferences.value);
         }
         if (history.status === 'fulfilled') {
-          const saved = history.value;
-          for (const turn of saved) savedIds.current.add(turn.id);
-          setTurns((onScreen) => mergeTurns(saved, onScreen));
+          const page = history.value;
+          historyCursorRef.current = page.cursor;
+          setHasMoreHistory(page.hasMore);
+          for (const turn of page.turns) savedIds.current.add(turn.id);
+          setTurns((onScreen) => mergeTurns(page.turns, onScreen));
         } else {
           setAccountError('Your saved history could not be loaded. New turns still work.');
         }
@@ -83,6 +94,24 @@ export function useCloudAccount(options: {
       pendingSaves.current.add(save);
     }
   }, [turns, uid]);
+
+  const loadOlderTurns = useCallback(async () => {
+    if (!uid || loadingOlder || !hasMoreHistory) return;
+    setLoadingOlder(true);
+    setAccountError(null);
+    try {
+      const store = await loadHistoryStore();
+      const page = await store.loadRecentTurnsPage(uid, 40, historyCursorRef.current);
+      historyCursorRef.current = page.cursor;
+      setHasMoreHistory(page.hasMore);
+      for (const turn of page.turns) savedIds.current.add(turn.id);
+      setTurns((onScreen) => mergeTurns(page.turns, onScreen));
+    } catch {
+      setAccountError('Could not load earlier turns. Please try again.');
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [hasMoreHistory, loadingOlder, setTurns, uid]);
 
   const signIn = useCallback(async () => {
     setSigningIn(true);
@@ -128,6 +157,8 @@ export function useCloudAccount(options: {
         return;
       }
     }
+    historyCursorRef.current = null;
+    setHasMoreHistory(false);
     setTurns([]);
   }, [uid, setTurns]);
 
@@ -136,10 +167,13 @@ export function useCloudAccount(options: {
     authReady,
     signingIn,
     accountError,
+    hasMoreHistory,
+    loadingOlder,
     dismissAccountError: useCallback(() => setAccountError(null), []),
     signIn,
     signOut,
     savePreferences,
+    loadOlderTurns,
     clearHistory,
   };
 }

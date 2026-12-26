@@ -1,4 +1,4 @@
-import { Loader2, Lock, Mic, ShieldCheck, Square, Volume2 } from 'lucide-react';
+import { Loader2, Lock, Mic, Square, Volume2 } from 'lucide-react';
 import type { LiveConnectionState } from '../hooks/useLiveSession';
 import type { TravelLanguage } from '../utils/languages';
 import type { SpeechGateSnapshot } from '../utils/speechTurnGate';
@@ -20,7 +20,6 @@ interface QuickMicOrbProps {
   langA: TravelLanguage;
   langB: TravelLanguage;
   onToggleMic: () => void;
-  onSignIn: () => void;
 }
 
 export function QuickMicOrb({
@@ -39,7 +38,6 @@ export function QuickMicOrb({
   langA,
   langB,
   onToggleMic,
-  onSignIn,
 }: QuickMicOrbProps) {
   const liveAuraScale =
     waveMode === 'speaking'
@@ -260,15 +258,9 @@ export function QuickMicOrb({
             hapticPulseKey={hapticPulseKey}
           />
         ) : needsSignIn ? (
-          <button
-            type="button"
-            disabled={signingIn}
-            onClick={onSignIn}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#c59633] hover:bg-[#b58626] dark:bg-[#d9ac48] dark:hover:bg-[#e5bc5e] text-[#0b1220] text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
-          >
-            <ShieldCheck className="w-4 h-4" />
-            <span>{signingIn ? 'Opening Google sign-in…' : 'Continue with Google'}</span>
-          </button>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            Tap Sign in above to start live voice · Saved phrases work offline without an account.
+          </p>
         ) : (
           <p className="text-sm text-slate-600 dark:text-slate-400">
             {isEffectiveOffline

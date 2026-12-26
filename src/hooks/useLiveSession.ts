@@ -4,6 +4,7 @@ import type { HapticCue } from '../utils/haptics';
 import type { SpeakerSide } from '../utils/interpreterState';
 import type { VoicePreset } from '../utils/languages';
 import type { SpeechGateSnapshot, TranslationDelayPreset } from '../utils/speechTurnGate';
+import { useWakeLock } from './useWakeLock';
 
 export type LiveSpeakerMode = SpeakerSide | 'auto';
 export type LiveConnectionState = 'idle' | 'connecting' | 'live';
@@ -49,6 +50,7 @@ export function useLiveSession({
   onHaptic,
 }: UseLiveSessionOptions) {
   const [liveState, setLiveState] = useState<LiveConnectionState>('idle');
+  useWakeLock(liveState !== 'idle');
   const [activeMode, setActiveMode] = useState<LiveSpeakerMode | null>(null);
   const [connectingMode, setConnectingMode] = useState<LiveSpeakerMode | null>(null);
   const [muted, setMutedState] = useState(false);

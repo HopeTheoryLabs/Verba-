@@ -249,7 +249,6 @@ export function QuickMicView({
             langA={langA}
             langB={langB}
             onToggleMic={handleToggleMic}
-            onSignIn={onSignIn}
           />
 
           {needsSignIn && (

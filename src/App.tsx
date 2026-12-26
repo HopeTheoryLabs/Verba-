@@ -306,6 +306,9 @@ function VerbaApp() {
             onToggleOfflineMode={() => setOfflineMode((prev) => !prev)}
             onOpenOfflinePacks={() => setActiveTab('offline')}
             onClearHistory={account.clearHistory}
+            hasMoreHistory={account.hasMoreHistory}
+            loadingOlder={account.loadingOlder}
+            onLoadOlderTurns={() => void account.loadOlderTurns()}
             onUpdateTurns={setTurns}
           />
         )}

@@ -136,6 +136,7 @@ test('sets security headers', async (t) => {
   assert.match(csp, /script-src 'self' https:\/\/apis\.google\.com;/);
   assert.match(csp, /frame-src https:\/\/example\.firebaseapp\.com/);
   assert.match(csp, /object-src 'none'/);
+  assert.doesNotMatch(csp, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
   assert.equal(headers.get('x-content-type-options'), 'nosniff');
   assert.equal(headers.get('x-powered-by'), null);
 });
