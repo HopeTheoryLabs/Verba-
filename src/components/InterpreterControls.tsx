@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   Download,
   FlipVertical2,
+  MessageSquareWarning,
   Timer,
   Trash2,
   Vibrate,
@@ -43,6 +44,7 @@ interface InterpreterControlsProps {
   onToggleOfflineMode: () => void;
   onToggleHaptics: () => void;
   onOpenOfflinePacks: () => void;
+  onOpenPartnerNotice?: () => void;
   onExportTranscript: () => void;
   onRequestClear: () => void;
 }
@@ -70,6 +72,7 @@ export function InterpreterControls({
   onToggleOfflineMode,
   onToggleHaptics,
   onOpenOfflinePacks,
+  onOpenPartnerNotice,
   onExportTranscript,
   onRequestClear,
 }: InterpreterControlsProps) {
@@ -226,6 +229,18 @@ export function InterpreterControls({
             <Vibrate className="w-3.5 h-3.5" />
             <span>{hapticsEnabled ? 'Haptics On' : 'Haptics Off'}</span>
           </button>
+
+          {onOpenPartnerNotice && (
+            <button
+              type="button"
+              onClick={onOpenPartnerNotice}
+              data-testid="notify-speaker-btn"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-[#141f35] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] transition-colors"
+            >
+              <MessageSquareWarning className="w-3.5 h-3.5 text-[#8f6814] dark:text-[#d9ac48]" />
+              <span>Notify speaker</span>
+            </button>
+          )}
 
           {effectiveOffline && (
             <button

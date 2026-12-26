@@ -19,6 +19,7 @@ import { DualViewStage } from './DualViewStage';
 import { InterpreterBanners } from './InterpreterBanners';
 import { InterpreterControls } from './InterpreterControls';
 import { LiveVoiceCard } from './LiveVoiceCard';
+import { PartnerNoticeCard } from './PartnerNoticeCard';
 import { QuickPhrasesSidebar } from './QuickPhrasesSidebar';
 import { VoiceStatusAnnouncer } from './SoundWaveVisualizer';
 
@@ -28,6 +29,7 @@ interface InterpreterViewProps {
   voicePreset: VoicePreset;
   delayPreset: TranslationDelayPreset;
   hapticsEnabled: boolean;
+  saveHistory?: boolean;
   faceToFace: boolean;
   offlineMode: boolean;
   deviceOnline: boolean;
@@ -46,6 +48,7 @@ interface InterpreterViewProps {
   onToggleFaceToFace: () => void;
   onToggleOfflineMode: () => void;
   onOpenOfflinePacks: () => void;
+  onDeleteTurn?: (turnId: string) => Promise<void>;
   onClearHistory: () => Promise<void>;
   hasMoreHistory?: boolean;
   loadingOlder?: boolean;
@@ -55,17 +58,18 @@ interface InterpreterViewProps {
 
 export function InterpreterView(props: InterpreterViewProps) {
   const {
-    sourceLang, targetLang, voicePreset, delayPreset, hapticsEnabled, faceToFace,
+    sourceLang, targetLang, voicePreset, delayPreset, hapticsEnabled, saveHistory = true, faceToFace,
     offlineMode, deviceOnline, downloadedCodes, turns, isAuthenticated, authReady, signingIn,
     onSignIn, onChangeSourceLang, onChangeTargetLang, onSwapLanguages, onChangeVoicePreset,
     onChangeDelayPreset, onToggleHaptics, onToggleFaceToFace, onToggleOfflineMode,
-    onOpenOfflinePacks, onClearHistory, hasMoreHistory, loadingOlder, onLoadOlderTurns,
+    onOpenOfflinePacks, onDeleteTurn, onClearHistory, hasMoreHistory, loadingOlder, onLoadOlderTurns,
     onUpdateTurns,
   } = props;
 
   const [hapticPulseKey, setHapticPulseKey] = useState(0);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
+  const [partnerNoticeOpen, setPartnerNoticeOpen] = useState(false);
 
   const hapticsEnabledRef = useRef(hapticsEnabled);
   const stopPlaybackRef = useRef<() => void>(() => undefined);
@@ -260,6 +264,10 @@ export function InterpreterView(props: InterpreterViewProps) {
           }
         }}
         onOpenOfflinePacks={onOpenOfflinePacks}
+        onOpenPartnerNotice={() => {
+          setPartnerNoticeOpen(true);
+          fireHaptic('buttonTap');
+        }}
         onExportTranscript={() => {
           exportTranscriptFile(turns, sourceLang, targetLang);
           fireHaptic('buttonTap');
@@ -364,6 +372,7 @@ export function InterpreterView(props: InterpreterViewProps) {
               onPlayTurn={(turn) => void turnActions.playTurn(turn)}
               onCopyTurn={(turn) => void turnActions.copyTurn(turn)}
               onFlipTurn={(turn) => void turnActions.flipTurnDirection(turn)}
+              onDeleteTurn={onDeleteTurn ? (turn) => void onDeleteTurn(turn.id) : undefined}
               onLoadOlderTurns={onLoadOlderTurns}
             />
           </div>
@@ -376,6 +385,13 @@ export function InterpreterView(props: InterpreterViewProps) {
           />
         </div>
       )}
+
+      <PartnerNoticeCard
+        open={partnerNoticeOpen}
+        targetLang={targetLang}
+        saveHistory={saveHistory}
+        onClose={() => setPartnerNoticeOpen(false)}
+      />
     </div>
   );
 }

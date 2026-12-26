@@ -397,4 +397,37 @@ describe('firestore.rules — additional collection & quota isolation invariants
     await assertFails(getDoc(doc(db, 'admin', 'config')));
     await assertFails(setDoc(doc(db, 'admin', 'config'), { open: true }));
   });
+
+  it('allows optional boolean saveHistory on preferences and rejects non-boolean values', async () => {
+    const db = verifiedDb('uid1');
+    await assertSucceeds(setDoc(doc(db, 'users', 'uid1'), validPrefs('uid1', { saveHistory: false })));
+    await assertSucceeds(
+      updateDoc(doc(db, 'users', 'uid1'), { saveHistory: true, updatedAt: serverTimestamp() }),
+    );
+    await assertFails(
+      updateDoc(doc(db, 'users', 'uid1'), { saveHistory: 'yes', updatedAt: serverTimestamp() }),
+    );
+  });
+
+  it('allows bounded future expiresAt TTL timestamp on turns and rejects past or >366d TTL', async () => {
+    const db = verifiedDb('uid1');
+    const now = Date.now();
+    const in365Days = Timestamp.fromMillis(now + 365 * 24 * 60 * 60 * 1000);
+    const inThePast = Timestamp.fromMillis(now - 60_000);
+    const in400Days = Timestamp.fromMillis(now + 400 * 24 * 60 * 60 * 1000);
+
+    await assertSucceeds(
+      setDoc(doc(db, 'users', 'uid1', 'turns', 'turn_ttl_ok'), validTurn('uid1', { expiresAt: in365Days })),
+    );
+    await assertFails(
+      setDoc(doc(db, 'users', 'uid1', 'turns', 'turn_ttl_past'), validTurn('uid1', { expiresAt: inThePast })),
+    );
+    await assertFails(
+      setDoc(doc(db, 'users', 'uid1', 'turns', 'turn_ttl_far'), validTurn('uid1', { expiresAt: in400Days })),
+    );
+    await assertFails(
+      setDoc(doc(db, 'users', 'uid1', 'turns', 'turn_ttl_str'), validTurn('uid1', { expiresAt: '2030-01-01' })),
+    );
+  });
 });
+

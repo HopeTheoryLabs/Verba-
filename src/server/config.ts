@@ -33,8 +33,10 @@ export interface ServerConfig {
   port: number;
   isProduction: boolean;
   firebaseProjectId: string;
+  firebaseProjectNumber: string;
   firebaseAuthDomain: string;
   firestoreDatabaseId: string;
+  appCheckEnforced: boolean;
   allowedOrigins: string[];
   frameAncestors: string[];
   hasGeminiKey: boolean;
@@ -44,14 +46,22 @@ export interface ServerConfig {
 }
 
 export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
+  const appCheckFlag = (env.APP_CHECK_ENFORCED ?? '').trim().toLowerCase();
+  const appCheckEnforced = appCheckFlag === 'true' || appCheckFlag === '1';
+  const firebaseProjectNumber =
+    env.FIREBASE_PROJECT_NUMBER?.trim() ||
+    (typeof firebaseConfig.messagingSenderId === 'string' ? firebaseConfig.messagingSenderId : '');
+
   return {
     port: parsePort(env.PORT),
     // Written out in full so scripts/build-server.mjs can fix it to "production" in the bundle.
     isProduction: process.env.NODE_ENV === 'production',
     firebaseProjectId: env.FIREBASE_PROJECT_ID?.trim() || firebaseConfig.projectId,
+    firebaseProjectNumber,
     firebaseAuthDomain: env.FIREBASE_AUTH_DOMAIN?.trim() || firebaseConfig.authDomain,
     firestoreDatabaseId:
       env.FIRESTORE_DATABASE_ID?.trim() || firebaseConfig.firestoreDatabaseId || '(default)',
+    appCheckEnforced,
     allowedOrigins: parseList(env.ALLOWED_ORIGINS),
     frameAncestors: parseList(env.FRAME_ANCESTORS),
     hasGeminiKey: Boolean(env.GEMINI_API_KEY?.trim()),

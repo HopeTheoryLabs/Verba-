@@ -4,9 +4,11 @@
  */
 
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { AccountPrivacyModal } from './components/AccountPrivacyModal';
 import { HopeTheoryFooter } from './components/BrandMark';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { InterpreterView } from './components/InterpreterView';
+import { LegalModal, type LegalDocKind } from './components/LegalModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { QuickMicView } from './components/QuickMicView';
 import { MobileBottomNav, TopBar, type AppTab } from './components/TopBar';
@@ -44,6 +46,7 @@ const OfflinePacksView = lazy(() =>
 const SOURCE_LANG_KEY = 'verba_source_lang_v2';
 const TARGET_LANG_KEY = 'verba_target_lang_v2';
 const VOICE_PRESET_KEY = 'verba_voice_preset';
+const SAVE_HISTORY_KEY = 'verba_save_history';
 
 /** Reads JSON from localStorage, falling back when it is missing, corrupt or the wrong shape. */
 function readLocalJson<T>(key: string, fallback: T, isValid: (value: unknown) => value is T): T {
@@ -110,9 +113,14 @@ function VerbaApp() {
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() =>
     readLocalJson(HAPTICS_STORAGE_KEY, true, isBoolean),
   );
+  const [saveHistory, setSaveHistory] = useState<boolean>(() =>
+    readLocalJson(SAVE_HISTORY_KEY, true, isBoolean),
+  );
   const [theme, setTheme] = useState<ThemeMode>(() => readInitialTheme());
   const [faceToFace, setFaceToFace] = useState(false);
   const [turns, setTurns] = useState<ConversationTurn[]>([]);
+  const [legalDoc, setLegalDoc] = useState<LegalDocKind | null>(null);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const [downloadedCodes, setDownloadedCodes] = useState<string[]>(() =>
     readLocalJson(OFFLINE_PACK_STORAGE_KEY, [], isStringArray),
@@ -135,9 +143,17 @@ function VerbaApp() {
     setVoicePreset(prefs.voicePreset);
     setDelayPreset(prefs.delayPreset);
     setHapticsEnabled(prefs.hapticsEnabled);
+    if (typeof prefs.saveHistory === 'boolean') {
+      setSaveHistory(prefs.saveHistory);
+    }
   }, []);
 
-  const account = useCloudAccount({ turns, setTurns, onPreferencesLoaded: applyCloudPreferences });
+  const account = useCloudAccount({
+    turns,
+    setTurns,
+    saveHistory,
+    onPreferencesLoaded: applyCloudPreferences,
+  });
   const { user, authReady, signingIn, accountError } = account;
 
   useEffect(() => {
@@ -145,10 +161,11 @@ function VerbaApp() {
       window.localStorage.setItem(VOICE_PRESET_KEY, voicePreset);
       window.localStorage.setItem(DELAY_PRESET_STORAGE_KEY, delayPreset);
       window.localStorage.setItem(HAPTICS_STORAGE_KEY, JSON.stringify(hapticsEnabled));
+      window.localStorage.setItem(SAVE_HISTORY_KEY, JSON.stringify(saveHistory));
     } catch {
       // Ignore storage errors
     }
-  }, [voicePreset, delayPreset, hapticsEnabled]);
+  }, [voicePreset, delayPreset, hapticsEnabled, saveHistory]);
 
   useEffect(() => {
     try {
@@ -182,6 +199,7 @@ function VerbaApp() {
       voicePreset,
       delayPreset,
       hapticsEnabled,
+      saveHistory,
       ...changed,
     });
   };
@@ -211,6 +229,10 @@ function VerbaApp() {
   const handleToggleHaptics = () => {
     setHapticsEnabled(!hapticsEnabled);
     syncPreferences({ hapticsEnabled: !hapticsEnabled });
+  };
+  const handleToggleSaveHistory = () => {
+    setSaveHistory(!saveHistory);
+    syncPreferences({ saveHistory: !saveHistory });
   };
 
   const isAuthenticated = Boolean(user);
@@ -287,6 +309,7 @@ function VerbaApp() {
             voicePreset={voicePreset}
             delayPreset={delayPreset}
             hapticsEnabled={hapticsEnabled}
+            saveHistory={saveHistory}
             faceToFace={faceToFace}
             offlineMode={offlineMode}
             deviceOnline={deviceOnline}
@@ -305,6 +328,7 @@ function VerbaApp() {
             onToggleFaceToFace={() => setFaceToFace((prev) => !prev)}
             onToggleOfflineMode={() => setOfflineMode((prev) => !prev)}
             onOpenOfflinePacks={() => setActiveTab('offline')}
+            onDeleteTurn={account.deleteTurn}
             onClearHistory={account.clearHistory}
             hasMoreHistory={account.hasMoreHistory}
             loadingOlder={account.loadingOlder}
@@ -356,7 +380,28 @@ function VerbaApp() {
         )}
       </main>
 
-      <HopeTheoryFooter />
+      <HopeTheoryFooter
+        onOpenPrivacy={() => setLegalDoc('privacy')}
+        onOpenTerms={() => setLegalDoc('terms')}
+        onOpenDataControls={() => setPrivacyOpen(true)}
+      />
+
+      <LegalModal
+        doc={legalDoc}
+        onClose={() => setLegalDoc(null)}
+        onSwitchDoc={setLegalDoc}
+      />
+
+      <AccountPrivacyModal
+        open={privacyOpen}
+        user={user}
+        saveHistory={saveHistory}
+        turnCount={turns.length}
+        onClose={() => setPrivacyOpen(false)}
+        onToggleSaveHistory={handleToggleSaveHistory}
+        onClearHistory={account.clearHistory}
+        onDeleteAccount={account.deleteAccount}
+      />
 
       <OfflineIndicator
         isOnline={deviceOnline}

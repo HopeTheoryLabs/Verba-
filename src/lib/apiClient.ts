@@ -1,4 +1,4 @@
-import { getAuthIdToken } from './firebase';
+import { getAppCheckToken, getAuthIdToken } from './firebase';
 
 export class ApiAuthError extends Error {
   constructor(message = 'Please sign in with Google to use live translation.') {
@@ -20,13 +20,18 @@ async function performAuthedPost(
   url: string,
   body: Record<string, unknown>,
   token: string,
+  appCheckToken: string | null,
 ): Promise<Response> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+  };
+  if (appCheckToken) {
+    headers['X-Firebase-AppCheck'] = appCheckToken;
+  }
   return fetch(url, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+    headers,
     body: JSON.stringify(body),
   });
 }
@@ -43,13 +48,21 @@ export async function authPostJson<T>(
   if (!token) {
     throw new ApiAuthError();
   }
+  let appCheckToken = await getAppCheckToken(false);
 
-  let response = await performAuthedPost(url, body, token);
+  let response = await performAuthedPost(url, body, token, appCheckToken);
   if (response.status === 401) {
-    const refreshed = await getAuthIdToken(true);
-    if (refreshed && refreshed !== token) {
-      token = refreshed;
-      response = await performAuthedPost(url, body, token);
+    const [refreshedToken, refreshedAppCheck] = await Promise.all([
+      getAuthIdToken(true),
+      getAppCheckToken(true),
+    ]);
+    if (
+      (refreshedToken && refreshedToken !== token) ||
+      (refreshedAppCheck && refreshedAppCheck !== appCheckToken)
+    ) {
+      token = refreshedToken ?? token;
+      appCheckToken = refreshedAppCheck ?? appCheckToken;
+      response = await performAuthedPost(url, body, token, appCheckToken);
     }
   }
 

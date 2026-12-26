@@ -3,19 +3,26 @@ import type { NextFunction, Request, Response } from 'express';
 export function buildContentSecurityPolicy(options: {
   firebaseAuthDomain: string;
   frameAncestors?: string[];
+  enableRecaptchaCsp?: boolean;
 }): string {
   const frameAncestors = ["'self'", ...(options.frameAncestors ?? [])].join(' ');
+  const recaptchaScripts = options.enableRecaptchaCsp
+    ? ' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/'
+    : '';
+  const recaptchaFrames = options.enableRecaptchaCsp
+    ? ' https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/'
+    : '';
   return [
     "default-src 'self'",
     // apis.google.com hosts the Google sign-in helper that Firebase Auth loads.
-    "script-src 'self' https://apis.google.com",
+    `script-src 'self' https://apis.google.com${recaptchaScripts}`,
     // Inline style attributes drive the audio meter and countdown bars.
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     "img-src 'self' data: https://*.googleusercontent.com",
     "media-src 'self' data: blob:",
     "connect-src 'self' ws: wss: https://*.googleapis.com",
-    `frame-src https://${options.firebaseAuthDomain} https://accounts.google.com`,
+    `frame-src https://${options.firebaseAuthDomain} https://accounts.google.com${recaptchaFrames}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",
@@ -29,6 +36,7 @@ export function securityHeaders(options: {
   isProduction: boolean;
   firebaseAuthDomain: string;
   frameAncestors?: string[];
+  enableRecaptchaCsp?: boolean;
 }) {
   const csp = buildContentSecurityPolicy(options);
   return (req: Request, res: Response, next: NextFunction): void => {

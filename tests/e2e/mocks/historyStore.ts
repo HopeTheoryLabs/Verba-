@@ -52,6 +52,16 @@ export async function saveConversationTurn(_uid: string, turn: ConversationTurn)
   window.localStorage.setItem(TURNS_KEY, JSON.stringify(existing));
 }
 
+export async function deleteConversationTurn(_uid: string, turnId: string): Promise<void> {
+  const remaining = readTurns().filter((t) => t.id !== turnId);
+  window.localStorage.setItem(TURNS_KEY, JSON.stringify(remaining));
+}
+
 export async function clearConversationHistory(_uid: string): Promise<void> {
   window.localStorage.setItem(TURNS_KEY, JSON.stringify([]));
+}
+
+export async function deleteUserAccountData(_uid: string): Promise<void> {
+  window.localStorage.removeItem(TURNS_KEY);
+  window.localStorage.removeItem(PREFS_KEY);
 }

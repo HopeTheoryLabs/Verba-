@@ -1,0 +1,134 @@
+# Verba Operations Runbook
+
+> Production deployment, monitoring, incident response, rollback, and secret rotation guide for **Verba by Hope Theory Labs**.
+
+---
+
+## 1. Cloud Run Deployment (Staging & Production)
+
+Always deploy with `--timeout=3600` so live WebSocket sessions are not severed at Cloud Run's default 5-minute request timeout, and mount `GEMINI_API_KEY` from Secret Manager (never as a plain env var or checked-in file).
+
+```bash
+# 1. Create or rotate the paid-tier Gemini API key in Secret Manager
+printf '%s' "$GEMINI_API_KEY" | gcloud secrets create verba-gemini-api-key \
+  --project="$PROJECT_ID" \
+  --replication-policy="automatic" \
+  --data-file=-
+
+# 2. Build & deploy Cloud Run service (replace SERVICE_NAME with verba-staging or verba)
+gcloud run deploy "$SERVICE_NAME" \
+  --project="$PROJECT_ID" \
+  --region="us-east1" \
+  --source=. \
+  --allow-unauthenticated \
+  --timeout=3600 \
+  --concurrency=40 \
+  --min-instances=0 \
+  --max-instances=10 \
+  --memory=512Mi \
+  --cpu=1 \
+  --set-secrets="GEMINI_API_KEY=verba-gemini-api-key:latest" \
+  --set-env-vars="NODE_ENV=production,DAILY_LIVE_MINUTES_LIMIT=30,LIVE_IDLE_TIMEOUT_MS=90000,MAX_LIVE_SESSION_MS=900000,APP_CHECK_ENFORCED=true,FIREBASE_PROJECT_NUMBER=${PROJECT_NUMBER}"
+
+# 3. Verify deployment with Verba's built-in smoke test
+SERVICE_URL=$(gcloud run services describe "$SERVICE_NAME" --project="$PROJECT_ID" --region="us-east1" --format="value(status.url)")
+node scripts/smoke.mjs "$SERVICE_URL"
+```
+
+---
+
+## 2. Firestore Rules, Composite Index & TTL Policy
+
+Deploy security rules and composite indexes via `gcloud` (or Firebase CLI if preferred for non-Starter-Tier projects), and enable Firestore TTL auto-expiry on `expiresAt` (set to 365 days on every saved conversation turn):
+
+```bash
+# Deploy composite index for /users/{uid}/turns (ownerId ASC, createdAt DESC)
+gcloud firestore indexes composite create \
+  --project="$PROJECT_ID" \
+  --database="$FIRESTORE_DB_ID" \
+  --collection-group=turns \
+  --field-config=field-path=ownerId,order=ascending \
+  --field-config=field-path=createdAt,order=descending
+
+# Enable Firestore TTL policy on conversation turns (365-day auto-expiry)
+gcloud firestore fields ttls update expiresAt \
+  --project="$PROJECT_ID" \
+  --database="$FIRESTORE_DB_ID" \
+  --collection-group=turns \
+  --enable-ttl
+```
+
+---
+
+## 3. Monitoring, Structured Log Metrics & 5-Minute Alerts
+
+Verba emits structured JSON logs to stdout (auto-ingested by Cloud Logging) with **zero PII, zero transcripts, and zero secrets**:
+
+| Log event (`jsonPayload.event`) | Fields | Purpose / Alert |
+|---|---|---|
+| `live.session_ended` | `durationSec`, `reason` (`client_closed`, `idle_timeout`, `max_duration`, `daily_limit`, `upstream_closed`, `connect_failed`) | Track live session minutes, abnormal disconnect rate, and daily-limit hits |
+| `live.turn_latency` | `firstAudioMs` | Distribution metric (`p50` / `p95` end-of-speech → first translated audio) |
+| `live.connect_failed` / `live.upstream_error` | `error` | Alert if `> 3` errors in 5 minutes |
+| `translate.failed` / `tts.failed` | `error` | Alert if `> 5%` of requests fail over 5 minutes |
+| `auth.verify_unavailable` / `appcheck.verify_unavailable` | `error` | Alert immediately (upstream Google JWKS/cert outage) |
+
+### Recommended Cloud Monitoring Setup
+1. **Uptime Check**: HTTPS `GET https://<verba-domain>/healthz` every **1 minute**, expecting HTTP `200` and body matching `"status":"ok"`. Alert after **2 consecutive failures** (5-minute notification window).
+2. **Error-Rate Alert**: Cloud Run `run.googleapis.com/request_count` where `response_code_class="5xx"` exceeds **2% over 5 minutes**.
+3. **Latency Dashboard**: Log-based distribution metric on `jsonPayload.event="live.turn_latency"` extracting `jsonPayload.firstAudioMs` (target `p95 < 2500 ms`).
+4. **Spend Guardrail**: Set a GCP Billing Budget alert at 50%, 80%, and 100% of monthly Gemini + Cloud Run target spend, paired with `DAILY_LIVE_MINUTES_LIMIT=30`.
+5. **Frontend Error Tracking (Optional)**: Set `VITE_ERROR_REPORTING_URL` at build time to receive PII-scrubbed (`src/lib/errorReporting.ts`) `ErrorBoundary` and unhandled-rejection reports.
+
+---
+
+## 4. Instant Rollback Procedure
+
+Cloud Run retains immutable revisions. To roll back immediately to the previous healthy revision:
+
+```bash
+# 1. List recent revisions
+gcloud run revisions list \
+  --service="$SERVICE_NAME" \
+  --project="$PROJECT_ID" \
+  --region="us-east1" \
+  --limit=5
+
+# 2. Shift 100% traffic to the known-good revision
+gcloud run services update-traffic "$SERVICE_NAME" \
+  --project="$PROJECT_ID" \
+  --region="us-east1" \
+  --to-revisions="<PREVIOUS_REVISION_NAME>=100"
+
+# 3. Verify health
+node scripts/smoke.mjs "$SERVICE_URL"
+```
+
+---
+
+## 5. Gemini API Key Rotation
+
+```bash
+# 1. Add a new version in Secret Manager
+printf '%s' "$NEW_GEMINI_API_KEY" | gcloud secrets versions add verba-gemini-api-key \
+  --project="$PROJECT_ID" \
+  --data-file=-
+
+# 2. Roll out a new Cloud Run revision picking up :latest
+gcloud run services update "$SERVICE_NAME" \
+  --project="$PROJECT_ID" \
+  --region="us-east1" \
+  --update-secrets="GEMINI_API_KEY=verba-gemini-api-key:latest"
+
+# 3. Smoke test, then disable/destroy the old secret version and revoke the old key in AI Studio
+node scripts/smoke.mjs "$SERVICE_URL"
+```
+
+---
+
+## 6. Firebase App Check & Browser API Key Restrictions
+
+1. In Google Cloud Console → **APIs & Services → Credentials**, restrict the browser Firebase API key to:
+   - **HTTP referrers**: `https://<your-verba-domain>/*`, `https://<your-staging-domain>/*`, `http://localhost:3000/*` (dev only).
+   - **API restrictions**: Identity Toolkit API, Token Service API, Cloud Firestore API, Firebase App Check API, Firebase Installations API.
+2. Enable **reCAPTCHA Enterprise** in Firebase Console → **App Check** for the Web App, set `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` at build time, and set `APP_CHECK_ENFORCED=true` + `FIREBASE_PROJECT_NUMBER=<number>` on Cloud Run.
+3. Once verified in monitoring mode, enforce App Check on **Cloud Firestore** in Firebase Console.
