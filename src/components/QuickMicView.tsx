@@ -767,7 +767,6 @@ export function QuickMicView({
                     type="button"
                     data-testid={`quick-shortcut-${shortcut.code}`}
                     aria-pressed={isSelected}
-                    aria-label={`Pair ${langA.name} with ${shortcut.label}`}
                     onClick={() => handleQuickPairShortcut(shortcut.code)}
                     className={`min-h-[44px] px-3 py-2 rounded-xl border text-center flex flex-col items-center justify-center leading-tight transition-all cursor-pointer active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633] ${
                       isSelected

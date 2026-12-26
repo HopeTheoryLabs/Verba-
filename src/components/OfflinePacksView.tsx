@@ -334,7 +334,7 @@ export function OfflinePacksView({
                         onClick={() =>
                           void handlePlayOfflinePhrase(item.id, item.translated, item.langCode)
                         }
-                        aria-label={`${playingId === item.id ? 'Stop' : 'Play'} “${item.english}” in ${item.langName}`}
+                        aria-label={`${playingId === item.id ? 'Stop' : 'Listen'}: “${item.english}” in ${item.langName}`}
                         className="min-h-[44px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5"
                       >
                         <Volume2 className="w-3.5 h-3.5" />
@@ -351,7 +351,7 @@ export function OfflinePacksView({
                             note: [item.pronunciation, item.note].filter(Boolean).join(' · '),
                           })
                         }
-                        aria-label={`Show “${item.english}” in the interpreter`}
+                        aria-label={`Show in interpreter: “${item.english}”`}
                         className="min-h-[44px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5"
                       >
                         <ArrowUpRight className="w-3.5 h-3.5" />
