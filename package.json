@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings && eslint firestore.rules",
     "test": "tsx --test \"src/**/*.test.ts\"",
+    "test:rules": "firebase emulators:exec --only firestore --project verba-rules-test \"tsx --test tests/firestore.rules.test.ts\"",
     "smoke": "node scripts/smoke.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run smoke",
     "clean": "node -e \"for (const d of ['dist','dist-server','dev-dist']) fs.rmSync(d,{recursive:true,force:true})\""
@@ -25,6 +26,7 @@
   },
   "devDependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/express": "^5.0.0",
     "@types/node": "^22.14.0",
@@ -35,6 +37,7 @@
     "esbuild": "^0.28.0",
     "eslint": "^10.17.0",
     "firebase": "^13.5.1",
+    "firebase-tools": "^15.40.0",
     "lucide-react": "^0.546.0",
     "oxlint": "^1.99.0",
     "react": "^19.0.1",
