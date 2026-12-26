@@ -4,6 +4,17 @@ All notable changes to **Verba by Hope Theory Labs** are documented in this file
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Firestore rules emulator suite (WP 1.3)**: 21 automated `@firebase/rules-unit-testing` tests in `tests/firestore.rules.test.ts` wired into CI covering all 12 cases in `security_spec.md`, owner CRUD, history pagination query, >200-turn batched delete, `/usage` isolation, `saveHistory` toggle, and bounded 365-day `expiresAt` TTL.
+- **Server session caps & daily quotas (WP 1.2)**: 90s server-enforced idle timeout, 15-minute maximum session duration, periodic 60s usage billing, and per-user daily live-minute allowance (`DAILY_LIVE_MINUTES_LIMIT=30`) backed by Firestore REST with in-memory fallback.
+- **Browser E2E & WCAG 2.2 AA CI (WP 2.1)**: 22 Playwright tests across Chromium & WebKit covering core user journeys plus zero-violation `@axe-core/playwright` scans in light & dark mode.
+- **Shared `useLiveSession` hook & decomposed views (WP 2.2)**: Unified live-session logic across Speak and Interpret, split `InterpreterView` and `QuickMicView` into focused `<400`-line components enforced by `npm run check:structure`, and pruned dead exports.
+- **Self-hosted fonts, bundle budgets & audio/UX polish (WP 2.5, 2.8)**: Self-hosted `@fontsource` fonts (zero external Google Fonts requests/CSP), `npm run check:budgets` gzip ceilings, Screen Wake Lock (`useWakeLock`), Butterworth anti-aliased `StreamingResampler`, synchronous iOS Safari `AudioContext` unlock, Arabic RTL polish, cursor-based history pagination, and one-tap **Flip direction** correction.
+- **Observability, Firebase App Check, Privacy & Data Controls (WP 1.5–1.8)**: Turn-latency structured logging (`live.turn_latency`), opt-in PII-scrubbed frontend error reporting (`src/lib/errorReporting.ts`), `docs/RUNBOOK.md`, optional Firebase App Check JWKS enforcement (`src/server/appCheck.ts`), draft Privacy Policy & Terms modals (18+ & non-medical/legal disclaimers), one-tap localized **Notify speaker** consent card, per-turn **Delete**, **Save history** toggle, **Delete my account** flow, 365-day turn TTL, and `npm run export:phrases-csv` for native/medical offline phrase review.
+- **Supply-chain hardening (WP 2.6)**: Added `.github/CODEOWNERS`, `.github/dependabot.yml`, `.github/workflows/codeql.yml`, and pinned all GitHub Actions in `.github/workflows/*.yml` to full 40-character commit SHAs.
+
 ## [1.3.0] — 2026-12-26
 
 ### Fixed

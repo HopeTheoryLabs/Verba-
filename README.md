@@ -85,9 +85,14 @@ Open `http://localhost:3000` in a modern browser with microphone access enabled.
 | `npm start` | Runs the production build. Run `npm run build` first. |
 | `npm run typecheck` | Strict TypeScript check. |
 | `npm run lint` | Lints the code (oxlint) and the Firestore rules (ESLint). |
+| `npm run check:structure` | Verifies every `src/components/*.tsx` file stays `<= 400` lines. |
+| `npm run check:budgets` | Verifies gzipped production JS/CSS chunks stay within bundle budgets. |
 | `npm test` | Unit and integration tests, using Node's test runner. No network needed. |
+| `npm run test:rules` | Runs 21 Firestore security-rules tests against the local Firestore Emulator. |
+| `npm run test:e2e` | Runs Playwright Chromium & WebKit E2E + WCAG 2.2 AA axe-core tests. |
+| `npm run export:phrases-csv` | Exports all 67 bundled offline phrases to a UTF-8 CSV for native/medical review. |
 | `npm run smoke` | Starts the production build and checks that it really serves the app. |
-| `npm run check` | All of the above, in the same order as CI. |
+| `npm run check` | Runs typecheck, lint, structure, unit tests, build, bundle budgets, and smoke test. |
 
 ---
 
@@ -97,16 +102,17 @@ Open `http://localhost:3000` in a modern browser with microphone access enabled.
 .
 ├── server.ts                 # Entry point: reads config, starts HTTP and WebSocket, shuts down cleanly
 ├── src/
-│   ├── App.tsx               # App shell and settings
-│   ├── components/           # Screens and UI
-│   ├── hooks/                # Account and cloud sync, online status, install prompt
-│   ├── lib/                  # Browser side effects: live audio, speech, Firebase, API client
-│   ├── server/               # HTTP API, live sessions, auth, rate limits, Gemini
-│   └── utils/                # Pure logic: turn gate, language detection, offline phrases
+│   ├── App.tsx               # App shell, privacy/legal modals, and settings
+│   ├── components/           # Modular screens and UI (all <= 400 lines)
+│   ├── hooks/                # Shared live session, cloud account, Wake Lock, online status
+│   ├── lib/                  # Browser side effects: live audio, speech, Firebase/App Check, error scrubbing
+│   ├── server/               # HTTP API, live sessions, auth, App Check, quotas, rate limits, Gemini
+│   └── utils/                # Pure logic: turn gate, Butterworth PCM DSP, language detection, offline phrases
 ├── public/                   # Icons, theme script, microphone worklet
-├── scripts/                  # Server bundling and smoke test
-├── docs/                     # Architecture, roadmap, work packages, launch checklist
-├── firestore.rules           # Who can read and write what
+├── scripts/                  # Server bundling, structure/budget guards, phrase CSV export, smoke test
+├── tests/                    # Firestore rules emulator tests and Playwright E2E/a11y suite
+├── docs/                     # Architecture, runbook, roadmap, work packages, launch checklist
+├── firestore.rules           # Who can read and write what (tested in CI)
 └── firestore.indexes.json    # Index that loading history needs
 ```
 

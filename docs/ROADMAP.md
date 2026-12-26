@@ -39,31 +39,31 @@ Today's scores are one reviewer's judgment. A 10 is not: it needs the evidence b
 
 Goal: real people can use Verba without risk to them or to the budget.
 
-| # | Item | Size | Owner | Needs |
+| # | Item | Size | Owner | Status / Needs |
 | --- | --- | :-: | --- | --- |
-| 1.1 | Test with real services on real phones | S | Developer | API key, Firebase access |
-| 1.2 | Usage limits and budget alert | M | Developer | 1.4 |
-| 1.3 | Automatic tests for the database rules | M | Developer | — |
-| 1.4 | Production and staging environments | M | Developer | Google Cloud access |
-| 1.5 | Error tracking and alerts | M | Developer | 1.4 |
-| 1.6 | App Check and a restricted browser key | S | Developer | 1.4 |
-| 1.7 | Privacy, terms and account deletion | M | Owner and developer | Lawyer |
-| 1.8 | Native speaker review of offline phrases | M | Owner | Two reviewers per language |
+| 1.1 | Test with real services on real phones | S | Developer | Pending real iPhone/Android/Firefox run (needs live API key & Firebase) |
+| 1.2 | Usage limits and budget alert | M | Developer | **Code shipped (PR #4)** — budget alert configured in GCP (1.4) |
+| 1.3 | Automatic tests for the database rules | M | Developer | **Done in CI (PR #3, PR #8 — 21 emulator tests)** |
+| 1.4 | Production and staging environments | M | Developer | Runbook ready (`docs/RUNBOOK.md`) — needs GCP Cloud Run & Firestore deploy |
+| 1.5 | Error tracking and alerts | M | Developer | **Code & runbook shipped (PR #8)** — wire Cloud Monitoring alerts in GCP (1.4) |
+| 1.6 | App Check and a restricted browser key | S | Developer | **Code shipped (PR #8)** — restrict key & enable reCAPTCHA Enterprise in GCP (1.4) |
+| 1.7 | Privacy, terms and account deletion | M | Owner and developer | **Draft modals, TTL & data controls shipped (PR #8)** — needs lawyer sign-off |
+| 1.8 | Native speaker review of offline phrases | M | Owner | **CSV exporter shipped (PR #8)** — needs two native reviewers per language + medical sign-off |
 
 ## Milestone 2: public launch
 
 Goal: strangers can rely on Verba, and the team can change it safely.
 
-| # | Item | Size | Owner | Needs |
+| # | Item | Size | Owner | Status / Needs |
 | --- | --- | :-: | --- | --- |
-| 2.1 | Browser tests in CI | M | Developer | — |
-| 2.2 | One live-session hook and smaller screens | L | Developer | **2.1 first** |
-| 2.3 | More than one server, automatic deployment | M | Developer | 1.2, 1.4 |
-| 2.4 | Accessibility review | M | Designer and developer | 2.2 |
-| 2.5 | Speed limits and self-hosted fonts | S | Developer | 1.5 |
-| 2.6 | Supply chain and repository protection | S | Owner | — |
-| 2.7 | Domain and link previews | S | Owner | Domain |
-| 2.8 | Better conversations | M | Designer and developer | 1.1 |
+| 2.1 | Browser tests in CI | M | Developer | **Done in CI (PR #5, PR #7, PR #8 — 22 Chromium/WebKit + axe-core tests)** |
+| 2.2 | One live-session hook and smaller screens | L | Developer | **Done (PR #6 — enforced by `check:structure`)** |
+| 2.3 | More than one server, automatic deployment | M | Developer | Needs 1.4 (Cloud Run staging/prod) |
+| 2.4 | Accessibility review | M | Designer and developer | Automated WCAG 2.2 AA green in CI — needs manual screen-reader pass |
+| 2.5 | Speed limits and self-hosted fonts | S | Developer | **Done (PR #7 — `@fontsource` + `check:budgets`)** |
+| 2.6 | Supply chain and repository protection | S | Owner | **Done (PR #9 — CODEOWNERS, Dependabot, CodeQL, SHA-pinned Actions, branch protection)** |
+| 2.7 | Domain and link previews | S | Owner | Needs production domain |
+| 2.8 | Better conversations | M | Designer and developer | **Code shipped (PR #7 — Wake Lock, Butterworth DSP, iOS AudioContext, RTL, pagination, Flip direction)** |
 
 ## Milestone 3: best in class
 
