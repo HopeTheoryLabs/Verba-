@@ -48,7 +48,7 @@
     "esbuild": "^0.28.0",
     "eslint": "^10.17.0",
     "firebase": "^13.5.1",
-    "firebase-tools": "^15.40.0",
+    "firebase-tools": "^16.0.1",
     "lucide-react": "^0.546.0",
     "oxlint": "^1.99.0",
     "react": "^19.0.1",
