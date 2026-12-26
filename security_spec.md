@@ -1,6 +1,6 @@
 # Verba Firestore Rules Specification
 
-These are the cases `firestore.rules` must satisfy. They are not automated yet; see item 1.3 in [docs/WORK_PACKAGES.md](docs/WORK_PACKAGES.md).
+These invariants and negative payloads are enforced by [`firestore.rules`](firestore.rules) and verified automatically against the Firebase Firestore Emulator in [`tests/firestore.rules.test.ts`](tests/firestore.rules.test.ts) (`npm run test:rules` and the `firestore-rules` CI job).
 
 ## 1. Data Invariants
 1. Every document under `/users/{userId}` and `/users/{userId}/turns/{turnId}` belongs strictly to `userId == request.auth.uid`, and writes require `request.auth.token.email_verified == true`.
@@ -8,8 +8,9 @@ These are the cases `firestore.rules` must satisfy. They are not automated yet; 
 3. No shadow/ghost fields may be injected into preferences or turns (`keys().hasOnly(...)` on create and `affectedKeys().hasOnly(...)` on update).
 4. All string fields enforce explicit max length bounds (`sourceText <= 1000`, `translatedText <= 1500`, `culturalNote <= 600`, `timestamp <= 16`) and IDs match `^[a-zA-Z0-9_\-]+$` (`<= 128` chars).
 5. Server timestamps are enforced on create (`createdAt == request.time`) and update (`updatedAt == request.time`).
-6. No blanket reads or client-delegated list queries: `allow list` on `/users/{userId}/turns/{turnId}` verifies `isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid`.
+6. No blanket reads or client-delegated list queries: `allow list` on `/users/{userId}/turns/{turnId}` verifies `isOwner(userId) && resource.data.ownerId == request.auth.uid`, and `/users` cannot be listed.
 7. Conversation turns are immutable records (create and delete only; no client update tampering).
+8. Server-only usage quota records under `/usage/{userId}/days/{dayId}` deny all client reads and writes.
 
 ## 2. The "Dirty Dozen" Payloads (Must All Be Denied)
 1. **Unauthenticated read** on `/users/uid1/turns/turn_1` -> `PERMISSION_DENIED`.

@@ -160,5 +160,9 @@ service cloud.firestore {
           && existing().ownerId == request.auth.uid;
       }
     }
+    // Server-only daily live-minute usage records (never readable or writable by clients)
+    match /usage/{userId}/days/{dayId} {
+      allow read, write: if false;
+    }
   }
 }
