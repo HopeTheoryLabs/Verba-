@@ -33,7 +33,10 @@
   "ignorePatterns": [
     "dist",
     "dist-server",
+    "dist-e2e",
     "dev-dist",
+    "playwright-report",
+    "test-results",
     "node_modules"
   ],
   "overrides": [

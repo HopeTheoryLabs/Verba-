@@ -6,8 +6,33 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const isE2E = process.env.VITE_E2E_TEST === '1';
+  const rootDir = import.meta.dirname;
+  const firebaseTarget = path.resolve(rootDir, 'src/lib/firebase');
+  const historyStoreTarget = path.resolve(rootDir, 'src/lib/historyStore');
+
   return {
     plugins: [
+      ...(isE2E
+        ? [
+            {
+              name: 'verba-e2e-mocks',
+              enforce: 'pre' as const,
+              resolveId(source: string, importer?: string) {
+                if (!importer || importer.includes('tests/e2e/mocks')) return null;
+                if (!source.startsWith('.')) return null;
+                const resolved = path.resolve(path.dirname(importer), source).replace(/\.tsx?$/, '');
+                if (resolved === firebaseTarget) {
+                  return path.resolve(rootDir, 'tests/e2e/mocks/firebase.ts');
+                }
+                if (resolved === historyStoreTarget) {
+                  return path.resolve(rootDir, 'tests/e2e/mocks/historyStore.ts');
+                }
+                return null;
+              },
+            },
+          ]
+        : []),
       react(),
       tailwindcss(),
       VitePWA({

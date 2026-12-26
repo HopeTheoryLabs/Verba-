@@ -14,6 +14,8 @@
     "lint": "oxlint --deny-warnings && eslint firestore.rules",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "test:rules": "firebase emulators:exec --only firestore --project verba-rules-test \"tsx --test tests/firestore.rules.test.ts\"",
+    "build:e2e": "VITE_E2E_TEST=1 vite build --outDir dist-e2e",
+    "test:e2e": "npm run build:e2e && playwright test",
     "smoke": "node scripts/smoke.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run smoke",
     "clean": "node -e \"for (const d of ['dist','dist-server','dev-dist']) fs.rmSync(d,{recursive:true,force:true})\""
@@ -25,8 +27,10 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@firebase/rules-unit-testing": "^6.0.0",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/express": "^5.0.0",
     "@types/node": "^22.14.0",
