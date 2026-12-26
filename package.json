@@ -16,8 +16,9 @@
     "test:rules": "firebase emulators:exec --only firestore --project verba-rules-test \"tsx --test tests/firestore.rules.test.ts\"",
     "build:e2e": "VITE_E2E_TEST=1 vite build --outDir dist-e2e",
     "test:e2e": "npm run build:e2e && playwright test",
+    "check:structure": "node scripts/check-structure.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run smoke",
+    "check": "npm run typecheck && npm run lint && npm run check:structure && npm test && npm run build && npm run smoke",
     "clean": "node -e \"for (const d of ['dist','dist-server','dev-dist']) fs.rmSync(d,{recursive:true,force:true})\""
   },
   "dependencies": {
