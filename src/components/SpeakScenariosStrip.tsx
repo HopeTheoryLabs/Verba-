@@ -71,11 +71,11 @@ export function SpeakScenariosStrip({
 
       <div className="grid grid-cols-1 md:grid-cols-3 rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] divide-y md:divide-y-0 md:divide-x divide-[#D1CEC6] dark:divide-[#2A2A27] bg-[#FAFAF7] dark:bg-[#141413] overflow-hidden">
         {scenarios.map((item, idx) => (
+          // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- visible heading, summary, and CTA text inside button provide its native accessible name
           <button
             key={item.id}
             type="button"
             onClick={item.onClick}
-            aria-labelledby={`scenario-card-loc-${item.id} scenario-card-body-${item.id}`}
             data-testid={`scenario-card-${item.id}`}
             className="group text-left bg-transparent hover:bg-[#EFECE6]/70 dark:hover:bg-[#1A1A18] transition-colors flex flex-col cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#D9381E]"
           >
@@ -84,18 +84,12 @@ export function SpeakScenariosStrip({
               className="w-full aspect-[16/9]"
               imgClassName="group-hover:scale-[1.03]"
             >
-              <span
-                id={`scenario-card-loc-${item.id}`}
-                className="absolute bottom-2 left-3 right-3 text-[11px] font-mono text-white/90 truncate"
-              >
+              <span className="absolute bottom-2 left-3 right-3 text-[11px] font-mono text-white/90 truncate">
                 {item.photo.location}
               </span>
             </OpenSourcePhotoFrame>
 
-            <span
-              id={`scenario-card-body-${item.id}`}
-              className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4"
-            >
+            <span className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
               <span className="space-y-1.5 block">
                 <span className="font-mono text-[11px] text-[#595751] dark:text-[#A3A19A] block">
                   0{idx + 1}.
