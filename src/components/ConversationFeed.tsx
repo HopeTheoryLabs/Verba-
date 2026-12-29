@@ -108,7 +108,7 @@ export function ConversationFeed({
               <article key={turn.id} className="py-4 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-[11px] text-[#595751] dark:text-[#A3A19A]">
                   <span className="font-mono uppercase tracking-[0.06em] inline-flex items-center gap-1.5">
-                    <span className="text-[#787670] dark:text-[#787670] tabular-nums">
+                    <span className="text-[#595751] dark:text-[#A3A19A] tabular-nums">
                       {entryIndex}
                     </span>
                     <span aria-hidden="true" className="text-[#D1CEC6] dark:text-[#2A2A27]">
@@ -143,7 +143,7 @@ export function ConversationFeed({
                 </p>
 
                 {turn.pronunciation && (
-                  <p className="text-xs font-mono text-[#D9381E] dark:text-[#F04E32] leading-relaxed">
+                  <p className="text-xs font-mono text-[#C42E15] dark:text-[#FF6B4F] leading-relaxed">
                     <span className="uppercase tracking-[0.08em] mr-1.5">
                       {t.speak.pronunciationLabel}
                     </span>
@@ -165,7 +165,7 @@ export function ConversationFeed({
                     className={
                       isApproximateTurn(turn)
                         ? 'rounded-[2px] border border-[#D97706]/35 bg-[#FEF3C7] dark:bg-[#2A2210] px-3 py-1.5 text-xs font-medium text-[#92400E] dark:text-[#FDE68A]'
-                        : 'text-xs text-[#787670] dark:text-[#A3A19A]'
+                        : 'text-xs text-[#595751] dark:text-[#A3A19A]'
                     }
                   >
                     {turn.culturalNote}

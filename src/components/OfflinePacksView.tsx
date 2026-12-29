@@ -285,7 +285,7 @@ export function OfflinePacksView({
                       </p>
                       <p className="text-sm text-[#595751] dark:text-[#A3A19A]">{item.english}</p>
                       {item.pronunciation && (
-                        <p className="text-xs font-mono text-[#D9381E] dark:text-[#F04E32]">
+                        <p className="text-xs font-mono text-[#C42E15] dark:text-[#FF6B4F]">
                           {item.pronunciation}
                         </p>
                       )}

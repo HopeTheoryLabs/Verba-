@@ -41,7 +41,7 @@ export function QuickLanguageBar({
           <label className="sr-only" htmlFor="quick-lang-a">
             {t.speak.yourLanguage}
           </label>
-          <span className="hidden sm:inline-block font-mono text-[10px] tracking-[0.08em] text-[#787670] dark:text-[#787670] me-2.5 shrink-0 select-none">
+          <span className="hidden sm:inline-block font-mono text-[10px] tracking-[0.08em] text-[#595751] dark:text-[#A3A19A] me-2.5 shrink-0 select-none">
             CH A
           </span>
           <span className="pointer-events-none inline-flex items-center me-2 shrink-0">
@@ -79,7 +79,7 @@ export function QuickLanguageBar({
           <label className="sr-only" htmlFor="quick-lang-b">
             {t.speak.theirLanguage}
           </label>
-          <span className="hidden sm:inline-block font-mono text-[10px] tracking-[0.08em] text-[#787670] dark:text-[#787670] me-2.5 shrink-0 select-none">
+          <span className="hidden sm:inline-block font-mono text-[10px] tracking-[0.08em] text-[#595751] dark:text-[#A3A19A] me-2.5 shrink-0 select-none">
             CH B
           </span>
           <span className="pointer-events-none inline-flex items-center me-2 shrink-0">
@@ -170,7 +170,7 @@ export function QuickPairShortcuts({
                   {...textAttributes(shortcut.code)}
                   className={`text-[11px] mt-0.5 whitespace-nowrap ${
                     isSelected
-                      ? 'text-[#D9381E] dark:text-[#F04E32] font-medium'
+                      ? 'text-[#C42E15] dark:text-[#FF6B4F] font-medium'
                       : 'text-[#595751] dark:text-[#9A9891]'
                   }`}
                 >

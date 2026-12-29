@@ -337,7 +337,7 @@ export function BroadcastSpectrumAnalyzer({
             className={`px-1 sm:px-1.5 py-0.5 rounded-[1px] font-bold tracking-[0.06em] ${
               clipLatched
                 ? 'bg-[#D9381E] dark:bg-[#F04E32] text-[#FAFAF7]'
-                : 'bg-[#E2DFD7] dark:bg-[#232320] text-[#787670] dark:text-[#6B6963]'
+                : 'bg-[#E2DFD7] dark:bg-[#232320] text-[#595751] dark:text-[#A3A19A]'
             }`}
           >
             CLIP

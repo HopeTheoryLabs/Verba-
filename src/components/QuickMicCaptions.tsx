@@ -62,7 +62,7 @@ export function QuickMicCaptions({
                   <span
                     className={`font-mono font-medium inline-flex items-center gap-1.5 ${
                       isSpeakerB
-                        ? 'text-[#D9381E] dark:text-[#F04E32]'
+                        ? 'text-[#C42E15] dark:text-[#FF6B4F]'
                         : 'text-[#595751] dark:text-[#A3A19A]'
                     }`}
                   >
@@ -74,13 +74,13 @@ export function QuickMicCaptions({
                     <LanguageFlag code={turnTgt.code} size="xs" />
                     <span>{turnTgt.name}</span>
                     {turn.tone && (
-                      <span className="text-[#787670] font-normal">
+                      <span className="text-[#595751] dark:text-[#A3A19A] font-normal">
                         / {turn.tone === 'casual' ? t.toneSpeed.casual : t.toneSpeed.polite}
                       </span>
                     )}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="font-mono tabular-nums text-[#787670] mr-1">
+                    <span className="font-mono tabular-nums text-[#595751] dark:text-[#A3A19A] mr-1">
                       {turn.timestamp}
                     </span>
                     <button
@@ -154,7 +154,7 @@ export function QuickMicCaptions({
                 </p>
                 {turn.pronunciation && (
                   <p className="text-xs text-[#111110] dark:text-[#D5D3CB] mt-1 font-mono">
-                    <span className="text-[#787670] mr-1.5">{t.speak.pronunciationLabel}</span>
+                    <span className="text-[#595751] dark:text-[#A3A19A] mr-1.5">{t.speak.pronunciationLabel}</span>
                     <span>{turn.pronunciation}</span>
                   </p>
                 )}
@@ -165,7 +165,7 @@ export function QuickMicCaptions({
                   {turn.sourceText}
                 </p>
                 {turn.culturalNote && (
-                  <p className="text-xs text-[#787670] mt-1">{turn.culturalNote}</p>
+                  <p className="text-xs text-[#595751] dark:text-[#A3A19A] mt-1">{turn.culturalNote}</p>
                 )}
               </article>
             );
@@ -173,7 +173,7 @@ export function QuickMicCaptions({
 
           {(draftInput || draftOutput) && (
             <div className="w-full bg-[#FAFAF7] dark:bg-[#171715] px-4 sm:px-6 py-4 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-mono font-medium text-[#D9381E] dark:text-[#F04E32]">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono font-medium text-[#C42E15] dark:text-[#FF6B4F]">
                 <LanguageFlag code={draftSourceLang.code} size="xs" />
                 <span>{draftSourceLang.name}</span>
                 <span aria-hidden="true">→</span>

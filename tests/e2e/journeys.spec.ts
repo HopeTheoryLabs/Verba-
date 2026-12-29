@@ -189,7 +189,8 @@ test.describe('Verba core E2E journeys', () => {
 
     await expect(page.getByText('Hello, turn 1 translated')).toBeVisible({ timeout: 10_000 });
     await micBtn.click();
-    await expect(micBtn).toHaveAttribute('aria-label', /Start/i);
+    await expect(micBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(micBtn).toHaveAttribute('aria-label', /Start|Speak/i);
   });
 
   test('3. Reconnect recovers transparently after upstream goAway and completes next turn', async ({
@@ -250,7 +251,8 @@ test.describe('Verba core E2E journeys', () => {
 
     // Stop before permission resolves
     await micBtn.click();
-    await expect(micBtn).toHaveAttribute('aria-label', /Start/i);
+    await expect(micBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(micBtn).toHaveAttribute('aria-label', /Start|Speak/i);
 
     // Now resolve the deferred getUserMedia promise and verify the track is immediately stopped
     await page.evaluate(() => {
@@ -373,7 +375,7 @@ test.describe('Verba core E2E journeys', () => {
 
     // One-tap Flip direction re-translates into the opposite language (default primary: bn)
     await feed.getByRole('button', { name: /Flip direction/i }).first().click();
-    await expect(feed).toContainText('Arabic → Bengali');
+    await expect(feed).toContainText(/Arabic\s*→\s*Bengali/);
     await expect(feed).toContainText('[bn] Good morning');
 
     // Per-turn Delete removes the turn immediately
@@ -431,7 +433,7 @@ test.describe('Accessibility (WCAG 2.2 AA via axe-core)', () => {
       page,
     }) => {
       await page.addInitScript((mode) => {
-        window.localStorage.setItem('verba_theme_mode', mode);
+        window.localStorage.setItem('verba_theme', mode);
       }, theme);
       await page.goto('/');
 
