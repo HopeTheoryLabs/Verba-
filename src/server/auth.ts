@@ -148,15 +148,26 @@ interface WsTicketRecord {
 /**
  * Single-use, short-lived opaque ticket store for WebSocket authentication so Firebase JWTs
  * never appear in WebSocket URLs or proxy access logs.
+ *
+ * When `signingSecret` is provided (e.g. multi-instance Fluid Compute or Cloud Run), tickets
+ * carry an HMAC-SHA256 signature so a second warm instance can still validate a ticket issued
+ * milliseconds earlier, while still blocking replays on the same instance.
  */
 export class WsTicketStore {
   private tickets = new Map<string, WsTicketRecord>();
+  private consumed = new Map<string, number>();
   private ttlMs: number;
   private maxTickets: number;
+  private signingSecret: string | null;
 
-  constructor(options?: { ttlMs?: number; maxTickets?: number }) {
+  constructor(options?: { ttlMs?: number; maxTickets?: number; signingSecret?: string }) {
     this.ttlMs = options?.ttlMs ?? 30_000;
     this.maxTickets = options?.maxTickets ?? 500;
+    this.signingSecret = options?.signingSecret?.trim() || null;
+  }
+
+  private sign(payloadB64: string): string {
+    return crypto.createHmac('sha256', this.signingSecret!).update(payloadB64).digest('base64url');
   }
 
   issue(uid: string, nowMs = Date.now()): string {
@@ -165,24 +176,62 @@ export class WsTicketStore {
       const oldestKey = this.tickets.keys().next().value;
       if (oldestKey) this.tickets.delete(oldestKey);
     }
-    const ticket = crypto.randomBytes(24).toString('base64url');
-    this.tickets.set(ticket, { uid, expiresAtMs: nowMs + this.ttlMs });
+    const expiresAtMs = nowMs + this.ttlMs;
+    const nonce = crypto.randomBytes(16).toString('base64url');
+    const ticket = this.signingSecret
+      ? (() => {
+          const payloadB64 = Buffer.from(
+            JSON.stringify({ u: uid, e: expiresAtMs, j: nonce }),
+            'utf8',
+          ).toString('base64url');
+          return `${payloadB64}.${this.sign(payloadB64)}`;
+        })()
+      : crypto.randomBytes(24).toString('base64url');
+    this.tickets.set(ticket, { uid, expiresAtMs });
     return ticket;
   }
 
   consume(ticket: string | null | undefined, nowMs = Date.now()): string | null {
     if (!ticket) return null;
     const record = this.tickets.get(ticket);
-    if (!record) return null;
-    this.tickets.delete(ticket);
-    if (nowMs > record.expiresAtMs) return null;
-    return record.uid;
+    if (record) {
+      this.tickets.delete(ticket);
+      this.consumed.set(ticket, record.expiresAtMs);
+      if (nowMs > record.expiresAtMs) return null;
+      return record.uid;
+    }
+    if (!this.signingSecret || this.consumed.has(ticket)) return null;
+    const dot = ticket.indexOf('.');
+    if (dot <= 0 || dot !== ticket.lastIndexOf('.')) return null;
+    const payloadB64 = ticket.slice(0, dot);
+    const sigB64 = ticket.slice(dot + 1);
+    const expected = this.sign(payloadB64);
+    const sigBuf = Buffer.from(sigB64);
+    const expBuf = Buffer.from(expected);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+    try {
+      const decoded = JSON.parse(decodeBase64UrlToBuffer(payloadB64).toString('utf8')) as {
+        u?: unknown;
+        e?: unknown;
+      };
+      if (typeof decoded.u !== 'string' || !decoded.u || typeof decoded.e !== 'number') return null;
+      if (nowMs > decoded.e) return null;
+      this.consumed.set(ticket, decoded.e);
+      return decoded.u;
+    } catch {
+      return null;
+    }
   }
 
   prune(nowMs = Date.now()): void {
     for (const [key, rec] of this.tickets.entries()) {
       if (nowMs > rec.expiresAtMs) {
         this.tickets.delete(key);
+      }
+    }
+    for (const [key, exp] of this.consumed.entries()) {
+      if (nowMs > exp) {
+        this.consumed.delete(key);
       }
     }
   }
