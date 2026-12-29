@@ -49,7 +49,7 @@
     "eslint": "^10.17.0",
     "firebase": "^13.5.1",
     "firebase-tools": "^15.40.0",
-    "lucide-react": "^0.546.0",
+    "lucide-react": "^1.95.0",
     "oxlint": "^1.99.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
