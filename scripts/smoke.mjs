@@ -72,6 +72,13 @@ try {
   const unauthenticated = await fetch(`${base}/api/ws-ticket`, { method: 'POST' });
   check('API requires sign-in', unauthenticated.status === 401);
 
+  const wsHost = new URL(base).host;
+  const wsUpgrade = await sendRaw(
+    `GET /ws/translate HTTP/1.1\r\nHost: ${wsHost}\r\nOrigin: ${base}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n` +
+      'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
+  );
+  check('WebSocket endpoint requires a ticket', /^HTTP\/1\.1 401\b/.test(wsUpgrade));
+
   await sendRaw(
     'GET // HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n' +
       'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',

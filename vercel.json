@@ -38,6 +38,7 @@
   "rewrites": [
     { "source": "/healthz", "destination": "/api/server" },
     { "source": "/api/(.*)", "destination": "/api/server" },
-    { "source": "/((?!assets/|api/|healthz|.*\\..*).*)", "destination": "/index.html" }
+    { "source": "/ws/(.*)", "destination": "/api/server" },
+    { "source": "/((?!assets/|api/|ws/|healthz|.*\\..*).*)", "destination": "/index.html" }
   ]
 }
