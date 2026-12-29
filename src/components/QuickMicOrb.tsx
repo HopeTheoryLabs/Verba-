@@ -1,8 +1,11 @@
 import { Loader2, Lock, Mic, Square, Volume2 } from 'lucide-react';
+import { useAudioSignalStatus } from '../contexts/AudioDiagnosticsContext';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import type { LiveConnectionState } from '../hooks/useLiveSession';
 import type { TravelLanguage } from '../utils/languages';
 import type { SpeechGateSnapshot } from '../utils/speechTurnGate';
-import { SoundWaveVisualizer, type WaveMode } from './SoundWaveVisualizer';
+import { BroadcastSpectrumAnalyzer } from './BroadcastSpectrumAnalyzer';
+import type { WaveMode } from './SoundWaveVisualizer';
 
 interface QuickMicOrbProps {
   liveState: LiveConnectionState;
@@ -22,6 +25,12 @@ interface QuickMicOrbProps {
   onToggleMic: () => void;
 }
 
+const DIAL_TICKS = Array.from({ length: 48 }, (_, index) => {
+  const angle = (index / 48) * 360;
+  const isMajor = index % 4 === 0;
+  return { index, angle, isMajor };
+});
+
 export function QuickMicOrb({
   liveState,
   isActive,
@@ -39,122 +48,121 @@ export function QuickMicOrb({
   langB,
   onToggleMic,
 }: QuickMicOrbProps) {
-  const liveAuraScale =
-    waveMode === 'speaking'
-      ? 1 + Math.min(0.45, activeLevel * 0.9)
-      : waveMode === 'recording'
-        ? 1 + Math.min(0.48, micLevel * 1.18)
-        : isActive
-          ? 1.08
-          : 1;
+  const { t } = useUiLocale();
+  const signalStatus = useAudioSignalStatus();
+  const showSpectrumConsole = isActive || Boolean(replayingTurnId) || signalStatus.signalActive;
 
-  // SVG countdown ring geometry (r = 92 inside 200x200 viewBox)
-  const ringCircumference = 2 * Math.PI * 92;
-  const pauseStrokeOffset =
-    ringCircumference * (1 - Math.min(1, Math.max(0.04, speechGate.pauseProgress)));
+  // Precision SVG dial ring (r = 96 inside 240x240 viewBox)
+  const ringCircumference = 2 * Math.PI * 96;
+  const signalFraction =
+    liveState === 'connecting'
+      ? 0.28
+      : waveMode === 'waiting_pause'
+        ? Math.min(1, Math.max(0.05, speechGate.pauseProgress))
+        : isActive
+          ? Math.min(1, Math.max(0.1, waveMode === 'speaking' ? activeLevel : micLevel * 1.35))
+          : 0;
+  const signalStrokeOffset = ringCircumference * (1 - signalFraction);
+  const isLiveRed = isActive || waveMode === 'speaking';
 
   return (
     <>
-      <div className="relative w-68 h-68 sm:w-76 sm:h-76 flex items-center justify-center select-none">
-        <span
+      <div className="relative w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center select-none">
+        {/* Precision-engraved 48-tick studio bezel dial (zero blur / zero AI neon) */}
+        <svg
           aria-hidden="true"
-          className={`pointer-events-none absolute w-52 h-52 sm:w-60 sm:h-60 rounded-full blur-2xl animate-mic-glow ${
-            waveMode === 'speaking'
-              ? 'bg-[#c59633]/45 dark:bg-[#d9ac48]/45'
-              : isActive
-                ? 'bg-[#c59633]/40 dark:bg-[#d9ac48]/38'
-                : 'bg-[#c59633]/25 dark:bg-[#d9ac48]/26'
-          }`}
-        />
+          viewBox="0 0 240 240"
+          className="pointer-events-none absolute inset-0 w-full h-full"
+        >
+          <circle
+            cx="120"
+            cy="120"
+            r="116"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1"
+            className="text-[#D1CEC6] dark:text-[#2A2A27]"
+          />
+          <circle
+            cx="120"
+            cy="120"
+            r="96"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1"
+            className="text-[#D1CEC6]/70 dark:text-[#262623]"
+          />
+          {DIAL_TICKS.map((tick) => {
+            const wavePhase = (tick.index / 48) * Math.PI * 6;
+            const reactiveActive = isActive || signalStatus.signalActive;
+            const liveAmp = reactiveActive
+              ? Math.min(
+                  1,
+                  Math.max(
+                    0.18,
+                    waveMode === 'speaking' ? activeLevel : Math.max(micLevel * 1.4, signalStatus.isTestingMic ? 0.55 : 0.22),
+                  ),
+                )
+              : 0;
+            const tickExtend = reactiveActive
+              ? Math.abs(Math.sin(wavePhase + liveAmp * 5)) * liveAmp * 6.5
+              : 0;
+            const y1 = (tick.isMajor ? 6 : 10) - tickExtend * 0.45;
+            const y2 = 18 + tickExtend * 0.55;
+            const isHighlightedTick = reactiveActive && tickExtend > 1.8;
 
-        {!isActive && (
-          <>
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute w-44 h-44 sm:w-52 sm:h-52 rounded-full border border-[#c59633]/45 dark:border-[#d9ac48]/45 animate-mic-pulse-ring"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute w-44 h-44 sm:w-52 sm:h-52 rounded-full border border-[#c59633]/30 dark:border-[#d9ac48]/30 animate-mic-pulse-ring-delayed"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute w-52 h-52 sm:w-60 sm:h-60 rounded-full border border-[#0b1220]/10 dark:border-[#d9ac48]/18 animate-mic-breathe"
-            />
-          </>
-        )}
-
-        {isActive && (
-          <>
-            <span
-              aria-hidden="true"
-              className={`pointer-events-none absolute w-44 h-44 sm:w-52 sm:h-52 rounded-full border-2 animate-mic-ripple ${
-                waveMode === 'speaking'
-                  ? 'border-[#c59633]/75 dark:border-[#d9ac48]/80'
-                  : waveMode === 'recording'
-                    ? 'border-[#c59633]/70 dark:border-[#d9ac48]/75'
-                    : 'border-[#c59633]/45 dark:border-[#d9ac48]/50'
-              }`}
-            />
-            <span
-              aria-hidden="true"
-              className={`pointer-events-none absolute w-44 h-44 sm:w-52 sm:h-52 rounded-full border animate-mic-ripple-delayed ${
-                waveMode === 'speaking'
-                  ? 'border-[#c59633]/50 dark:border-[#d9ac48]/55'
-                  : 'border-[#c59633]/35 dark:border-[#d9ac48]/40'
-              }`}
-            />
-          </>
-        )}
-
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute w-44 h-44 sm:w-52 sm:h-52 rounded-full transition-transform duration-100 ease-out ${
-            waveMode === 'speaking'
-              ? 'bg-[#c59633]/25 dark:bg-[#d9ac48]/24'
-              : waveMode === 'recording'
-                ? 'bg-[#c59633]/22 dark:bg-[#d9ac48]/22'
-                : isActive
-                  ? 'bg-[#c59633]/12 dark:bg-[#d9ac48]/14'
-                  : 'bg-transparent'
-          }`}
-          style={{ transform: `scale(${liveAuraScale.toFixed(3)})` }}
-        />
-
-        {(waveMode === 'waiting_pause' || liveState === 'connecting') && (
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 200 200"
-            className={`pointer-events-none absolute w-52 h-52 sm:w-60 sm:h-60 -rotate-90 ${
-              liveState === 'connecting' ? 'animate-spin' : ''
-            }`}
-          >
+            return (
+              <line
+                key={tick.index}
+                x1="120"
+                y1={y1}
+                x2="120"
+                y2={y2}
+                stroke="currentColor"
+                strokeWidth={tick.isMajor ? 1.5 : 1}
+                transform={`rotate(${tick.angle} 120 120)`}
+                className={
+                  isHighlightedTick
+                    ? waveMode === 'listening'
+                      ? 'text-[#15803D] dark:text-emerald-400 transition-colors duration-100'
+                      : 'text-[#D9381E] dark:text-[#F04E32] transition-colors duration-100'
+                    : tick.isMajor
+                      ? 'text-[#787670] dark:text-[#6B6963]'
+                      : 'text-[#C2BFB7] dark:text-[#33332F]'
+                }
+              />
+            );
+          })}
+          {(isActive || liveState === 'connecting' || signalStatus.signalActive) && (
             <circle
-              cx="100"
-              cy="100"
-              r="92"
+              cx="120"
+              cy="120"
+              r="96"
               fill="none"
               stroke="currentColor"
-              strokeWidth="3"
-              className="text-slate-200/70 dark:text-slate-800/80"
-            />
-            <circle
-              cx="100"
-              cy="100"
-              r="92"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3.5"
-              strokeLinecap="round"
+              strokeWidth="2.5"
+              strokeLinecap="butt"
               strokeDasharray={ringCircumference}
               strokeDashoffset={
-                liveState === 'connecting' ? ringCircumference * 0.72 : pauseStrokeOffset
+                signalStatus.isTestingMic && !isActive
+                  ? ringCircumference * 0.35
+                  : signalStrokeOffset
               }
-              className="text-[#c59633] dark:text-[#d9ac48] transition-[stroke-dashoffset] duration-100"
+              transform="rotate(-90 120 120)"
+              className={`text-[#D9381E] dark:text-[#F04E32] transition-[stroke-dashoffset] duration-100 ${
+                liveState === 'connecting' ? 'origin-center animate-spin' : ''
+              }`}
             />
-          </svg>
-        )}
+          )}
+        </svg>
 
+        {/* Recessed machined chassis well */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute w-[172px] h-[172px] sm:w-[188px] sm:h-[188px] rounded-full bg-[#E5E2DB] dark:bg-[#0E0E0D] border border-[#C8C5BC] dark:border-[#2C2C28]"
+        />
+
+        {/* Physical machined studio transducer actuator */}
         <button
           type="button"
           data-testid="quick-mic-btn"
@@ -162,18 +170,16 @@ export function QuickMicOrb({
           aria-pressed={isActive}
           aria-label={
             needsSignIn
-              ? 'Sign in with Google to start live voice'
+              ? t.speak.signInToStart
               : isActive
-                ? 'Stop live voice'
-                : `Start live voice between ${langA.name} and ${langB.name}`
+                ? t.speak.orbStop
+                : `${t.speak.orbSpeak}: ${langA.name} ↔ ${langB.name}`
           }
           onClick={onToggleMic}
-          className={`relative z-10 w-40 h-40 sm:w-48 sm:h-48 rounded-full flex flex-col items-center justify-center gap-2.5 cursor-pointer transition-all duration-200 hover:scale-[1.03] active:scale-95 disabled:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-[#c59633] ${
-            waveMode === 'speaking'
-              ? 'bg-gradient-to-b from-[#e4ba59] to-[#c59633] text-[#0b1220] shadow-[0_0_54px_-6px_rgba(217,172,72,0.72)] ring-4 ring-[#d9ac48]/45'
-              : isActive
-                ? 'bg-gradient-to-b from-[#162440] to-[#0b1220] text-white shadow-[0_0_56px_-6px_rgba(217,172,72,0.58)] ring-2 ring-[#d9ac48]'
-                : 'bg-gradient-to-b from-[#15223b] to-[#0b1220] hover:from-[#1b2b4a] hover:to-[#0d1628] text-white shadow-[0_14px_48px_-8px_rgba(197,150,51,0.42)] dark:shadow-[0_0_50px_-8px_rgba(217,172,72,0.45)] ring-2 ring-[#c59633]/75 dark:ring-[#d9ac48]/80 hover:ring-[#d9ac48]'
+          className={`relative z-10 w-[152px] h-[152px] sm:w-[166px] sm:h-[166px] rounded-full flex flex-col items-center justify-center gap-2 cursor-pointer transition-all duration-150 active:scale-[0.97] disabled:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9381E] ${
+            isLiveRed
+              ? 'bg-[#D9381E] hover:bg-[#BE2D16] dark:bg-[#E24428] dark:hover:bg-[#CE361B] text-[#FAFAF7] border border-[#9E2411] dark:border-[#FF7A63]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_6px_rgba(17,17,16,0.22)]'
+              : 'bg-[#171715] hover:bg-[#232320] dark:bg-[#1E1E1B] dark:hover:bg-[#282824] text-[#F3F2EE] border border-[#0B0B0A] dark:border-[#3A3A35] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_8px_rgba(17,17,16,0.18)]'
           }`}
         >
           {hapticPulseKey > 0 && (
@@ -183,89 +189,82 @@ export function QuickMicOrb({
               className="pointer-events-none absolute inset-0 rounded-full animate-haptic-bump"
             />
           )}
+
+          {/* Subtle engraved inner hardware seam */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-1.5 rounded-full border border-white/12"
+            className="pointer-events-none absolute inset-2.5 rounded-full border border-white/10"
+          />
+
+          {/* Top tally indicator bar */}
+          <span
+            aria-hidden="true"
+            className={`w-5 h-[2px] mb-1 transition-colors ${
+              isLiveRed ? 'bg-white' : 'bg-[#D9381E] dark:bg-[#F04E32]'
+            }`}
           />
 
           {liveState === 'connecting' || signingIn ? (
-            <Loader2
-              className="w-12 h-12 sm:w-14 sm:h-14 text-[#e2b95b] animate-spin"
-              strokeWidth={1.75}
-            />
+            <Loader2 className="w-9 h-9 text-[#F3F2EE] animate-spin" strokeWidth={1.75} />
           ) : needsSignIn ? (
-            <Lock
-              className="w-11 h-11 sm:w-12 sm:h-12 text-[#e2b95b] drop-shadow-[0_0_12px_rgba(217,172,72,0.45)]"
-              strokeWidth={1.75}
-            />
+            <Lock className="w-8 h-8 text-[#F3F2EE]" strokeWidth={1.75} />
           ) : waveMode === 'speaking' ? (
-            <Volume2 className="w-12 h-12 sm:w-14 sm:h-14" strokeWidth={1.9} />
+            <Volume2 className="w-9 h-9" strokeWidth={1.85} />
           ) : isActive ? (
-            <Square className="w-10 h-10 sm:w-11 sm:h-11 fill-current text-[#e2b95b]" />
+            <Square className="w-7 h-7 fill-current" />
           ) : (
-            <Mic
-              className="w-12 h-12 sm:w-14 sm:h-14 text-[#e2b95b] drop-shadow-[0_0_12px_rgba(217,172,72,0.55)]"
-              strokeWidth={1.75}
-            />
+            <Mic className="w-9 h-9 text-[#F3F2EE]" strokeWidth={1.75} />
           )}
 
-          <span
-            className={`text-[11px] font-semibold tracking-[0.16em] uppercase ${
-              waveMode === 'speaking' ? 'text-[#0b1220]/85' : 'text-slate-200'
-            }`}
-          >
+          <span className="font-mono text-[11px] font-medium tracking-[0.1em] text-[#F3F2EE]/90">
             {signingIn
-              ? 'Signing in'
+              ? t.speak.orbSigningIn
               : needsSignIn
-                ? 'Sign in'
+                ? t.speak.orbSignIn
                 : liveState === 'connecting'
-                  ? 'Starting'
+                  ? t.speak.orbStarting
                   : waveMode === 'speaking'
-                    ? 'Speaking'
+                    ? t.speak.orbSpeaking
                     : isActive
-                      ? 'Stop'
-                      : 'Speak'}
+                      ? t.speak.orbStop
+                      : t.speak.orbSpeak}
           </span>
         </button>
       </div>
 
-      <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#0b1220] dark:text-white text-center">
+      <h1 className="font-display text-2xl sm:text-[26px] font-bold tracking-[-0.025em] text-[#111110] dark:text-[#F3F2EE] text-center">
         {primaryStatusLabel}
       </h1>
 
-      <div className="min-h-[26px] flex items-center justify-center">
-        {isActive || replayingTurnId ? (
-          <SoundWaveVisualizer
-            compact
-            mode={waveMode}
+      <div className="w-full max-w-lg min-h-[26px] flex items-center justify-center">
+        {showSpectrumConsole ? (
+          <BroadcastSpectrumAnalyzer
+            mode={signalStatus.isTestingMic && !isActive ? 'recording' : waveMode}
             level={activeLevel}
-            barCount={16}
+            height={88}
+            pauseProgress={speechGate.pauseProgress}
             label={
-              waveMode === 'speaking'
-                ? replayingTurnId
-                  ? 'Replaying voice'
-                  : 'Voice playback'
-                : waveMode === 'recording'
-                  ? 'Voice detected'
-                  : waveMode === 'waiting_pause'
-                    ? 'Pause countdown'
-                    : waveMode === 'translating'
-                      ? 'Translating'
-                      : speechGate.ambientQuality === 'noisy'
-                        ? 'Noise filter active'
-                        : 'Listening'
+              signalStatus.isTestingMic && !isActive
+                ? 'Studio Monitor Bus'
+                : waveMode === 'speaking'
+                  ? replayingTurnId
+                    ? t.speak.replayingTranslation
+                    : t.speak.speakingTranslation
+                  : waveMode === 'recording'
+                    ? t.speak.listeningClosely
+                    : waveMode === 'waiting_pause'
+                      ? t.speak.translating
+                      : waveMode === 'translating'
+                        ? t.speak.translating
+                        : t.speak.listening
             }
             hapticPulseKey={hapticPulseKey}
           />
         ) : needsSignIn ? (
-          <p className="text-xs text-slate-600 dark:text-slate-400">
-            Tap Sign in above to start live voice · Saved phrases work offline without an account.
-          </p>
+          <p className="text-xs text-[#595751] dark:text-[#A3A19A]">{t.speak.signInHelper}</p>
         ) : (
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            {isEffectiveOffline
-              ? 'Your saved phrases still work.'
-              : 'Speak either language. Verba works out who is talking.'}
+          <p className="text-sm text-[#595751] dark:text-[#A3A19A]">
+            {isEffectiveOffline ? t.speak.offlineHelper : t.speak.autoDetectHelper}
           </p>
         )}
       </div>

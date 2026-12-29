@@ -1,4 +1,20 @@
 import {
+  amplitudeToDbFs,
+  CLIP_THRESHOLD_DB,
+  computePeakLevel,
+  computePcmSpectrumBands,
+  DB_FLOOR,
+  EMPTY_SPECTRUM_BANDS,
+  EMPTY_WAVEFORM_SAMPLES,
+  evaluateBufferHealth,
+  extractLogSpectrumFromBytes,
+  extractWaveformSamples,
+  SPECTRUM_BAND_COUNT,
+  WAVEFORM_SAMPLE_COUNT,
+  type AudioCaptureEngine,
+  type AudioDiagnosticsSnapshot,
+} from '../utils/audioDiagnostics';
+import {
   base64ToInt16,
   computeRmsLevel,
   int16ToFloat32Pcm,
@@ -16,6 +32,7 @@ export interface LiveSessionParams {
   targetLang: string;
   autoDetect?: boolean;
   voicePreset?: string;
+  tone?: 'polite' | 'casual';
   delayPreset?: TranslationDelayPreset;
 }
 
@@ -32,6 +49,7 @@ export interface LiveBridgeCallbacks {
   onReconnecting?: (reason: string) => void;
   onReconnected?: () => void;
   onQuotaUpdate?: (remainingMinutes: number) => void;
+  onDiagnostics?: (snapshot: AudioDiagnosticsSnapshot) => void;
   onIdleTimeout?: () => void;
   onError?: (message: string) => void;
   onClose?: () => void;
@@ -87,6 +105,14 @@ export class LiveAudioBridge {
   private processor: ScriptProcessorNode | null = null;
   private workletNode: AudioWorkletNode | null = null;
   private sourceNode: MediaStreamAudioSourceNode | null = null;
+  private inputAnalyser: AnalyserNode | null = null;
+  private inputFreqBytes: Uint8Array<ArrayBuffer> | null = null;
+  private captureEngine: AudioCaptureEngine = 'Standby';
+  private lastFrameAt = 0;
+  private smoothedJitterMs = 0;
+  private droppedFrames = 0;
+  private lastCommitAt = 0;
+  private networkRttMs: number | null = null;
   private nextStartTime = 0;
   private activeSources = new Set<AudioBufferSourceNode>();
   private stopped = false;
@@ -220,8 +246,57 @@ export class LiveAudioBridge {
       // A short silence plus an explicit end-of-turn makes the model translate right away.
       this.ws.send(JSON.stringify({ audio: this.silenceTailBase64 }));
       this.ws.send(JSON.stringify({ type: 'endOfTurn' }));
+      this.lastCommitAt = performance.now();
       this.callbacks.onTurnCommitted?.();
     }
+  }
+
+  private emitDiagnostics(params: {
+    signalActive: boolean;
+    rmsLevel: number;
+    peakLevel: number;
+    queuedChunks: number;
+    spectrumBands: number[];
+    waveformSamples: number[];
+  }): void {
+    if (!this.callbacks.onDiagnostics) return;
+    const inputRate = this.inputCtx?.sampleRate ?? CAPTURE_RATE;
+    const outputRate = this.outputCtx?.sampleRate ?? PLAYBACK_RATE;
+    const inputBase = ((this.inputCtx?.baseLatency ?? 0) + (this.outputCtx?.baseLatency ?? 0)) * 1000;
+    const audioBaseLatencyMs = inputBase > 0 ? Math.max(4, Math.round(inputBase)) : 12;
+    const latencyMs =
+      this.networkRttMs !== null ? audioBaseLatencyMs + this.networkRttMs : audioBaseLatencyMs;
+    const health = evaluateBufferHealth({
+      isLive: true,
+      jitterMs: this.smoothedJitterMs,
+      droppedFrames: this.droppedFrames,
+      queuedChunks: params.queuedChunks,
+      reconnectAttempts: this.reconnectAttempts,
+    });
+    const rmsDbFs = params.signalActive ? amplitudeToDbFs(params.rmsLevel) : DB_FLOOR;
+    const peakDbFs = params.signalActive ? amplitudeToDbFs(params.peakLevel) : DB_FLOOR;
+
+    this.callbacks.onDiagnostics({
+      isLive: true,
+      isTestingMic: false,
+      signalActive: params.signalActive,
+      latencyMs,
+      audioBaseLatencyMs,
+      networkRttMs: this.networkRttMs,
+      bufferHealthPct: health.percent,
+      bufferStatus: health.status,
+      sampleRateHz: inputRate,
+      outputSampleRateHz: outputRate,
+      captureEngine: this.captureEngine,
+      queuedChunks: params.queuedChunks,
+      jitterMs: Math.round(this.smoothedJitterMs),
+      droppedFrames: this.droppedFrames,
+      rmsDbFs,
+      peakDbFs,
+      clipping: peakDbFs >= CLIP_THRESHOLD_DB,
+      spectrumBands: params.signalActive ? params.spectrumBands : EMPTY_SPECTRUM_BANDS,
+      waveformSamples: params.signalActive ? params.waveformSamples : EMPTY_WAVEFORM_SAMPLES,
+    });
   }
 
   private async setupInputCapture(stream: MediaStream): Promise<void> {
@@ -238,11 +313,34 @@ export class LiveAudioBridge {
     }
     this.inputCtx = ctx;
     this.sourceNode = source;
+    if (typeof ctx.createAnalyser === 'function') {
+      try {
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        analyser.smoothingTimeConstant = 0.72;
+        source.connect(analyser);
+        this.inputAnalyser = analyser;
+        this.inputFreqBytes = new Uint8Array(analyser.frequencyBinCount);
+      } catch {
+        this.inputAnalyser = null;
+        this.inputFreqBytes = null;
+      }
+    }
     const rate = ctx.sampleRate;
     const resampler = new StreamingResampler(rate, CAPTURE_RATE);
 
     const handleFrame = (samples: Float32Array) => {
       if (this.stopped || this.muted || !this.isSocketOpen()) return;
+      const now = performance.now();
+      const frameMs = (samples.length / rate) * 1000;
+      if (this.lastFrameAt > 0) {
+        const dt = now - this.lastFrameAt;
+        const delta = Math.abs(dt - frameMs);
+        this.smoothedJitterMs = this.smoothedJitterMs * 0.75 + delta * 0.25;
+        if (dt > frameMs * 1.9 + 35) this.droppedFrames += 1;
+      }
+      this.lastFrameAt = now;
+
       const isOutputPlaying = this.activeSources.size > 0;
       const level = isOutputPlaying ? 0 : computeRmsLevel(samples);
       this.callbacks.onMicLevel?.(level);
@@ -250,11 +348,29 @@ export class LiveAudioBridge {
       const action = this.turnGate.pushFrame(
         resampler.processToBase64Pcm16(samples),
         level,
-        (samples.length / rate) * 1000,
+        frameMs,
         isOutputPlaying,
       );
       this.dispatchGateAction(action.chunksToSend, action.commitTurn);
       this.callbacks.onSpeechGateChange?.(action.snapshot);
+
+      if (!isOutputPlaying && this.callbacks.onDiagnostics) {
+        let bands: number[];
+        if (this.inputAnalyser && this.inputFreqBytes) {
+          this.inputAnalyser.getByteFrequencyData(this.inputFreqBytes);
+          bands = extractLogSpectrumFromBytes(this.inputFreqBytes, rate, SPECTRUM_BAND_COUNT);
+        } else {
+          bands = computePcmSpectrumBands(samples, rate, SPECTRUM_BAND_COUNT);
+        }
+        this.emitDiagnostics({
+          signalActive: true,
+          rmsLevel: level,
+          peakLevel: computePeakLevel(samples),
+          queuedChunks: action.snapshot.bufferedChunks + this.activeSources.size,
+          spectrumBands: bands,
+          waveformSamples: extractWaveformSamples(samples, WAVEFORM_SAMPLE_COUNT),
+        });
+      }
     };
 
     if (ctx.audioWorklet) {
@@ -268,6 +384,7 @@ export class LiveAudioBridge {
           if (event.data instanceof Float32Array) handleFrame(event.data);
         };
         this.workletNode = worklet;
+        this.captureEngine = 'AudioWorklet';
         source.connect(worklet);
         return;
       } catch {
@@ -278,6 +395,7 @@ export class LiveAudioBridge {
 
     const processor = ctx.createScriptProcessor(4096, 1, 1);
     this.processor = processor;
+    this.captureEngine = 'ScriptProcessor';
     processor.onaudioprocess = (event) => handleFrame(event.inputBuffer.getChannelData(0));
     source.connect(processor);
     processor.connect(ctx.destination);
@@ -327,6 +445,7 @@ export class LiveAudioBridge {
     });
     if (params.autoDetect) query.set('autoDetect', '1');
     if (params.voicePreset) query.set('voicePreset', params.voicePreset);
+    if (params.tone) query.set('tone', params.tone);
     if (this.resumptionHandle) query.set('resumptionHandle', this.resumptionHandle);
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -387,10 +506,12 @@ export class LiveAudioBridge {
         break;
       case 'outputTranscript':
         this.markHealthy();
+        this.recordTurnRtt();
         if (message.text) this.callbacks.onOutputTranscript?.(message.text);
         break;
       case 'audio':
         this.markHealthy();
+        this.recordTurnRtt();
         if (message.data) this.enqueuePcm24k(message.data);
         break;
       case 'interrupted':
@@ -429,6 +550,12 @@ export class LiveAudioBridge {
     this.resetIdleTimer();
   }
 
+  private recordTurnRtt(): void {
+    if (this.lastCommitAt <= 0) return;
+    this.networkRttMs = Math.max(8, Math.round(performance.now() - this.lastCommitAt));
+    this.lastCommitAt = 0;
+  }
+
   private scheduleReconnect(reason: string): void {
     if (this.stopped) return;
     this.refreshAfterTurn = false;
@@ -464,7 +591,18 @@ export class LiveAudioBridge {
     const int16 = base64ToInt16(base64Pcm);
     if (int16.length === 0) return;
     const float32 = int16ToFloat32Pcm(int16);
-    this.callbacks.onOutputLevel?.(computeRmsLevel(float32));
+    const rmsLevel = computeRmsLevel(float32);
+    this.callbacks.onOutputLevel?.(rmsLevel);
+    if (this.callbacks.onDiagnostics) {
+      this.emitDiagnostics({
+        signalActive: true,
+        rmsLevel,
+        peakLevel: computePeakLevel(float32),
+        queuedChunks: this.activeSources.size + 1,
+        spectrumBands: computePcmSpectrumBands(float32, PLAYBACK_RATE, SPECTRUM_BAND_COUNT),
+        waveformSamples: extractWaveformSamples(float32, WAVEFORM_SAMPLE_COUNT),
+      });
+    }
 
     const audioBuffer = this.outputCtx.createBuffer(1, float32.length, PLAYBACK_RATE);
     audioBuffer.getChannelData(0).set(float32);
@@ -524,10 +662,19 @@ export class LiveAudioBridge {
     this.clearPlaybackQueue();
     this.workletNode?.disconnect();
     this.processor?.disconnect();
+    this.inputAnalyser?.disconnect();
     this.sourceNode?.disconnect();
     this.workletNode = null;
     this.processor = null;
+    this.inputAnalyser = null;
+    this.inputFreqBytes = null;
     this.sourceNode = null;
+    this.captureEngine = 'Standby';
+    this.lastFrameAt = 0;
+    this.smoothedJitterMs = 0;
+    this.droppedFrames = 0;
+    this.lastCommitAt = 0;
+    this.networkRttMs = null;
 
     for (const track of this.mediaStream?.getTracks() ?? []) track.stop();
     this.mediaStream = null;

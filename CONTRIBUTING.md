@@ -13,7 +13,7 @@ Thank you for contributing to **Verba**, built and maintained by **Hope Theory L
    git checkout -b feat/your-feature-name
    ```
 2. Keep pure domain logic (state machines, audio math, parsers, gating rules) decoupled under `src/utils/` with companion `*.test.ts` unit tests.
-3. Follow the Hope Theory Labs brand tokens in `src/index.css` (`#0b1220` Obsidian, `#c59633` Burnished Gold, `#f7f8fa` Editorial Canvas) and keep accessibility intact (semantic HTML, ARIA labels, keyboard focus rings, and `prefers-reduced-motion` support).
+3. Follow the Hope Theory Labs studio design tokens in `src/index.css` (`#EFECE6` Stone Canvas, `#FAFAF7` Studio Deck, `#111110` Carbon Ink, `#D9381E` Broadcast Vermilion) and keep accessibility intact (semantic HTML, ARIA labels, keyboard focus rings, and `prefers-reduced-motion` support).
 4. Run the full verification gate locally before pushing:
    ```bash
    npm run check

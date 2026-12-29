@@ -28,8 +28,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#f7f8fa] dark:bg-[#070c16] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-sm">
+        <div className="min-h-screen bg-[#EFECE6] dark:bg-[#0B0B0A] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-[#FAFAF7] dark:bg-[#141413] border border-[#D1CEC6] dark:border-[#2A2A27] rounded-[2px] p-6 space-y-4">
             <div className="flex items-center gap-2.5">
               <span className="dark:hidden inline-flex">
                 <HtlMonogram size={24} variant="dark" />
@@ -37,21 +37,21 @@ export class ErrorBoundary extends React.Component<Props, State> {
               <span className="hidden dark:inline-flex">
                 <HtlMonogram size={24} variant="light" />
               </span>
-              <span className="font-display text-sm font-bold text-[#0b1220] dark:text-slate-100">
+              <span className="font-display text-sm font-semibold text-[#111110] dark:text-[#F3F2EE]">
                 {HOPE_THEORY_BRAND.productName} · {HOPE_THEORY_BRAND.companyName}
               </span>
             </div>
-            <h1 className="font-display text-xl font-bold text-[#0b1220] dark:text-white">
+            <h1 className="font-display text-xl font-semibold text-[#111110] dark:text-[#F3F2EE]">
               Something went wrong
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed break-words">
-              Verba hit an unexpected problem. Reloading usually fixes it, and your settings and offline
-              packs are kept.
+            <p className="text-sm text-[#595751] dark:text-[#A3A19A] leading-relaxed break-words">
+              Verba hit an unexpected problem. Reloading usually fixes it, and your settings and
+              offline packs are kept.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-4 py-2.5 text-sm font-semibold bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220] rounded-xl hover:bg-[#1c2a42] dark:hover:bg-[#d9ac48] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
+              className="min-h-[42px] px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] bg-[#111110] dark:bg-[#F3F2EE] text-[#FAFAF7] dark:text-[#111110] rounded-[2px] hover:bg-[#262624] dark:hover:bg-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9381E]"
             >
               Reload Verba
             </button>

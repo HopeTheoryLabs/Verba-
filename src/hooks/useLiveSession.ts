@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAudioDiagnosticsActions } from '../contexts/AudioDiagnosticsContext';
 import { createLiveBridge, type LiveAudioBridge } from '../lib/live';
 import type { HapticCue } from '../utils/haptics';
 import type { SpeakerSide } from '../utils/interpreterState';
-import type { VoicePreset } from '../utils/languages';
+import type { ConversationTone, VoicePreset } from '../utils/languages';
 import type { SpeechGateSnapshot, TranslationDelayPreset } from '../utils/speechTurnGate';
 import { useWakeLock } from './useWakeLock';
 
@@ -31,6 +32,7 @@ export interface StartLiveSessionRequest {
   sourceLang: string;
   targetLang: string;
   voicePreset: VoicePreset;
+  tone?: ConversationTone;
   autoDetect?: boolean;
   onInputTranscript?: (text: string) => void;
   onOutputTranscript?: (text: string) => void;
@@ -49,6 +51,7 @@ export function useLiveSession({
   isAuthenticated,
   onHaptic,
 }: UseLiveSessionOptions) {
+  const { publishLiveDiagnostics, resetLiveDiagnostics } = useAudioDiagnosticsActions();
   const [liveState, setLiveState] = useState<LiveConnectionState>('idle');
   useWakeLock(liveState !== 'idle');
   const [activeMode, setActiveMode] = useState<LiveSpeakerMode | null>(null);
@@ -99,6 +102,7 @@ export function useLiveSession({
       setLiveState('idle');
       if (clearStatus) setStatusNotice(null);
       resetAudioUi();
+      resetLiveDiagnostics();
       const endedCallback = onEndedRef.current;
       onEndedRef.current = null;
       endedCallback?.();
@@ -106,7 +110,7 @@ export function useLiveSession({
         onHapticRef.current('recordingStop');
       }
     },
-    [resetAudioUi],
+    [resetAudioUi, resetLiveDiagnostics],
   );
 
   useEffect(() => {
@@ -145,6 +149,7 @@ export function useLiveSession({
             autoDetect: req.autoDetect ?? req.mode === 'auto',
             voicePreset: req.voicePreset,
             delayPreset,
+            tone: req.tone,
           },
           {
             onReady: () => {
@@ -175,6 +180,7 @@ export function useLiveSession({
             onReconnecting: (reason) => setStatusNotice(reason),
             onReconnected: () => setStatusNotice(null),
             onQuotaUpdate: (minutes) => setRemainingMinutes(minutes),
+            onDiagnostics: publishLiveDiagnostics,
             onIdleTimeout: () => {
               if (bridgeRef.current !== bridge) return;
               stop({ announceHaptic: false, clearStatus: false });
@@ -199,7 +205,7 @@ export function useLiveSession({
         stop({ announceHaptic: false });
       }
     },
-    [delayPreset, stop],
+    [delayPreset, publishLiveDiagnostics, stop],
   );
 
   const setMuted = useCallback((nextMuted: boolean) => {

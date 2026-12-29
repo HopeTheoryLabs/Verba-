@@ -1,4 +1,5 @@
 import { RefreshCw, ShieldCheck } from 'lucide-react';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import { Dialog } from './Dialog';
 
 interface InterpreterBannersProps {
@@ -36,6 +37,8 @@ export function InterpreterBanners({
   onOpenOfflinePacks,
   onDismissError,
 }: InterpreterBannersProps) {
+  const { t } = useUiLocale();
+
   return (
     <>
       {confirmingClear && (
@@ -48,11 +51,11 @@ export function InterpreterBanners({
               ? 'This removes every conversation saved to your account, on all your devices. It cannot be undone.'
               : 'This removes the conversation from this device. It cannot be undone.'}
           </p>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={onCloseClearDialog}
-              className="min-h-[44px] cursor-pointer rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="min-h-[42px] cursor-pointer rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#191917] px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-[#111110] dark:text-[#F3F2EE] hover:bg-[#ECEAE3] dark:hover:bg-[#22221F]"
             >
               Keep it
             </button>
@@ -60,7 +63,7 @@ export function InterpreterBanners({
               type="button"
               disabled={isClearing}
               onClick={onConfirmClear}
-              className="min-h-[44px] cursor-pointer rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+              className="min-h-[42px] cursor-pointer rounded-[2px] bg-[#B91C1C] px-4 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-white hover:bg-[#991B1B] disabled:opacity-60"
             >
               {isClearing ? 'Deleting…' : isAuthenticated ? 'Delete all' : 'Clear conversation'}
             </button>
@@ -72,17 +75,16 @@ export function InterpreterBanners({
         <div
           role="region"
           aria-label="Sign in required for live translation"
-          className="rounded-2xl border border-[#c59633]/40 dark:border-[#d9ac48]/35 bg-[#c59633]/[0.07] dark:bg-[#d9ac48]/[0.08] px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] border-l-[3px] border-l-[#D9381E] dark:border-l-[#F04E32] bg-[#FAFAF7] dark:bg-[#141413] px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-start sm:items-center gap-3">
-            <ShieldCheck className="w-5 h-5 text-[#8f6814] dark:text-[#d9ac48] shrink-0 mt-0.5 sm:mt-0" />
+            <ShieldCheck className="w-4 h-4 text-[#D9381E] dark:text-[#F04E32] shrink-0 mt-0.5 sm:mt-0" />
             <div className="text-xs sm:text-sm">
-              <p className="font-semibold text-[#0b1220] dark:text-white">
+              <p className="font-semibold text-[#111110] dark:text-[#F3F2EE]">
                 Sign in with Google for live voice &amp; text translation
               </p>
-              <p className="text-slate-600 dark:text-slate-300 text-xs mt-0.5">
-                Audio is translated by Google Gemini. Verba saves the text to your account, not the
-                audio. Saved phrases work without signing in.
+              <p className="text-[#595751] dark:text-[#A3A19A] text-xs mt-0.5">
+                {t.speak.signInNotice}
               </p>
             </div>
           </div>
@@ -90,9 +92,9 @@ export function InterpreterBanners({
             type="button"
             disabled={signingIn}
             onClick={onSignIn}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#c59633] hover:bg-[#b58626] dark:bg-[#d9ac48] dark:hover:bg-[#e5bc5e] text-[#0b1220] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+            className="min-h-[40px] px-4 py-2 rounded-[2px] bg-[#111110] hover:bg-[#262624] dark:bg-[#F3F2EE] dark:hover:bg-white text-[#FAFAF7] dark:text-[#111110] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-colors"
           >
-            {signingIn ? 'Signing in…' : 'Sign in with Google'}
+            {signingIn ? t.nav.signingIn : 'Sign in with Google'}
           </button>
         </div>
       )}
@@ -100,7 +102,7 @@ export function InterpreterBanners({
       {remainingMinutes !== null && remainingMinutes > 0 && remainingMinutes < 5 && (
         <div
           role="status"
-          className="px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 text-xs sm:text-sm text-amber-900 dark:text-amber-200"
+          className="px-4 py-2.5 rounded-[2px] bg-[#FEF3C7] dark:bg-[#2A2210] border border-[#D97706]/40 text-xs sm:text-sm text-[#92400E] dark:text-[#FDE68A]"
         >
           {remainingMinutes === 1
             ? 'About 1 minute of live voice left today. Typed translation and offline packs stay available.'
@@ -111,9 +113,9 @@ export function InterpreterBanners({
       {statusNotice && (
         <div
           role="status"
-          className="px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 text-sm text-amber-900 dark:text-amber-200 flex items-center gap-2.5"
+          className="px-4 py-3 rounded-[2px] bg-[#FAFAF7] dark:bg-[#141413] border border-[#D1CEC6] dark:border-[#2A2A27] border-l-[3px] border-l-[#D9381E] text-sm text-[#111110] dark:text-[#F3F2EE] flex items-center gap-2.5"
         >
-          <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+          <RefreshCw className="w-4 h-4 animate-spin shrink-0 text-[#D9381E] dark:text-[#F04E32]" />
           <span>{statusNotice}</span>
         </div>
       )}
@@ -121,7 +123,7 @@ export function InterpreterBanners({
       {errorMessage && (
         <div
           role="alert"
-          className="px-4 py-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 text-sm text-red-800 dark:text-red-200 flex flex-wrap items-center justify-between gap-3"
+          className="px-4 py-3 rounded-[2px] bg-[#FEF2F2] dark:bg-[#251212] border border-[#DC2626]/40 text-sm text-[#991B1B] dark:text-[#FCA5A5] flex flex-wrap items-center justify-between gap-3"
         >
           <span>{errorMessage}</span>
           <div className="flex items-center gap-3 shrink-0">
@@ -129,13 +131,17 @@ export function InterpreterBanners({
               <button
                 type="button"
                 onClick={onOpenOfflinePacks}
-                className="text-xs font-semibold text-[#0b1220] dark:text-[#d9ac48] underline"
+                className="text-xs font-semibold text-[#111110] dark:text-[#F3F2EE] underline cursor-pointer"
               >
-                Open Offline Packs
+                {t.nav.offline}
               </button>
             )}
-            <button type="button" onClick={onDismissError} className="text-xs font-semibold underline">
-              Dismiss
+            <button
+              type="button"
+              onClick={onDismissError}
+              className="text-xs font-semibold uppercase tracking-[0.06em] underline cursor-pointer"
+            >
+              {t.nav.dismiss}
             </button>
           </div>
         </div>

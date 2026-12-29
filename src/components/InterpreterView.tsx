@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import { useInterpreterLive } from '../hooks/useInterpreterLive';
 import { useTurnActions } from '../hooks/useTurnActions';
 import { useTypedTranslate } from '../hooks/useTypedTranslate';
-import { exportTranscriptFile } from '../utils/exportTranscript';
+import { exportTranscriptFile, formatTranscript } from '../utils/exportTranscript';
 import { triggerHapticCue, type HapticCue } from '../utils/haptics';
 import type { ConversationTurn } from '../utils/interpreterState';
-import { getLanguageByCode, type VoicePreset } from '../utils/languages';
+import { getLanguageByCode, type ConversationTone, type PlaybackRate, type VoicePreset } from '../utils/languages';
 import { deriveInterpreterWave } from '../utils/liveWaveState';
-import {
-  getOfflinePackByLang,
-  getQuickPhrasesForPair,
-  type DynamicQuickPhrase,
-} from '../utils/offlinePacks';
+import { getOfflinePackByLang, getQuickPhrasesForPair } from '../utils/offlinePacks';
 import { getDelayPresetMeta, type TranslationDelayPreset } from '../utils/speechTurnGate';
 import { createTurn } from '../utils/turns';
 import { ConversationFeed } from './ConversationFeed';
@@ -20,7 +17,8 @@ import { InterpreterBanners } from './InterpreterBanners';
 import { InterpreterControls } from './InterpreterControls';
 import { LiveVoiceCard } from './LiveVoiceCard';
 import { PartnerNoticeCard } from './PartnerNoticeCard';
-import { QuickPhrasesSidebar } from './QuickPhrasesSidebar';
+import { QuickPhrasesSidebar, type InsertablePhrase } from './QuickPhrasesSidebar';
+import type { ShowCardPayload } from './ShowCardModal';
 import { VoiceStatusAnnouncer } from './SoundWaveVisualizer';
 
 interface InterpreterViewProps {
@@ -28,6 +26,8 @@ interface InterpreterViewProps {
   targetLang: string;
   voicePreset: VoicePreset;
   delayPreset: TranslationDelayPreset;
+  tone: ConversationTone;
+  playbackRate: PlaybackRate;
   hapticsEnabled: boolean;
   saveHistory?: boolean;
   faceToFace: boolean;
@@ -44,6 +44,8 @@ interface InterpreterViewProps {
   onSwapLanguages: () => void;
   onChangeVoicePreset: (voice: VoicePreset) => void;
   onChangeDelayPreset: (preset: TranslationDelayPreset) => void;
+  onChangeTone: (tone: ConversationTone) => void;
+  onTogglePlaybackRate: () => void;
   onToggleHaptics: () => void;
   onToggleFaceToFace: () => void;
   onToggleOfflineMode: () => void;
@@ -53,19 +55,21 @@ interface InterpreterViewProps {
   hasMoreHistory?: boolean;
   loadingOlder?: boolean;
   onLoadOlderTurns?: () => void;
+  onShowCard: (card: ShowCardPayload) => void;
   onUpdateTurns: (updater: (prev: ConversationTurn[]) => ConversationTurn[]) => void;
 }
 
 export function InterpreterView(props: InterpreterViewProps) {
   const {
-    sourceLang, targetLang, voicePreset, delayPreset, hapticsEnabled, saveHistory = true, faceToFace,
-    offlineMode, deviceOnline, downloadedCodes, turns, isAuthenticated, authReady, signingIn,
-    onSignIn, onChangeSourceLang, onChangeTargetLang, onSwapLanguages, onChangeVoicePreset,
-    onChangeDelayPreset, onToggleHaptics, onToggleFaceToFace, onToggleOfflineMode,
-    onOpenOfflinePacks, onDeleteTurn, onClearHistory, hasMoreHistory, loadingOlder, onLoadOlderTurns,
-    onUpdateTurns,
+    sourceLang, targetLang, voicePreset, delayPreset, tone, playbackRate, hapticsEnabled,
+    saveHistory = true, faceToFace, offlineMode, deviceOnline, downloadedCodes, turns,
+    isAuthenticated, authReady, signingIn, onSignIn, onChangeSourceLang, onChangeTargetLang,
+    onSwapLanguages, onChangeVoicePreset, onChangeDelayPreset, onChangeTone, onTogglePlaybackRate,
+    onToggleHaptics, onToggleFaceToFace, onToggleOfflineMode, onOpenOfflinePacks, onDeleteTurn,
+    onClearHistory, hasMoreHistory, loadingOlder, onLoadOlderTurns, onShowCard, onUpdateTurns,
   } = props;
 
+  const { t } = useUiLocale();
   const [hapticPulseKey, setHapticPulseKey] = useState(0);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
@@ -96,32 +100,23 @@ export function InterpreterView(props: InterpreterViewProps) {
 
   const effectiveOffline = offlineMode || !deviceOnline;
   const session = useInterpreterLive({
-    sourceLang,
-    targetLang,
-    voicePreset,
-    delayPreset,
-    effectiveOffline,
-    downloadedCodes,
-    isAuthenticated,
-    onSignIn,
+    sourceLang, targetLang, voicePreset, delayPreset, tone, effectiveOffline, downloadedCodes,
+    isAuthenticated, onSignIn,
     onStopPlayback: useCallback(() => stopPlaybackRef.current(), []),
-    onHaptic: fireHaptic,
-    onUpdateTurns,
+    onHaptic: fireHaptic, onUpdateTurns,
   });
 
   const handleUpdateSingleTurn = useCallback(
     (turnId: string, updater: (turn: ConversationTurn) => ConversationTurn) => {
-      onUpdateTurns((prev) => prev.map((t) => (t.id === turnId ? updater(t) : t)));
+      onUpdateTurns((prev) => prev.map((turn) => (turn.id === turnId ? updater(turn) : turn)));
     },
     [onUpdateTurns],
   );
 
   const turnActions = useTurnActions({
-    voicePreset,
+    voicePreset, playbackRate, tone,
     preferOffline: effectiveOffline || !isAuthenticated,
-    effectiveOffline,
-    downloadedCodes,
-    isAuthenticated,
+    effectiveOffline, downloadedCodes, isAuthenticated,
     onUpdateTurn: handleUpdateSingleTurn,
     onError: session.live.setErrorMessage,
     onClearError: session.live.clearError,
@@ -133,12 +128,7 @@ export function InterpreterView(props: InterpreterViewProps) {
   }, [turnActions.stopPlayback]);
 
   const typed = useTypedTranslate({
-    sourceLang,
-    targetLang,
-    effectiveOffline,
-    downloadedCodes,
-    isAuthenticated,
-    onSignIn,
+    sourceLang, targetLang, tone, effectiveOffline, downloadedCodes, isAuthenticated, onSignIn,
     onAppendTurn: session.appendTurn,
     onError: session.reportError,
     onClearError: session.clearAllErrors,
@@ -157,18 +147,12 @@ export function InterpreterView(props: InterpreterViewProps) {
     session.live.outputPlaying || session.offlineSpeaking || Boolean(turnActions.playingTurnId);
 
   const wave = deriveInterpreterWave({
-    isAnyPlaybackActive,
-    activeSpeaker: session.activeSpeaker,
-    muted: session.live.muted,
-    effectiveOffline,
-    gateSnapshot: session.live.gateSnapshot,
-    delayPreset,
-    delayMeta,
-    micLevel: session.live.micLevel,
-    outputLevel: session.live.outputLevel,
+    isAnyPlaybackActive, activeSpeaker: session.activeSpeaker, muted: session.live.muted,
+    effectiveOffline, gateSnapshot: session.live.gateSnapshot, delayPreset, delayMeta,
+    micLevel: session.live.micLevel, outputLevel: session.live.outputLevel,
   });
 
-  const handleTapQuickPhrase = (phrase: DynamicQuickPhrase) => {
+  const handleInsertPhrase = (phrase: InsertablePhrase) => {
     session.appendTurn(
       createTurn({
         speaker: 'a',
@@ -176,7 +160,9 @@ export function InterpreterView(props: InterpreterViewProps) {
         targetLang: phrase.targetLang,
         sourceText: phrase.sourceText,
         translatedText: phrase.translatedText,
+        pronunciation: phrase.pronunciation,
         culturalNote: phrase.culturalNote,
+        tone: phrase.tone,
       }),
     );
     fireHaptic('buttonTap');
@@ -191,7 +177,7 @@ export function InterpreterView(props: InterpreterViewProps) {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <VoiceStatusAnnouncer mode={wave.mode} />
 
       <InterpreterBanners
@@ -219,6 +205,8 @@ export function InterpreterView(props: InterpreterViewProps) {
         langB={langB}
         voicePreset={voicePreset}
         delayPreset={delayPreset}
+        tone={tone}
+        playbackRate={playbackRate}
         faceToFace={faceToFace}
         offlineMode={offlineMode}
         effectiveOffline={effectiveOffline}
@@ -244,6 +232,14 @@ export function InterpreterView(props: InterpreterViewProps) {
           onChangeDelayPreset(preset);
           fireHaptic('buttonTap');
         }}
+        onChangeTone={(nextTone) => {
+          onChangeTone(nextTone);
+          fireHaptic('buttonTap');
+        }}
+        onTogglePlaybackRate={() => {
+          onTogglePlaybackRate();
+          fireHaptic('buttonTap');
+        }}
         onToggleFaceToFace={() => {
           onToggleFaceToFace();
           fireHaptic('buttonTap');
@@ -264,18 +260,17 @@ export function InterpreterView(props: InterpreterViewProps) {
           }
         }}
         onOpenOfflinePacks={onOpenOfflinePacks}
-        onOpenPartnerNotice={() => {
-          setPartnerNoticeOpen(true);
+        onOpenPartnerNotice={() => { setPartnerNoticeOpen(true); fireHaptic('buttonTap'); }}
+        onExportTranscript={(format) => {
+          exportTranscriptFile(turns, sourceLang, targetLang, format);
           fireHaptic('buttonTap');
         }}
-        onExportTranscript={() => {
-          exportTranscriptFile(turns, sourceLang, targetLang);
+        onCopyMarkdownTranscript={() => {
+          const md = formatTranscript(turns, sourceLang, targetLang, 'md').content;
+          void navigator.clipboard?.writeText(md);
           fireHaptic('buttonTap');
         }}
-        onRequestClear={() => {
-          setConfirmingClear(true);
-          fireHaptic('buttonTap');
-        }}
+        onRequestClear={() => { setConfirmingClear(true); fireHaptic('buttonTap'); }}
       />
 
       {faceToFace ? (
@@ -290,14 +285,14 @@ export function InterpreterView(props: InterpreterViewProps) {
               ? latestTurn.speaker === 'a'
                 ? latestTurn.translatedText
                 : latestTurn.sourceText
-              : `Ready in ${langB.name}`
+              : `${t.interpret.dualReadyIn} ${langB.name}`
           }
           bottomUserText={
             latestTurn
               ? latestTurn.speaker === 'a'
                 ? latestTurn.sourceText
                 : latestTurn.translatedText
-              : 'Tap Start hands-free, then speak'
+              : t.interpret.dualTapStart
           }
           activeSpeaker={session.activeSpeaker}
           isAutoLive={isAutoLive}
@@ -323,8 +318,8 @@ export function InterpreterView(props: InterpreterViewProps) {
           onPlayTurn={(turn) => void turnActions.playTurn(turn)}
         />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-8 space-y-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div className="lg:col-span-8 space-y-4">
             <LiveVoiceCard
               langA={langA}
               langB={langB}
@@ -372,6 +367,7 @@ export function InterpreterView(props: InterpreterViewProps) {
               onPlayTurn={(turn) => void turnActions.playTurn(turn)}
               onCopyTurn={(turn) => void turnActions.copyTurn(turn)}
               onFlipTurn={(turn) => void turnActions.flipTurnDirection(turn)}
+              onShowCard={onShowCard}
               onDeleteTurn={onDeleteTurn ? (turn) => void onDeleteTurn(turn.id) : undefined}
               onLoadOlderTurns={onLoadOlderTurns}
             />
@@ -380,8 +376,12 @@ export function InterpreterView(props: InterpreterViewProps) {
           <QuickPhrasesSidebar
             langA={langA}
             langB={langB}
+            voicePreset={voicePreset}
+            playbackRate={playbackRate}
+            preferOffline={effectiveOffline || !isAuthenticated}
             quickPhrases={getQuickPhrasesForPair(sourceLang, targetLang, 6)}
-            onTapPhrase={handleTapQuickPhrase}
+            onTapPhrase={handleInsertPhrase}
+            onShowCard={onShowCard}
           />
         </div>
       )}

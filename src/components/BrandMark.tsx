@@ -1,4 +1,5 @@
 import { version } from '../../package.json';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 
 export const HOPE_THEORY_BRAND = {
   companyName: 'Hope Theory Labs',
@@ -10,7 +11,7 @@ export const HOPE_THEORY_BRAND = {
 } as const;
 
 /**
- * Geometric Hope Theory Labs "HTL" monogram with signature burnished gold accent.
+ * Geometric Hope Theory Labs "HTL" monogram with signature vermilion signal accent.
  */
 export function HtlMonogram({
   size = 28,
@@ -19,8 +20,8 @@ export function HtlMonogram({
   size?: number;
   variant?: 'dark' | 'light';
 }) {
-  const strokeFill = variant === 'light' ? '#FFFFFF' : '#0B1220';
-  const goldFill = '#C59633';
+  const strokeFill = variant === 'light' ? '#F3F2EE' : '#111110';
+  const signalFill = '#D9381E';
 
   return (
     <svg
@@ -38,26 +39,30 @@ export function HtlMonogram({
       <rect x="16.5" y="9.5" width="4.5" height="25.5" fill={strokeFill} />
       <rect x="25.5" y="13.5" width="4.5" height="21.5" fill={strokeFill} />
       <rect x="30" y="30.5" width="2.2" height="4.5" fill={strokeFill} />
-      <rect x="32.2" y="30.5" width="4.5" height="4.5" fill={goldFill} />
+      <rect x="32.2" y="30.5" width="4.5" height="4.5" fill={signalFill} />
     </svg>
   );
 }
 
 /**
- * Editorial Hope Theory Labs footer.
+ * Architectural Hope Theory Labs studio footer.
  */
 export function HopeTheoryFooter({
   onOpenPrivacy,
   onOpenTerms,
   onOpenDataControls,
+  onOpenCredits,
 }: {
   onOpenPrivacy?: () => void;
   onOpenTerms?: () => void;
   onOpenDataControls?: () => void;
+  onOpenCredits?: () => void;
 } = {}) {
+  const { t } = useUiLocale();
+
   return (
-    <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1220] mt-auto mb-[calc(3.5rem+env(safe-area-inset-bottom))] md:mb-0 transition-colors">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+    <footer className="border-t border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#111110] mt-auto mb-[calc(3.5rem+env(safe-area-inset-bottom))] md:mb-0 transition-colors">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-[#595751] dark:text-[#A3A19A]">
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 gap-y-1">
           <span className="dark:hidden inline-flex">
             <HtlMonogram size={18} variant="dark" />
@@ -65,21 +70,23 @@ export function HopeTheoryFooter({
           <span className="hidden dark:inline-flex">
             <HtlMonogram size={18} variant="light" />
           </span>
-          <span className="font-display font-semibold text-slate-900 dark:text-slate-100">
+          <span className="font-display font-semibold text-[#111110] dark:text-[#F3F2EE]">
             © 2026 {HOPE_THEORY_BRAND.companyName}
           </span>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true" className="text-[#B8B5AC] dark:text-[#3A3A36]">
+            /
+          </span>
           <span>{HOPE_THEORY_BRAND.tagline}</span>
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           {onOpenPrivacy && (
             <button
               type="button"
               onClick={onOpenPrivacy}
               data-testid="footer-privacy-btn"
-              className="hover:underline text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
+              className="hover:text-[#111110] dark:hover:text-[#F3F2EE] hover:underline text-[#595751] dark:text-[#A3A19A] font-medium cursor-pointer transition-colors"
             >
-              Privacy
+              {t.footer.privacy}
             </button>
           )}
           {onOpenTerms && (
@@ -87,9 +94,9 @@ export function HopeTheoryFooter({
               type="button"
               onClick={onOpenTerms}
               data-testid="footer-terms-btn"
-              className="hover:underline text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
+              className="hover:text-[#111110] dark:hover:text-[#F3F2EE] hover:underline text-[#595751] dark:text-[#A3A19A] font-medium cursor-pointer transition-colors"
             >
-              Terms
+              {t.footer.terms}
             </button>
           )}
           {onOpenDataControls && (
@@ -97,13 +104,23 @@ export function HopeTheoryFooter({
               type="button"
               onClick={onOpenDataControls}
               data-testid="footer-data-controls-btn"
-              className="hover:underline text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
+              className="hover:text-[#111110] dark:hover:text-[#F3F2EE] hover:underline text-[#595751] dark:text-[#A3A19A] font-medium cursor-pointer transition-colors"
             >
-              Data &amp; Privacy
+              {t.footer.dataControls}
             </button>
           )}
-          <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
-            {HOPE_THEORY_BRAND.productName} v{HOPE_THEORY_BRAND.version}
+          {onOpenCredits && (
+            <button
+              type="button"
+              onClick={onOpenCredits}
+              data-testid="open-source-credits-btn"
+              className="hover:text-[#D9381E] dark:hover:text-[#F04E32] hover:underline text-[#595751] dark:text-[#A3A19A] font-medium cursor-pointer transition-colors"
+            >
+              {t.footer.credits}
+            </button>
+          )}
+          <span className="font-mono text-[11px] text-[#595751] dark:text-[#9A9891]">
+            {HOPE_THEORY_BRAND.productName} {HOPE_THEORY_BRAND.version}
           </span>
         </div>
       </div>

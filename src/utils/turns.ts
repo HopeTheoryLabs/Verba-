@@ -13,6 +13,7 @@ export function createTurn(
     id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     timestamp: currentTimeLabel(),
     culturalNote: turn.culturalNote || undefined,
+    pronunciation: turn.pronunciation?.trim() || undefined,
   };
 }
 
@@ -35,7 +36,6 @@ export function createOfflineTurn(
 ): ConversationTurn {
   const notes = [
     match.isExact ? '' : `${APPROXIMATE_NOTE} “${input}”. Check it before you use it`,
-    match.pronunciation,
     match.note,
     'Offline pack',
   ];
@@ -43,6 +43,7 @@ export function createOfflineTurn(
     ...direction,
     sourceText: match.isExact ? input : match.matchedSource,
     translatedText: match.translatedText,
+    pronunciation: match.pronunciation || undefined,
     culturalNote: notes.filter(Boolean).join(' · '),
   });
 }

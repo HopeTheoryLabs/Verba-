@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="public/assets/aistudio/Gemini_Generated_Image_3c4b1340.jpeg" alt="Hope Theory Labs — Verba Live Voice Interpreter" width="760" />
+  <img src="public/assets/open-source/photos/business.jpg" alt="Hope Theory Labs — Verba Live Voice Interpreter" width="760" />
 </p>
 
 # Verba by Hope Theory Labs
 
-**A voice interpreter for conversations between two languages.**
+**A precision voice interpreter for real-time conversations between two languages.**
 
-Two people talk. Verba listens, works out which language was spoken and says the translation aloud, with live captions for both sides. It runs in the browser and installs as an app.
+Two people talk. Verba listens, works out which language was spoken, and speaks the translation aloud with live captions, tone control, pronunciation guides, and real-time broadcast audio metering. It runs in the browser and installs as an offline-capable PWA.
 
 ---
 
@@ -17,6 +17,9 @@ Two people talk. Verba listens, works out which language was spoken and says the
 | **Hands-free conversation** | Detects which of the two chosen languages was spoken and translates in the right direction. |
 | **Waits for you to finish** | Holds speech until you pause: 1.2 s, 2.2 s, manual, or instant. |
 | **No echo loops** | Pauses the microphone while the translated voice is playing. |
+| **Studio Audio Diagnostic Monitor** | Live top-console telemetry for Web Audio latency, buffer health, sample rate, link RTT, Mic Check, and silent Test Bus calibration. |
+| **32-Band Broadcast Spectrum & Peak dB Meter** | Retina-scaled 60fps FFT spectrum (`60 Hz–8 kHz`) with falling peak-hold caps, `-6 dB` headroom marker, and clip latch. |
+| **Polite / Casual tone & phonetic guides** | Switch register, toggle `0.8×` slow replay, star favorite phrases into a personal phrasebook, and toggle full English / Bengali (`EN`/`বাংলা`) UI. |
 | **Dual-View** | Turns the top half of the screen 180° for someone sitting opposite. |
 | **Typed translation** | For noisy places or exact wording. |
 | **Offline phrases** | Nine language packs of 5 to 10 saved phrases (medical, emergency, transit, dining, hotel). |

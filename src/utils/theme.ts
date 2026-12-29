@@ -36,6 +36,6 @@ export function applyThemeToDocument(theme: ThemeMode): void {
   root.dataset.theme = theme;
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   if (themeColorMeta) {
-    themeColorMeta.setAttribute('content', theme === 'dark' ? '#070c16' : '#0b1220');
+    themeColorMeta.setAttribute('content', theme === 'dark' ? '#0B0B0A' : '#EFECE6');
   }
 }

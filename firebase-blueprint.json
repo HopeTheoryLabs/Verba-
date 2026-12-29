@@ -2,7 +2,7 @@
   "entities": {
     "UserPreferences": {
       "title": "UserPreferences",
-      "description": "Private interpreter language and audio preferences for a signed-in Verba user.",
+      "description": "Private interpreter language, tone, and audio preferences for a signed-in Verba user.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -33,6 +33,15 @@
         },
         "hapticsEnabled": {
           "type": "boolean"
+        },
+        "conversationTone": {
+          "type": "string",
+          "enum": ["polite", "casual"]
+        },
+        "playbackRate": {
+          "type": "number",
+          "minimum": 0.75,
+          "maximum": 1.25
         },
         "updatedAt": {
           "type": "string",
@@ -91,6 +100,14 @@
           "minLength": 1,
           "maxLength": 16
         },
+        "pronunciation": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "tone": {
+          "type": "string",
+          "enum": ["polite", "casual"]
+        },
         "culturalNote": {
           "type": "string",
           "maxLength": 600
@@ -110,6 +127,65 @@
         "timestamp",
         "createdAt"
       ]
+    },
+    "FavoritePhrase": {
+      "title": "FavoritePhrase",
+      "description": "A starred translation saved in the user's personal phrasebook.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+        },
+        "targetLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+        },
+        "sourceText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "translatedText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "pronunciation": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "tone": {
+          "type": "string",
+          "enum": ["polite", "casual"]
+        },
+        "culturalNote": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sourceLang",
+        "targetLang",
+        "sourceText",
+        "translatedText",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -124,6 +200,12 @@
         "$ref": "#/entities/ConversationTurn"
       },
       "description": "Private bilingual conversation turns belonging to the authenticated owner."
+    },
+    "/users/{userId}/favorites/{phraseId}": {
+      "schema": {
+        "$ref": "#/entities/FavoritePhrase"
+      },
+      "description": "Private starred phrases in the user's personal phrasebook."
     }
   }
 }

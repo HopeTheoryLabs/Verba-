@@ -1,4 +1,4 @@
-import { getLanguageByCode } from '../utils/languages';
+import { getLanguageByCode, type PlaybackRate } from '../utils/languages';
 import { authPostJson } from './apiClient';
 
 const MAX_DEVICE_SPEECH_MS = 60_000;
@@ -15,7 +15,11 @@ export function stopActiveTts(): void {
   cancel?.();
 }
 
-function speakOnDevice(text: string, bcp47: string): Promise<void> {
+function speakOnDevice(
+  text: string,
+  bcp47: string,
+  playbackRate: PlaybackRate = 1,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!('speechSynthesis' in window)) {
       reject(new Error('This browser cannot read text aloud. Show the text on screen instead.'));
@@ -34,7 +38,7 @@ function speakOnDevice(text: string, bcp47: string): Promise<void> {
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = bcp47;
-    utterance.rate = 0.96;
+    utterance.rate = playbackRate === 0.8 ? 0.76 : 0.96;
     if (voice) utterance.voice = voice;
 
     // Some browsers never fire `end`; do not leave the UI in its "playing" state forever.
@@ -59,9 +63,10 @@ function speakOnDevice(text: string, bcp47: string): Promise<void> {
   });
 }
 
-function playAudioFile(src: string): Promise<void> {
+function playAudioFile(src: string, playbackRate: PlaybackRate = 1): Promise<void> {
   return new Promise((resolve, reject) => {
     const audio = new Audio(src);
+    audio.playbackRate = playbackRate;
     const settle = (error?: Error) => {
       if (cancelActive === cancel) cancelActive = null;
       if (error) reject(error);
@@ -83,11 +88,13 @@ export async function playTravelTts(params: {
   text: string;
   bcp47: string;
   voice?: string;
+  playbackRate?: PlaybackRate;
   preferOffline?: boolean;
   onStart?: () => void;
 }): Promise<void> {
   stopActiveTts();
   const mine = generation;
+  const rate = params.playbackRate ?? 1;
 
   if (!params.preferOffline && navigator.onLine) {
     try {
@@ -98,7 +105,7 @@ export async function playTravelTts(params: {
       });
       if (mine !== generation) return;
       params.onStart?.();
-      await playAudioFile(`data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`);
+      await playAudioFile(`data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`, rate);
       return;
     } catch {
       if (mine !== generation) return;
@@ -107,5 +114,5 @@ export async function playTravelTts(params: {
   }
 
   params.onStart?.();
-  await speakOnDevice(params.text, params.bcp47);
+  await speakOnDevice(params.text, params.bcp47, rate);
 }

@@ -50,8 +50,8 @@ export default defineConfig(() => {
           short_name: 'Verba',
           description:
             'A voice interpreter for conversations between two languages, with saved phrases for offline use.',
-          theme_color: '#0b1220',
-          background_color: '#0b1220',
+          theme_color: '#111110',
+          background_color: '#111110',
           display: 'standalone',
           scope: '/',
           start_url: '/',
@@ -79,8 +79,6 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpeg,jpg,woff2}'],
-          // Social-preview artwork is never shown in the app, so do not make every visitor cache it.
-          globIgnores: ['**/assets/aistudio/**'],
           navigateFallbackDenylist: [/^\/api\//, /^\/ws\//, /^\/healthz$/],
         },
       }),

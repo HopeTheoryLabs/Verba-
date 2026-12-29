@@ -1,4 +1,9 @@
-import { getLanguageByCode, isSupportedLanguageCode } from '../utils/languages.ts';
+import {
+  getLanguageByCode,
+  isSupportedLanguageCode,
+  sanitizeConversationTone,
+  type ConversationTone,
+} from '../utils/languages.ts';
 
 export const MAX_TRANSLATE_CHARS = 1500;
 export const MAX_TTS_CHARS = 800;
@@ -10,8 +15,13 @@ export interface LiveSessionRequest {
   targetLangName: string;
   autoDetect: boolean;
   voicePreset: string;
+  tone?: ConversationTone;
   resumptionHandle?: string;
   silenceDurationMs?: number;
+}
+
+export function parseConversationTone(value: unknown): ConversationTone {
+  return sanitizeConversationTone(value);
 }
 
 /** Returns the canonical two-letter code, or null when Verba does not support the language. */
@@ -41,6 +51,7 @@ export function parseLiveSessionParams(params: URLSearchParams): LiveSessionRequ
     targetLangName: getLanguageByCode(targetLang).name,
     autoDetect: params.get('autoDetect') === '1',
     voicePreset: params.get('voicePreset')?.trim().slice(0, 24) || 'mirror',
+    tone: parseConversationTone(params.get('tone')),
     resumptionHandle: handle && handle.length <= 2048 ? handle : undefined,
     silenceDurationMs: Number.isFinite(silenceMs) && silenceMs > 0 ? silenceMs : undefined,
   };

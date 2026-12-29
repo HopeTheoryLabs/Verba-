@@ -1,7 +1,10 @@
 import { Languages, LogIn, LogOut, Mic, Moon, Sun, WifiOff } from 'lucide-react';
 import type { User } from 'firebase/auth';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import type { ThemeMode } from '../utils/theme';
 import { HtlMonogram } from './BrandMark';
+import { AudioDiagnosticMonitor } from './AudioDiagnosticMonitor';
+import { LocaleSelector } from './LocaleSelector';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export type AppTab = 'speak' | 'interpret' | 'offline';
@@ -9,6 +12,7 @@ export type AppTab = 'speak' | 'interpret' | 'offline';
 interface TopBarProps {
   activeTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
+  onPrefetchTab?: (tab: AppTab) => void;
   downloadedCount: number;
   theme: ThemeMode;
   onToggleTheme: () => void;
@@ -19,15 +23,10 @@ interface TopBarProps {
   onSignOut: () => void;
 }
 
-const NAV_ITEMS: { id: AppTab; label: string; icon: typeof Languages }[] = [
-  { id: 'speak', label: 'Speak', icon: Mic },
-  { id: 'interpret', label: 'Interpret', icon: Languages },
-  { id: 'offline', label: 'Offline Packs', icon: WifiOff },
-];
-
 export function TopBar({
   activeTab,
   onSelectTab,
+  onPrefetchTab,
   downloadedCount,
   theme,
   onToggleTheme,
@@ -37,12 +36,18 @@ export function TopBar({
   onSignIn,
   onSignOut,
 }: TopBarProps) {
+  const { t } = useUiLocale();
   const isDark = theme === 'dark';
   const userInitial = (user?.displayName || user?.email || 'U').trim().charAt(0).toUpperCase();
+  const navItems: { id: AppTab; label: string; icon: typeof Languages }[] = [
+    { id: 'speak', label: t.nav.speak, icon: Mic },
+    { id: 'interpret', label: t.nav.interpret, icon: Languages },
+    { id: 'offline', label: t.nav.offline, icon: WifiOff },
+  ];
 
   return (
-    <header className="sticky top-0 z-30 bg-[#0b1220]/95 backdrop-blur-md border-b border-slate-800/90 text-white">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-3 sm:gap-6">
+    <header className="sticky top-0 z-30 bg-[#FAFAF7]/96 dark:bg-[#111110]/96 backdrop-blur-md border-b border-[#D1CEC6] dark:border-[#2A2A27] text-[#111110] dark:text-[#F3F2EE] transition-colors">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 md:h-[60px] flex items-center justify-between gap-3 sm:gap-5">
         <a
           href="#speak"
           onClick={(e) => {
@@ -50,16 +55,21 @@ export function TopBar({
             onSelectTab('speak');
           }}
           aria-label="Verba by Hope Theory Labs — Home"
-          className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c59633] rounded"
+          className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9381E] group"
         >
-          <HtlMonogram size={24} variant="light" />
-          <span className="font-display text-lg font-extrabold tracking-tight text-white">
+          <span className="dark:hidden inline-flex">
+            <HtlMonogram size={22} variant="dark" />
+          </span>
+          <span className="hidden dark:inline-flex">
+            <HtlMonogram size={22} variant="light" />
+          </span>
+          <span className="font-display text-[17px] font-bold tracking-[-0.03em] text-[#111110] dark:text-[#F3F2EE]">
             Verba
           </span>
         </a>
 
-        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">
-          {NAV_ITEMS.map((item) => {
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-8 h-full">
+          {navItems.map((item) => {
             const isActive = activeTab === item.id;
             return (
               <button
@@ -67,20 +77,24 @@ export function TopBar({
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => onSelectTab(item.id)}
-                className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c59633] rounded inline-flex items-center gap-1.5 cursor-pointer ${
-                  isActive ? 'text-white font-semibold' : 'text-slate-300 hover:text-white'
+                onMouseEnter={() => onPrefetchTab?.(item.id)}
+                onFocus={() => onPrefetchTab?.(item.id)}
+                className={`relative h-full px-0.5 text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#D9381E] inline-flex items-center gap-1.5 cursor-pointer ${
+                  isActive
+                    ? 'text-[#111110] dark:text-[#F3F2EE] font-semibold'
+                    : 'text-[#595751] dark:text-[#9A9891] hover:text-[#111110] dark:hover:text-[#F3F2EE]'
                 }`}
               >
                 <span>{item.label}</span>
                 {item.id === 'offline' && downloadedCount > 0 && (
-                  <span className="font-mono text-[11px] text-[#d9ac48]">
-                    ({downloadedCount})
+                  <span className="font-mono text-[11px] text-[#D9381E] dark:text-[#F04E32]">
+                    {downloadedCount}
                   </span>
                 )}
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute left-0 right-0 -bottom-[15px] h-0.5 bg-[#c59633]"
+                    className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#D9381E] dark:bg-[#F04E32]"
                   />
                 )}
               </button>
@@ -89,23 +103,44 @@ export function TopBar({
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          <AudioDiagnosticMonitor variant="desktop" />
+          <div className="inline-flex items-center rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] divide-x divide-[#D1CEC6] dark:divide-[#2A2A27] bg-[#EFECE6]/70 dark:bg-[#191917]">
+            <LocaleSelector />
+
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-pressed={isDark}
+              aria-label={isDark ? t.nav.switchToLight : t.nav.switchToDark}
+              data-testid="theme-toggle-btn"
+              className="min-h-[38px] min-w-[38px] sm:px-2.5 py-1.5 text-xs font-medium text-[#595751] dark:text-[#A3A19A] hover:text-[#111110] dark:hover:text-[#F3F2EE] hover:bg-[#E5E2DB] dark:hover:bg-[#242421] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#D9381E]"
+            >
+              {isDark ? (
+                <Sun className="w-3.5 h-3.5 text-[#F04E32]" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-[#111110]" />
+              )}
+              <span className="hidden sm:inline">{isDark ? t.nav.light : t.nav.dark}</span>
+            </button>
+          </div>
+
           {authReady && (
             user ? (
               <button
                 type="button"
                 onClick={onSignOut}
-                title={`Signed in as ${user.email || user.displayName || 'Google user'} — Sign out`}
-                aria-label="Sign out"
+                title={`Signed in as ${user.email || user.displayName || 'Google user'} — ${t.nav.signOut}`}
+                aria-label={t.nav.signOut}
                 data-testid="auth-signout-btn"
-                className="min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-700/90 bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 hover:text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
+                className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#191917] hover:bg-[#E5E2DB] dark:hover:bg-[#242421] text-[#111110] dark:text-[#F3F2EE] text-xs font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9381E]"
               >
-                <span className="w-5 h-5 rounded-full bg-[#c59633]/25 border border-[#d9ac48]/60 text-[#f2cc70] text-[11px] font-bold inline-flex items-center justify-center shrink-0">
+                <span className="w-5 h-5 rounded-[2px] bg-[#111110] dark:bg-[#F3F2EE] text-[#FAFAF7] dark:text-[#111110] text-[11px] font-mono font-bold inline-flex items-center justify-center shrink-0">
                   {userInitial}
                 </span>
-                <span className="hidden sm:inline max-w-[110px] truncate">
-                  {user.displayName?.split(' ')[0] || 'Account'}
+                <span className="hidden sm:inline max-w-[100px] truncate">
+                  {user.displayName?.split(' ')[0] || t.nav.account}
                 </span>
-                <LogOut className="w-3.5 h-3.5 text-slate-400" />
+                <LogOut className="w-3.5 h-3.5 text-[#595751] dark:text-[#A3A19A]" />
               </button>
             ) : (
               <button
@@ -113,31 +148,19 @@ export function TopBar({
                 disabled={signingIn}
                 onClick={onSignIn}
                 data-testid="auth-signin-btn"
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-[#c59633] hover:bg-[#d9ac48] text-[#0b1220] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-[2px] bg-[#111110] hover:bg-[#262624] dark:bg-[#F3F2EE] dark:hover:bg-[#E0DED7] text-[#FAFAF7] dark:text-[#111110] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9381E]"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                <span>{signingIn ? 'Signing in…' : 'Sign in'}</span>
+                <span>{signingIn ? t.nav.signingIn : t.nav.signIn}</span>
               </button>
             )
           )}
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-pressed={isDark}
-            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            data-testid="theme-toggle-btn"
-            className="min-h-[44px] min-w-[44px] sm:px-3 py-2 rounded-xl border border-slate-700/90 bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 hover:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]"
-          >
-            {isDark ? (
-              <Sun className="w-4 h-4 text-[#d9ac48]" />
-            ) : (
-              <Moon className="w-4 h-4 text-[#d9ac48]" />
-            )}
-            <span className="hidden sm:inline">{isDark ? 'Light' : 'Dark'}</span>
-          </button>
           <PWAInstallButton variant="header" />
         </div>
+      </div>
+      <div className="lg:hidden">
+        <AudioDiagnosticMonitor variant="mobile-strip" />
       </div>
     </header>
   );
@@ -150,13 +173,20 @@ export function MobileBottomNav({
   activeTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
 }) {
+  const { t } = useUiLocale();
+  const navItems: { id: AppTab; label: string; icon: typeof Languages }[] = [
+    { id: 'speak', label: t.nav.speak, icon: Mic },
+    { id: 'interpret', label: t.nav.interpret, icon: Languages },
+    { id: 'offline', label: t.nav.offline, icon: WifiOff },
+  ];
+
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#0b1220]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)] transition-colors"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAFAF7]/96 dark:bg-[#111110]/96 backdrop-blur-md border-t border-[#D1CEC6] dark:border-[#2A2A27] pb-[env(safe-area-inset-bottom)] transition-colors"
     >
-      <div className="grid grid-cols-3 h-14">
-        {NAV_ITEMS.map((item) => {
+      <div className="grid grid-cols-3 h-14 divide-x divide-[#D1CEC6]/60 dark:divide-[#2A2A27]/60">
+        {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
           return (
@@ -165,14 +195,20 @@ export function MobileBottomNav({
               type="button"
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelectTab(item.id)}
-              className={`flex flex-col items-center justify-center min-h-[44px] gap-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#c59633] ${
+              className={`relative flex flex-col items-center justify-center min-h-[44px] gap-1 transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#D9381E] ${
                 isActive
-                  ? 'text-[#8f6814] dark:text-[#d9ac48]'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-[#0b1220] dark:hover:text-white'
+                  ? 'text-[#D9381E] dark:text-[#F04E32] bg-[#EFECE6]/60 dark:bg-[#191917]'
+                  : 'text-[#595751] dark:text-[#9A9891] hover:text-[#111110] dark:hover:text-[#F3F2EE]'
               }`}
             >
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 left-0 right-0 h-[2px] bg-[#D9381E] dark:bg-[#F04E32]"
+                />
+              )}
               <Icon className="w-4 h-4" strokeWidth={isActive ? 2.25 : 1.75} />
-              <span className="text-[11px] font-medium leading-none whitespace-nowrap">
+              <span className="text-[11px] font-semibold leading-none whitespace-nowrap">
                 {item.label}
               </span>
             </button>

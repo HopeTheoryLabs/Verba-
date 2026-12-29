@@ -3,11 +3,18 @@ import { authPostJson } from '../lib/apiClient';
 import { playTravelTts, stopActiveTts } from '../lib/tts';
 import type { HapticCue } from '../utils/haptics';
 import type { ConversationTurn } from '../utils/interpreterState';
-import { getLanguageByCode, type VoicePreset } from '../utils/languages';
+import {
+  getLanguageByCode,
+  type ConversationTone,
+  type PlaybackRate,
+  type VoicePreset,
+} from '../utils/languages';
 import { translateOffline } from '../utils/offlinePacks';
 
 export function useTurnActions(options: {
   voicePreset: VoicePreset;
+  playbackRate?: PlaybackRate;
+  tone?: ConversationTone;
   preferOffline: boolean;
   effectiveOffline?: boolean;
   downloadedCodes?: string[];
@@ -19,6 +26,8 @@ export function useTurnActions(options: {
 }) {
   const {
     voicePreset,
+    playbackRate = 1,
+    tone = 'polite',
     preferOffline,
     effectiveOffline = false,
     downloadedCodes = [],
@@ -57,6 +66,7 @@ export function useTurnActions(options: {
           bcp47: getLanguageByCode(turn.targetLang).bcp47,
           voice: voicePreset,
           preferOffline,
+          playbackRate,
         });
       } catch (err) {
         onHaptic('error');
@@ -66,7 +76,7 @@ export function useTurnActions(options: {
         onHaptic('playbackEnd');
       }
     },
-    [onClearError, onError, onHaptic, playingTurnId, preferOffline, voicePreset],
+    [onClearError, onError, onHaptic, playbackRate, playingTurnId, preferOffline, voicePreset],
   );
 
   const copyTurn = useCallback(
@@ -113,6 +123,7 @@ export function useTurnActions(options: {
             sourceLang: nextSourceLang,
             targetLang: nextTargetLang,
             translatedText: match.translatedText,
+            pronunciation: match.pronunciation || undefined,
           }));
           return;
         }
@@ -125,6 +136,7 @@ export function useTurnActions(options: {
           text: turn.sourceText,
           sourceLang: nextSourceLang,
           targetLang: nextTargetLang,
+          tone,
         });
         onUpdateTurn(turn.id, (prev) => ({
           ...prev,
@@ -132,8 +144,9 @@ export function useTurnActions(options: {
           sourceLang: nextSourceLang,
           targetLang: nextTargetLang,
           translatedText: data.translatedText,
-          culturalNote:
-            [data.pronunciation, data.briefNote].filter(Boolean).join(' · ') || prev.culturalNote,
+          pronunciation: data.pronunciation?.trim() || undefined,
+          culturalNote: data.briefNote?.trim() || prev.culturalNote,
+          tone,
         }));
       } catch (err) {
         onHaptic('error');
@@ -151,6 +164,7 @@ export function useTurnActions(options: {
       onError,
       onHaptic,
       onUpdateTurn,
+      tone,
     ],
   );
 

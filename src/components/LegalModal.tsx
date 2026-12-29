@@ -36,18 +36,18 @@ export function LegalModal({ doc, onClose, onSwitchDoc }: LegalModalProps) {
         type="button"
         aria-label="Close legal notice backdrop"
         onClick={onClose}
-        className="fixed inset-0 bg-[#0b1220]/70 backdrop-blur-xs"
+        className="fixed inset-0 bg-[#0B0B0A]/80 backdrop-blur-[2px]"
       />
-      <div className="relative z-10 w-full max-w-2xl max-h-[85vh] bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl flex flex-col overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+      <div className="animate-modal-enter relative z-10 w-full max-w-2xl max-h-[85vh] bg-[#FAFAF7] dark:bg-[#141413] border border-[#D1CEC6] dark:border-[#2A2A27] rounded-[3px] shadow-2xl flex flex-col overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#D1CEC6] dark:border-[#2A2A27] flex items-center justify-between gap-3 bg-[#E5E2DB]/40 dark:bg-[#111110]">
           <div>
             <h2
               id="legal-modal-title"
-              className="font-display text-lg font-bold text-slate-900 dark:text-white"
+              className="font-display text-lg font-semibold text-[#111110] dark:text-[#F3F2EE]"
             >
               {isPrivacy ? 'Privacy Policy (Draft)' : 'Terms of Service (Draft)'}
             </h2>
-            <p className="text-[11px] text-amber-800 dark:text-amber-300 font-medium mt-0.5">
+            <p className="text-[11px] font-mono text-[#D9381E] dark:text-[#F04E32] mt-0.5">
               Draft notice — pending legal counsel sign-off before general public launch
             </p>
           </div>
@@ -55,15 +55,15 @@ export function LegalModal({ doc, onClose, onSwitchDoc }: LegalModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close legal notice"
-            className="min-h-[44px] min-w-[44px] rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center justify-center"
+            className="min-h-[40px] min-w-[40px] rounded-[2px] text-[#595751] dark:text-[#A3A19A] hover:bg-[#ECEAE3] dark:hover:bg-[#1E1E1C] inline-flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="px-5 py-4 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-          <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/40 p-3.5 flex items-start gap-2.5 text-amber-950 dark:text-amber-200">
-            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#8f6814] dark:text-[#d9ac48]" />
+        <div className="px-5 py-4 overflow-y-auto space-y-4 text-xs sm:text-sm text-[#3F3E39] dark:text-[#D4D2C9] leading-relaxed">
+          <div className="rounded-[2px] border border-[#D97706]/40 bg-[#FEF3C7] dark:bg-[#2A2210] p-3.5 flex items-start gap-2.5 text-[#92400E] dark:text-[#FDE68A]">
+            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#D9381E] dark:text-[#F04E32]" />
             <p className="text-xs leading-relaxed">
               <strong>Important safety &amp; eligibility notice:</strong> Verba is intended for users{' '}
               <strong>18 years and older</strong>. AI translations can contain errors or omissions.
@@ -75,7 +75,7 @@ export function LegalModal({ doc, onClose, onSwitchDoc }: LegalModalProps) {
           {isPrivacy ? (
             <>
               <section className="space-y-1.5">
-                <h3 className="font-semibold text-slate-900 dark:text-white">
+                <h3 className="font-semibold text-[#111110] dark:text-[#F3F2EE]">
                   1. What audio &amp; text data Verba processes
                 </h3>
                 <p>
@@ -87,7 +87,7 @@ export function LegalModal({ doc, onClose, onSwitchDoc }: LegalModalProps) {
               </section>
 
               <section className="space-y-1.5">
-                <h3 className="font-semibold text-slate-900 dark:text-white">
+                <h3 className="font-semibold text-[#111110] dark:text-[#F3F2EE]">
                   2. Saved conversation history &amp; 365-day auto-expiry
                 </h3>
                 <p>
@@ -101,7 +101,7 @@ export function LegalModal({ doc, onClose, onSwitchDoc }: LegalModalProps) {
               </section>
 
               <section className="space-y-1.5">
-                <h3 className="font-semibold text-slate-900 dark:text-white">
+                <h3 className="font-semibold text-[#111110] dark:text-[#F3F2EE]">
                   3. Consent of the other speaker
                 </h3>
                 <p>
@@ -112,12 +112,12 @@ export function LegalModal({ doc, onClose, onSwitchDoc }: LegalModalProps) {
               </section>
 
               <section className="space-y-1.5">
-                <h3 className="font-semibold text-slate-900 dark:text-white">4. Contact</h3>
+                <h3 className="font-semibold text-[#111110] dark:text-[#F3F2EE]">4. Contact</h3>
                 <p>
                   Privacy inquiries:{' '}
                   <a
                     href={`mailto:${HOPE_THEORY_BRAND.contactEmail}`}
-                    className="underline text-[#8f6814] dark:text-[#d9ac48]"
+                    className="underline text-[#D9381E] dark:text-[#F04E32]"
                   >
                     {HOPE_THEORY_BRAND.contactEmail}
                   </a>
@@ -127,7 +127,7 @@ export function LegalModal({ doc, onClose, onSwitchDoc }: LegalModalProps) {
           ) : (
             <>
               <section className="space-y-1.5">
-                <h3 className="font-semibold text-slate-900 dark:text-white">
+                <h3 className="font-semibold text-[#111110] dark:text-[#F3F2EE]">
                   1. Eligibility (18+)
                 </h3>
                 <p>
@@ -137,7 +137,7 @@ export function LegalModal({ doc, onClose, onSwitchDoc }: LegalModalProps) {
               </section>
 
               <section className="space-y-1.5">
-                <h3 className="font-semibold text-slate-900 dark:text-white">
+                <h3 className="font-semibold text-[#111110] dark:text-[#F3F2EE]">
                   2. No medical, legal, or emergency reliance
                 </h3>
                 <p>
@@ -149,7 +149,7 @@ export function LegalModal({ doc, onClose, onSwitchDoc }: LegalModalProps) {
               </section>
 
               <section className="space-y-1.5">
-                <h3 className="font-semibold text-slate-900 dark:text-white">
+                <h3 className="font-semibold text-[#111110] dark:text-[#F3F2EE]">
                   3. Fair use &amp; daily voice limits
                 </h3>
                 <p>
@@ -160,12 +160,12 @@ export function LegalModal({ doc, onClose, onSwitchDoc }: LegalModalProps) {
               </section>
 
               <section className="space-y-1.5">
-                <h3 className="font-semibold text-slate-900 dark:text-white">4. Contact</h3>
+                <h3 className="font-semibold text-[#111110] dark:text-[#F3F2EE]">4. Contact</h3>
                 <p>
                   Questions about these terms:{' '}
                   <a
                     href={`mailto:${HOPE_THEORY_BRAND.contactEmail}`}
-                    className="underline text-[#8f6814] dark:text-[#d9ac48]"
+                    className="underline text-[#D9381E] dark:text-[#F04E32]"
                   >
                     {HOPE_THEORY_BRAND.contactEmail}
                   </a>
@@ -175,18 +175,18 @@ export function LegalModal({ doc, onClose, onSwitchDoc }: LegalModalProps) {
           )}
         </div>
 
-        <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div className="px-5 py-3.5 border-t border-[#D1CEC6] dark:border-[#2A2A27] flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => onSwitchDoc(isPrivacy ? 'terms' : 'privacy')}
-            className="min-h-[44px] px-3 py-2 text-xs font-semibold text-[#8f6814] dark:text-[#d9ac48] hover:underline"
+            className="min-h-[40px] px-3 py-2 text-xs font-semibold text-[#D9381E] dark:text-[#F04E32] hover:underline cursor-pointer"
           >
             {isPrivacy ? 'Read Terms of Service' : 'Read Privacy Policy'}
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220] text-xs font-semibold"
+            className="min-h-[40px] px-4 py-2 rounded-[2px] bg-[#111110] dark:bg-[#F3F2EE] text-[#FAFAF7] dark:text-[#111110] text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer"
           >
             Done
           </button>

@@ -1,6 +1,10 @@
-import { ArrowRight, Volume2 } from 'lucide-react';
+import { ArrowRight, Maximize2, Star, Volume2 } from 'lucide-react';
+import { useFavorites } from '../contexts/FavoritesContext';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import type { ConversationTurn } from '../utils/interpreterState';
 import { getLanguageByCode, textAttributes, type TravelLanguage } from '../utils/languages';
+import { LanguageFlag } from './OpenSourceMedia';
+import type { ShowCardPayload } from './ShowCardModal';
 
 interface QuickMicCaptionsProps {
   recentTurns: ConversationTurn[];
@@ -10,6 +14,7 @@ interface QuickMicCaptionsProps {
   draftTargetLang: TravelLanguage;
   replayingTurnId: string | null;
   onReplayTurn: (turn: ConversationTurn) => void;
+  onShowCard?: (card: ShowCardPayload) => void;
   onOpenInterpret: () => void;
   onOpenOfflinePacks: () => void;
 }
@@ -22,95 +27,165 @@ export function QuickMicCaptions({
   draftTargetLang,
   replayingTurnId,
   onReplayTurn,
+  onShowCard,
   onOpenInterpret,
   onOpenOfflinePacks,
 }: QuickMicCaptionsProps) {
+  const { t } = useUiLocale();
+  const { isFavorited, toggleFavorite } = useFavorites();
   const visibleCaptions = recentTurns.slice(-3);
   const hasLiveCaption = Boolean(draftInput || draftOutput || visibleCaptions.length > 0);
 
   return (
-    <div className="w-full max-w-2xl min-h-[64px] flex flex-col items-center justify-end gap-3">
+    <div className="w-full border-t border-[#D1CEC6] dark:border-[#2A2A27] bg-[#EFECE6]/45 dark:bg-[#10100F]">
       {hasLiveCaption ? (
-        <div data-testid="speak-bilingual-captions" className="w-full space-y-2.5">
+        <div
+          data-testid="speak-bilingual-captions"
+          className="divide-y divide-[#D1CEC6] dark:divide-[#2A2A27]"
+        >
           {visibleCaptions.map((turn) => {
             const turnSrc = getLanguageByCode(turn.sourceLang);
             const turnTgt = getLanguageByCode(turn.targetLang);
             const isSpeakerB = turn.speaker === 'b';
             const isReplaying = replayingTurnId === turn.id;
+            const starred = isFavorited(turn);
             return (
               <article
                 key={turn.id}
-                className={`w-full rounded-2xl border px-4 sm:px-5 py-3.5 transition-colors ${
+                className={`w-full px-4 sm:px-6 py-4 transition-colors ${
                   isSpeakerB
-                    ? 'border-[#c59633]/40 dark:border-[#d9ac48]/35 bg-[#c59633]/[0.05] dark:bg-[#d9ac48]/[0.06]'
-                    : 'border-slate-200/90 dark:border-slate-800 bg-white/90 dark:bg-[#0f172a]/90'
+                    ? 'bg-[#FAFAF7] dark:bg-[#171715]'
+                    : 'bg-[#FAFAF7]/70 dark:bg-[#141413]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-[11px] mb-1.5">
                   <span
-                    className={`font-semibold tracking-wide ${
+                    className={`font-mono font-medium inline-flex items-center gap-1.5 ${
                       isSpeakerB
-                        ? 'text-[#7c580f] dark:text-[#d9ac48]'
-                        : 'text-slate-600 dark:text-slate-300'
+                        ? 'text-[#D9381E] dark:text-[#F04E32]'
+                        : 'text-[#595751] dark:text-[#A3A19A]'
                     }`}
                   >
-                    {turnSrc.name} → {turnTgt.name}
+                    <LanguageFlag code={turnSrc.code} size="xs" />
+                    <span>{turnSrc.name}</span>
+                    <span aria-hidden="true" className="opacity-60">
+                      →
+                    </span>
+                    <LanguageFlag code={turnTgt.code} size="xs" />
+                    <span>{turnTgt.name}</span>
+                    {turn.tone && (
+                      <span className="text-[#787670] font-normal">
+                        / {turn.tone === 'casual' ? t.toneSpeed.casual : t.toneSpeed.polite}
+                      </span>
+                    )}
                   </span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="font-mono tabular-nums text-[#787670] mr-1">
                       {turn.timestamp}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        toggleFavorite({
+                          sourceLang: turn.sourceLang,
+                          targetLang: turn.targetLang,
+                          sourceText: turn.sourceText,
+                          translatedText: turn.translatedText,
+                          pronunciation: turn.pronunciation,
+                          culturalNote: turn.culturalNote,
+                          tone: turn.tone,
+                        })
+                      }
+                      aria-pressed={starred}
+                      aria-label={starred ? t.phrasebook.removeStar : t.speak.star}
+                      data-testid="star-turn-btn"
+                      className={`min-h-[38px] min-w-[38px] px-2 rounded-[2px] border inline-flex items-center justify-center transition-colors cursor-pointer ${
+                        starred
+                          ? 'border-[#B45309] dark:border-[#E5A00D] bg-[#B45309]/10 text-[#92400E] dark:text-[#FBBF24]'
+                          : 'border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#1A1A18] hover:bg-[#E5E2DB] dark:hover:bg-[#242421] text-[#595751] dark:text-[#A3A19A]'
+                      }`}
+                    >
+                      <Star className={`w-3.5 h-3.5 ${starred ? 'fill-current' : ''}`} />
+                    </button>
+                    {onShowCard && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onShowCard({
+                            sourceLang: turn.sourceLang,
+                            targetLang: turn.targetLang,
+                            sourceText: turn.sourceText,
+                            translatedText: turn.translatedText,
+                            pronunciation: turn.pronunciation,
+                            culturalNote: turn.culturalNote,
+                          })
+                        }
+                        aria-label={t.showCard.openCard}
+                        data-testid="caption-show-card-btn"
+                        className="min-h-[38px] min-w-[38px] px-2 rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#1A1A18] hover:bg-[#E5E2DB] dark:hover:bg-[#242421] text-[#111110] dark:text-[#F3F2EE] inline-flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5 text-[#D9381E] dark:text-[#F04E32]" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onReplayTurn(turn)}
                       aria-label={
                         isReplaying
-                          ? 'Stop audio replay'
-                          : `Replay ${turnTgt.name} translation aloud`
+                          ? t.interpret.stopAudio
+                          : `${t.speak.replay}: ${turnTgt.name}`
                       }
-                      className={`min-h-[44px] min-w-[44px] px-3 rounded-lg inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-[38px] px-3 rounded-[2px] border inline-flex items-center gap-1.5 text-[11px] font-mono font-medium transition-colors cursor-pointer ${
                         isReplaying
-                          ? 'bg-[#c59633] text-[#0b1220]'
-                          : 'bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                          ? 'border-[#D9381E] bg-[#D9381E] text-white'
+                          : 'border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#1A1A18] hover:bg-[#E5E2DB] dark:hover:bg-[#242421] text-[#111110] dark:text-[#F3F2EE]'
                       }`}
                     >
                       <Volume2 className="w-3.5 h-3.5" />
-                      <span>{isReplaying ? 'Stop' : 'Replay'}</span>
+                      <span>{isReplaying ? t.speak.stop : t.speak.replay}</span>
                     </button>
                   </div>
                 </div>
                 <p
                   {...textAttributes(turn.targetLang)}
-                  className="font-display text-base sm:text-lg font-semibold text-[#0b1220] dark:text-white leading-snug rtl:text-right"
+                  className="font-display text-base sm:text-lg font-semibold text-[#111110] dark:text-[#F3F2EE] leading-snug rtl:text-right"
                 >
                   {turn.translatedText}
                 </p>
+                {turn.pronunciation && (
+                  <p className="text-xs text-[#111110] dark:text-[#D5D3CB] mt-1 font-mono">
+                    <span className="text-[#787670] mr-1.5">{t.speak.pronunciationLabel}</span>
+                    <span>{turn.pronunciation}</span>
+                  </p>
+                )}
                 <p
                   {...textAttributes(turn.sourceLang)}
-                  className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed mt-1 rtl:text-right"
+                  className="text-xs sm:text-sm text-[#595751] dark:text-[#A3A19A] leading-relaxed mt-1 rtl:text-right"
                 >
                   {turn.sourceText}
                 </p>
                 {turn.culturalNote && (
-                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                    {turn.culturalNote}
-                  </p>
+                  <p className="text-xs text-[#787670] mt-1">{turn.culturalNote}</p>
                 )}
               </article>
             );
           })}
 
           {(draftInput || draftOutput) && (
-            <div className="w-full rounded-2xl border border-[#c59633]/60 dark:border-[#d9ac48]/60 bg-white dark:bg-[#111c30] px-4 sm:px-5 py-3.5 space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#8f6814] dark:text-[#d9ac48]">
+            <div className="w-full bg-[#FAFAF7] dark:bg-[#171715] px-4 sm:px-6 py-4 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono font-medium text-[#D9381E] dark:text-[#F04E32]">
+                <LanguageFlag code={draftSourceLang.code} size="xs" />
+                <span>{draftSourceLang.name}</span>
+                <span aria-hidden="true">→</span>
+                <LanguageFlag code={draftTargetLang.code} size="xs" />
                 <span>
-                  {draftSourceLang.name} → {draftTargetLang.name} · Live
+                  {draftTargetLang.name} · {t.speak.liveTag}
                 </span>
               </div>
               {draftInput && (
                 <p
                   {...textAttributes(draftSourceLang.code)}
-                  className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed rtl:text-right"
+                  className="text-sm text-[#595751] dark:text-[#A3A19A] leading-relaxed rtl:text-right"
                 >
                   {draftInput}
                 </p>
@@ -118,7 +193,7 @@ export function QuickMicCaptions({
               {draftOutput && (
                 <p
                   {...textAttributes(draftTargetLang.code)}
-                  className="font-display text-base sm:text-lg font-semibold text-[#0b1220] dark:text-white leading-snug rtl:text-right"
+                  className="font-display text-base sm:text-lg font-semibold text-[#111110] dark:text-[#F3F2EE] leading-snug rtl:text-right"
                 >
                   {draftOutput}
                 </p>
@@ -126,40 +201,41 @@ export function QuickMicCaptions({
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-1 px-1 text-xs text-slate-500 dark:text-slate-400">
-            <span>
-              {recentTurns.length} {recentTurns.length === 1 ? 'turn' : 'turns'} in this
-              conversation
+          <div className="flex items-center justify-between px-4 sm:px-6 py-2.5 text-xs text-[#595751] dark:text-[#A3A19A]">
+            <span className="font-mono tabular-nums">
+              {recentTurns.length}{' '}
+              {recentTurns.length === 1 ? t.speak.turnSingular : t.speak.turnPlural}{' '}
+              {t.speak.inThisConversation}
             </span>
             <button
               type="button"
               onClick={onOpenInterpret}
-              className="min-h-[44px] px-2 font-medium text-[#8f6814] dark:text-[#d9ac48] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              className="min-h-[40px] px-2 font-semibold text-[#111110] dark:text-[#F3F2EE] hover:text-[#D9381E] dark:hover:text-[#F04E32] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <span>Open full transcript</span>
+              <span>{t.speak.openFullTranscript}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       ) : (
-        <div className="flex items-center justify-center gap-5 text-xs text-slate-600 dark:text-slate-400">
+        <div className="flex items-center justify-center gap-5 px-4 py-2 text-xs text-[#595751] dark:text-[#A3A19A]">
           <button
             type="button"
             onClick={onOpenInterpret}
-            className="min-h-[44px] px-2 inline-flex items-center gap-1 hover:text-[#0b1220] dark:hover:text-white transition-colors cursor-pointer"
+            className="min-h-[40px] px-2 inline-flex items-center gap-1.5 font-medium hover:text-[#111110] dark:hover:text-[#F3F2EE] transition-colors cursor-pointer"
           >
-            <span>Full interpreter</span>
+            <span>{t.speak.fullInterpreter}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
-          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-            ·
+          <span aria-hidden="true" className="text-[#C5C2B9] dark:text-[#3A3A36]">
+            /
           </span>
           <button
             type="button"
             onClick={onOpenOfflinePacks}
-            className="min-h-[44px] px-2 inline-flex items-center gap-1 hover:text-[#0b1220] dark:hover:text-white transition-colors cursor-pointer"
+            className="min-h-[40px] px-2 inline-flex items-center gap-1.5 font-medium hover:text-[#111110] dark:hover:text-[#F3F2EE] transition-colors cursor-pointer"
           >
-            <span>Offline Packs</span>
+            <span>{t.speak.offlinePacks}</span>
           </button>
         </div>
       )}

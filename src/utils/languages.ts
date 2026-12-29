@@ -9,6 +9,32 @@ export interface TravelLanguage {
 
 export type VoicePreset = 'mirror' | 'Kore' | 'Zephyr' | 'Puck' | 'Charon' | 'Fenrir';
 
+export type ConversationTone = 'polite' | 'casual';
+export type PlaybackRate = 1 | 0.8;
+
+export const TONE_STORAGE_KEY = 'verba_conversation_tone_v1';
+export const PLAYBACK_RATE_STORAGE_KEY = 'verba_playback_rate_v1';
+
+export function sanitizeConversationTone(value: unknown): ConversationTone {
+  return value === 'casual' ? 'casual' : 'polite';
+}
+
+export function sanitizePlaybackRate(value: unknown): PlaybackRate {
+  return value === 0.8 || value === '0.8' ? 0.8 : 1;
+}
+
+const NON_LATIN_LANG_CODES = new Set(['bn', 'ar', 'ja', 'zh', 'ko', 'hi', 'th', 'el']);
+
+/** True when a language or phrase uses a non-Latin script that benefits from phonetic guidance. */
+export function usesNonLatinScript(langCode: string, text?: string): boolean {
+  const base = langCode.trim().toLowerCase().split('-')[0];
+  if (NON_LATIN_LANG_CODES.has(base)) return true;
+  if (!text) return false;
+  return /\p{Script=Greek}|\p{Script=Arabic}|\p{Script=Devanagari}|\p{Script=Bengali}|\p{Script=Thai}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Han}|\p{Script=Hangul}/u.test(
+    text,
+  );
+}
+
 export interface VoiceOption {
   id: VoicePreset;
   label: string;

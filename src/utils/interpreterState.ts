@@ -10,6 +10,8 @@ export interface ConversationTurn {
   timestamp: string;
   isLiveDraft?: boolean;
   culturalNote?: string;
+  pronunciation?: string;
+  tone?: 'polite' | 'casual';
 }
 
 export const BLUEPRINT_LIMITS = {
@@ -64,6 +66,7 @@ export function upsertLiveDraftTurn(
     inputDelta?: string;
     outputDelta?: string;
     timestamp: string;
+    tone?: 'polite' | 'casual';
   },
 ): ConversationTurn[] {
   const last = turns[turns.length - 1];
@@ -76,6 +79,7 @@ export function upsertLiveDraftTurn(
       translatedText: params.outputDelta
         ? mergeStreamingText(last.translatedText, params.outputDelta)
         : last.translatedText,
+      tone: params.tone ?? last.tone,
     };
     return [...turns.slice(0, -1), updated];
   }
@@ -88,6 +92,7 @@ export function upsertLiveDraftTurn(
     translatedText: params.outputDelta ? params.outputDelta.trimStart() : '',
     timestamp: params.timestamp,
     isLiveDraft: true,
+    tone: params.tone,
   };
   return [...turns, nextTurn];
 }

@@ -1,6 +1,7 @@
 import { MessageSquareWarning, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { getLanguageByCode, languageLabel, textAttributes } from '../utils/languages';
+import { LanguageFlag } from './OpenSourceMedia';
 
 interface PartnerNoticeCardProps {
   open: boolean;
@@ -56,21 +57,27 @@ export function PartnerNoticeCard({
         type="button"
         aria-label="Close speaker notice backdrop"
         onClick={onClose}
-        className="fixed inset-0 bg-[#0b1220]/75 backdrop-blur-xs"
+        className="fixed inset-0 bg-[#0B0B0A]/80 backdrop-blur-[2px]"
       />
-      <div className="relative z-10 w-full max-w-lg bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden">
-        <div className="px-5 py-4 bg-[#0b1220] text-white flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <MessageSquareWarning className="w-4 h-4 text-[#d9ac48]" />
-            <h2 id="partner-notice-title" className="font-display text-sm font-bold">
-              Show to the other speaker · {languageLabel(lang)}
-            </h2>
+      <div className="animate-modal-enter relative z-10 w-full max-w-lg bg-[#FAFAF7] dark:bg-[#141413] border border-[#D1CEC6] dark:border-[#2A2A27] rounded-[3px] shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 bg-[#111110] text-[#F3F2EE] border-b border-[#2A2A27] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <LanguageFlag code={lang.code} size="md" />
+            <div className="min-w-0">
+              <h2
+                id="partner-notice-title"
+                className="font-mono text-xs uppercase tracking-[0.1em] font-semibold flex items-center gap-1.5 truncate"
+              >
+                <MessageSquareWarning className="w-4 h-4 text-[#F04E32] shrink-0" />
+                <span className="truncate">Show to speaker · {languageLabel(lang)}</span>
+              </h2>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close speaker notice"
-            className="min-h-[44px] min-w-[44px] rounded-xl text-slate-300 hover:bg-slate-800 inline-flex items-center justify-center"
+            className="min-h-[40px] min-w-[40px] rounded-[2px] text-[#A3A19A] hover:bg-white/10 inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -79,24 +86,26 @@ export function PartnerNoticeCard({
         <div className="p-6 space-y-4">
           <p
             {...textAttributes(lang.code)}
-            className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-snug rtl:text-right"
+            className="font-display text-xl sm:text-2xl font-semibold text-[#111110] dark:text-[#F3F2EE] leading-snug rtl:text-right"
           >
             {localized}
           </p>
           {lang.code !== 'en' && (
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed border-t border-slate-100 dark:border-slate-800 pt-3">
+            <p className="text-xs text-[#595751] dark:text-[#A3A19A] leading-relaxed border-t border-[#D1CEC6] dark:border-[#2A2A27] pt-3">
               {LOCALIZED_NOTICES.en}
             </p>
           )}
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            History saving is currently <strong>{saveHistory ? 'ON' : 'OFF'}</strong>. You can
-            change this anytime in Data &amp; Privacy.
-          </p>
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#D1CEC6] dark:border-[#2A2A27]">
+            <p className="text-[11px] font-mono text-[#595751] dark:text-[#A3A19A]">
+              History saving:{' '}
+              <strong className="text-[#111110] dark:text-[#F3F2EE]">
+                {saveHistory ? 'ON' : 'OFF'}
+              </strong>
+            </p>
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220] text-xs font-semibold"
+              className="min-h-[40px] px-4 py-2 rounded-[2px] bg-[#111110] dark:bg-[#F3F2EE] hover:bg-[#262624] dark:hover:bg-white text-[#FAFAF7] dark:text-[#111110] text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer transition-colors"
             >
               Done
             </button>

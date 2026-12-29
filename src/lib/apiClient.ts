@@ -88,3 +88,37 @@ export async function authPostJson<T>(
 
   return parsed as T;
 }
+
+const pronunciationCache = new Map<string, string>();
+
+/**
+ * Fetches a phonetic Latin pronunciation guide for non-Latin text via Verba's backend.
+ * Returns an empty string on failure so caption rendering stays resilient.
+ */
+export async function fetchPronunciationGuide(params: {
+  text: string;
+  langName: string;
+}): Promise<string> {
+  const cleanText = params.text.trim();
+  if (!cleanText) return '';
+  const cacheKey = `${params.langName.toLowerCase()}|${cleanText}`;
+  const cached = pronunciationCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  try {
+    const res = await authPostJson<{ pronunciation?: string }>('/api/pronounce', {
+      text: cleanText,
+      langName: params.langName,
+    });
+    const result = (res.pronunciation ?? '').trim();
+    if (pronunciationCache.size > 150) {
+      const firstKey = pronunciationCache.keys().next().value;
+      if (firstKey) pronunciationCache.delete(firstKey);
+    }
+    pronunciationCache.set(cacheKey, result);
+    return result;
+  } catch {
+    return '';
+  }
+}
+

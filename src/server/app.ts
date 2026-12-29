@@ -15,6 +15,7 @@ import {
   isAllowedOrigin,
   MAX_TRANSLATE_CHARS,
   MAX_TTS_CHARS,
+  parseConversationTone,
   parseLanguageCode,
   parseLiveSessionParams,
   parseUpgradeUrl,
@@ -240,10 +241,45 @@ export function createVerbaServer(options: VerbaServerOptions) {
         return;
       }
       try {
-        res.json(await options.provider.translate({ text, sourceLang, targetLang }));
+        const tone = parseConversationTone(body.tone);
+        res.json(await options.provider.translate({ text, sourceLang, targetLang, tone }));
       } catch (err) {
         log.error('translate.failed', { error: describeError(err) });
         res.status(502).json({ error: 'Translation is unavailable right now. Please try again.' });
+      }
+    },
+  );
+
+  app.post(
+    '/api/pronounce',
+    requireAuth,
+    limitByUser(translateLimiter),
+    parseBody,
+    async (req: Request, res: Response) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const text = typeof body.text === 'string' ? body.text.trim() : '';
+      const rawLangName = typeof body.langName === 'string' ? body.langName.trim().slice(0, 40) : '';
+      if (!text) {
+        res.status(400).json({ error: 'Text is required for pronunciation guide.' });
+        return;
+      }
+      if (text.length > MAX_TTS_CHARS) {
+        res.status(400).json({ error: 'Text is too long for pronunciation guide.' });
+        return;
+      }
+      if (!rawLangName || !/^[a-zA-Z\s-]{2,40}$/.test(rawLangName)) {
+        res.status(400).json({ error: 'Specify a valid language name.' });
+        return;
+      }
+      if (!options.provider.pronounce) {
+        res.json({ pronunciation: '' });
+        return;
+      }
+      try {
+        res.json(await options.provider.pronounce({ text, langName: rawLangName }));
+      } catch (err) {
+        log.error('pronounce.failed', { error: describeError(err) });
+        res.status(502).json({ error: 'Pronunciation guide is unavailable right now.' });
       }
     },
   );

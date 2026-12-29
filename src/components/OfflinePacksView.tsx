@@ -1,47 +1,51 @@
 import { useEffect, useState } from 'react';
-import {
-  ArrowUpRight,
-  Check,
-  Plus,
-  Search,
-  Trash2,
-  Volume2,
-  Wifi,
-  WifiOff,
-} from 'lucide-react';
+import { ArrowUpRight, Maximize2, Search, Square, Volume2, Wifi, WifiOff } from 'lucide-react';
+import { useUiLocale } from '../contexts/UiLocaleContext';
+import { EDITORIAL_PHOTOS } from '../data/openSourceAssets';
 import { playTravelTts, stopActiveTts } from '../lib/tts';
-import { getLanguageByCode, languageLabel, textAttributes, type VoicePreset } from '../utils/languages';
+import {
+  getLanguageByCode,
+  textAttributes,
+  type PlaybackRate,
+  type VoicePreset,
+} from '../utils/languages';
 import {
   calculatePackSizeKb,
   getDownloadedPackEntries,
   OFFLINE_LANGUAGE_PACKS,
   type OfflinePackCategory,
 } from '../utils/offlinePacks';
+import { OfflinePackCatalog } from './OfflinePackCatalog';
+import { LanguageFlag, OpenSourcePhotoFrame } from './OpenSourceMedia';
 import { PWAInstallButton } from './PWAInstallButton';
+import type { ShowCardPayload } from './ShowCardModal';
 
 interface OfflinePacksViewProps {
   offlineMode: boolean;
   deviceOnline: boolean;
   downloadedCodes: string[];
   voicePreset: VoicePreset;
+  playbackRate?: PlaybackRate;
   onToggleOfflineMode: () => void;
   onDownloadPack: (langCode: string) => void;
   onRemovePack: (langCode: string) => void;
+  onShowCard?: (card: ShowCardPayload) => void;
   onUseOfflinePhrase: (params: {
     targetLang: string;
     english: string;
     translated: string;
+    pronunciation?: string;
     note: string;
   }) => void;
 }
 
-const OFFLINE_CATEGORIES: { id: OfflinePackCategory | 'all'; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'medical', label: 'Medical' },
-  { id: 'emergency', label: 'Emergency' },
-  { id: 'transit', label: 'Transit' },
-  { id: 'dining', label: 'Dining' },
-  { id: 'hotel', label: 'Hotel' },
+const OFFLINE_CATEGORY_IDS: (OfflinePackCategory | 'all')[] = [
+  'all',
+  'medical',
+  'emergency',
+  'transit',
+  'dining',
+  'hotel',
 ];
 
 export function OfflinePacksView({
@@ -49,11 +53,14 @@ export function OfflinePacksView({
   deviceOnline,
   downloadedCodes,
   voicePreset,
+  playbackRate = 1,
   onToggleOfflineMode,
   onDownloadPack,
   onRemovePack,
+  onShowCard,
   onUseOfflinePhrase,
 }: OfflinePacksViewProps) {
+  const { t } = useUiLocale();
   const [selectedCategory, setSelectedCategory] = useState<OfflinePackCategory | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [playingId, setPlayingId] = useState<string | null>(null);
@@ -78,6 +85,7 @@ export function OfflinePacksView({
   const handlePlayOfflinePhrase = async (id: string, text: string, langCode: string) => {
     if (playingId === id) {
       stopActiveTts();
+      setPlayingId(null);
       return;
     }
     setPlayingId(id);
@@ -88,6 +96,7 @@ export function OfflinePacksView({
         bcp47: getLanguageByCode(langCode).bcp47,
         voice: voicePreset,
         preferOffline: offlineMode || !deviceOnline,
+        playbackRate,
       });
     } catch (err) {
       setAudioError(err instanceof Error ? err.message : 'Unable to play spoken audio.');
@@ -97,270 +106,260 @@ export function OfflinePacksView({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header Control Bar: Offline Translation Mode Toggle + Storage Summary */}
+    <div className="space-y-5">
+      {/* Split Editorial Studio Header + Aviation Reference Frame */}
       <section
         aria-label="Offline mode controls"
-        className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 transition-colors"
+        className="bg-[#FAFAF7] dark:bg-[#141413] border border-[#D1CEC6] dark:border-[#2A2A27] rounded-[2px] overflow-hidden grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#D1CEC6] dark:divide-[#2A2A27] transition-colors"
       >
-        <div className="space-y-1">
-          <h1 className="font-display text-xl font-bold text-slate-900 dark:text-white">
-            Offline language packs
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            Saved phrases for medical, emergency, transit, dining and hotel situations. They work with
-            no signal. Free-form translation still needs the internet.
-          </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono pt-0.5">
-            {downloadedCodes.length} {downloadedCodes.length === 1 ? 'pack' : 'packs'} ·{' '}
-            {totalDownloadedEntries} phrases · {totalDownloadedKb} KB ·{' '}
-            {deviceOnline ? 'Online' : 'Offline'}
-          </p>
+        <div className="lg:col-span-8 p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="space-y-2">
+            <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[#111110] dark:text-[#F3F2EE]">
+              {t.offline.title}
+            </h1>
+            <p className="text-sm text-[#595751] dark:text-[#A3A19A] max-w-2xl leading-relaxed">
+              {t.offline.subtitle}
+            </p>
+            <p className="text-[11px] font-mono uppercase tracking-[0.08em] tabular-nums text-[#595751] dark:text-[#9A9891] pt-1">
+              {downloadedCodes.length} {downloadedCodes.length === 1 ? 'pack' : 'packs'} ·{' '}
+              {totalDownloadedEntries} phrases · {totalDownloadedKb} KB ·{' '}
+              {deviceOnline ? t.interpret.online : t.interpret.offlineMode}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <PWAInstallButton variant="button" showGuideFallback />
+            <button
+              type="button"
+              onClick={onToggleOfflineMode}
+              aria-pressed={offlineMode}
+              className={`min-h-[44px] px-4 py-2.5 rounded-[2px] text-xs font-semibold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#D9381E] ${
+                offlineMode
+                  ? 'bg-[#111110] dark:bg-[#F3F2EE] text-[#FAFAF7] dark:text-[#111110] border-[#111110] dark:border-[#F3F2EE]'
+                  : 'bg-[#FAFAF7] dark:bg-[#191917] text-[#111110] dark:text-[#F3F2EE] border-[#D1CEC6] dark:border-[#2A2A27] hover:bg-[#ECEAE3] dark:hover:bg-[#22221F]'
+              }`}
+            >
+              {offlineMode ? <WifiOff className="w-3.5 h-3.5" /> : <Wifi className="w-3.5 h-3.5" />}
+              <span>{offlineMode ? t.offline.offlineOn : t.offline.useOfflineMode}</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <PWAInstallButton variant="button" showGuideFallback />
-          <button
-            type="button"
-            onClick={onToggleOfflineMode}
-            aria-pressed={offlineMode}
-            className={`min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#c59633] ${
-              offlineMode
-                ? 'bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220] border-[#0b1220] dark:border-[#c59633]'
-                : 'bg-white dark:bg-[#141f35] text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
-            }`}
-          >
-            {offlineMode ? <WifiOff className="w-4 h-4" /> : <Wifi className="w-4 h-4" />}
-            <span>{offlineMode ? 'Offline mode is on' : 'Use offline mode'}</span>
-          </button>
-        </div>
+        <OpenSourcePhotoFrame
+          photo={EDITORIAL_PHOTOS.aviation}
+          className="lg:col-span-4 min-h-[168px] lg:min-h-full"
+        >
+          <div className="absolute bottom-3 left-4 right-4 text-white">
+            <p className="text-xs font-mono uppercase tracking-[0.08em] leading-tight">
+              {EDITORIAL_PHOTOS.aviation.location}
+            </p>
+            <p className="text-[11px] text-white/80 mt-0.5 truncate">
+              {EDITORIAL_PHOTOS.aviation.title}
+            </p>
+          </div>
+        </OpenSourcePhotoFrame>
       </section>
 
       {audioError && (
         <div
           role="alert"
-          className="px-4 py-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 text-sm text-red-800 dark:text-red-200 flex items-center justify-between gap-4"
+          className="px-4 py-3 rounded-[2px] bg-[#FEF2F2] dark:bg-[#251212] border border-[#DC2626]/40 text-sm text-[#991B1B] dark:text-[#FCA5A5] flex items-center justify-between gap-4"
         >
           <span>{audioError}</span>
           <button
             type="button"
             onClick={() => setAudioError(null)}
-            className="text-xs font-semibold underline shrink-0"
+            className="text-xs font-semibold uppercase tracking-[0.06em] underline shrink-0 cursor-pointer"
           >
-            Dismiss
+            {t.nav.dismiss}
           </button>
         </div>
       )}
 
-      {/* Main 2-Column Layout: Pack Downloader + Local Phrase Access */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Core Language Pack Downloader (5 cols) */}
-        <section
-          aria-label="Downloadable language packs"
-          className="lg:col-span-5 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 transition-colors"
-        >
-          <div>
-            <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
-              Language packs
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Add the languages you need before you travel.
-            </p>
-          </div>
+      {/* Main 2-Column Layout: Regional Pack Catalog + Local Phrase Index */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <OfflinePackCatalog
+          downloadedSet={downloadedSet}
+          onDownloadPack={onDownloadPack}
+          onRemovePack={onRemovePack}
+        />
 
-          <div
-            data-testid="offline-pack-list"
-            className="divide-y divide-slate-100 dark:divide-slate-800"
-          >
-            {OFFLINE_LANGUAGE_PACKS.map((pack) => {
-              const lang = getLanguageByCode(pack.langCode);
-              const isDownloaded = downloadedSet.has(pack.langCode);
-              const sizeKb = calculatePackSizeKb(pack);
-
-              return (
-                <div
-                  key={pack.langCode}
-                  className="py-3.5 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                      {languageLabel(lang)}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                      {pack.regionLabel}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
-                      {pack.entries.length} phrases · {sizeKb} KB · v{pack.version}
-                    </p>
-                  </div>
-
-                  {isDownloaded ? (
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 mr-1">
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Added</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onRemovePack(pack.langCode)}
-                        aria-label={`Remove ${lang.name} offline pack`}
-                        className="min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors flex items-center justify-center"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onDownloadPack(pack.langCode)}
-                      aria-label={`Add ${lang.name} offline pack`}
-                      className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0b1220] dark:bg-[#c59633] hover:bg-[#162238] dark:hover:bg-[#d9ac48] text-white dark:text-[#0b1220] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
-                    >
-                      <Plus className="w-3.5 h-3.5 text-[#d9ac48] dark:text-[#0b1220]" />
-                      <span>Add</span>
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Downloaded Offline Phrases & Roadmap (7 cols) */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7">
           <section
             aria-label="Downloaded offline phrases"
-            className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 transition-colors"
+            className="bg-[#FAFAF7] dark:bg-[#141413] border border-[#D1CEC6] dark:border-[#2A2A27] rounded-[2px] overflow-hidden transition-colors"
           >
-            <div>
-              <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
-                Saved phrases
+            <div className="px-5 py-4 border-b border-[#D1CEC6] dark:border-[#2A2A27] bg-[#E5E2DB]/35 dark:bg-[#111110]">
+              <h2 className="text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-[#111110] dark:text-[#F3F2EE]">
+                {t.offline.savedPhrasesTitle}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Search the packs you added, then play a phrase or show it on screen.
+              <p className="text-xs text-[#595751] dark:text-[#A3A19A] mt-0.5">
+                {t.offline.savedPhrasesSubtitle}
               </p>
             </div>
 
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <label htmlFor="offline-phrase-search" className="sr-only">
-                Search downloaded offline phrases
-              </label>
-              <input
-                id="offline-phrase-search"
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search allergy, passport…"
-                className="w-full min-h-[44px] pl-10 pr-4 py-2 bg-slate-50 dark:bg-[#141f35] border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
-              />
-            </div>
+            <div className="p-5 space-y-4">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#787670] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <label htmlFor="offline-phrase-search" className="sr-only">
+                  Search downloaded offline phrases
+                </label>
+                <input
+                  id="offline-phrase-search"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t.offline.searchPlaceholder}
+                  className="w-full min-h-[42px] pl-10 pr-4 py-2 bg-[#E5E2DB]/50 dark:bg-[#191917] border border-[#D1CEC6] dark:border-[#2A2A27] rounded-[2px] text-sm text-[#111110] dark:text-[#F3F2EE] placeholder:text-[#787670] focus:outline-none focus:ring-2 focus:ring-[#D9381E]"
+                />
+              </div>
 
-            <div
-              role="group"
-              aria-label="Filter offline phrases by category"
-              className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#141f35] rounded-xl overflow-x-auto"
-            >
-              {OFFLINE_CATEGORIES.map((cat) => {
-                const active = selectedCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setSelectedCategory(cat.id)}
-                    className={`px-3 py-2 min-h-[44px] text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors ${
-                      active
-                        ? 'bg-white dark:bg-[#0b1220] text-slate-900 dark:text-[#d9ac48] shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              data-testid="offline-phrase-results"
-              className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[420px] overflow-y-auto"
-              // Keyboard users need focus to scroll this list.
-              tabIndex={0}
-              role="region"
-              aria-label="Phrase results"
-            >
-              {downloadedCodes.length === 0 ? (
-                <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                  Add a language pack to see its phrases here.
-                </div>
-              ) : visibleEntries.length === 0 ? (
-                <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                  No saved phrases match. Try another word or category.
-                </div>
-              ) : (
-                visibleEntries.map((item) => (
-                  <article key={item.id} className="py-4 space-y-2">
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
-                      <span className="capitalize font-medium text-slate-800 dark:text-slate-200">
-                        {item.category}
-                      </span>
-                      <span aria-hidden="true" className="mx-1.5">
-                        ·
-                      </span>
-                      <span>
-                        English → {item.langName} ({item.nativeName})
-                      </span>
-                    </div>
-
-                    <p
-                      {...textAttributes(item.langCode)}
-                      className="font-display text-lg font-semibold text-slate-900 dark:text-white leading-snug rtl:text-right"
+              <div
+                role="group"
+                aria-label="Filter offline phrases by category"
+                className="grid grid-cols-3 sm:grid-cols-6 border border-[#D1CEC6] dark:border-[#2A2A27] rounded-[2px] overflow-hidden bg-[#E5E2DB]/40 dark:bg-[#111110]"
+              >
+                {OFFLINE_CATEGORY_IDS.map((catId, idx) => {
+                  const active = selectedCategory === catId;
+                  return (
+                    <button
+                      key={catId}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setSelectedCategory(catId)}
+                      className={`px-2 py-2 min-h-[40px] text-[11px] font-mono uppercase tracking-[0.06em] font-semibold text-center whitespace-nowrap transition-colors cursor-pointer ${
+                        idx % 3 !== 0 ? 'border-l border-[#D1CEC6] dark:border-[#2A2A27]' : ''
+                      } ${
+                        idx >= 3 ? 'border-t sm:border-t-0 sm:border-l border-[#D1CEC6] dark:border-[#2A2A27]' : ''
+                      } ${
+                        active
+                          ? 'bg-[#111110] dark:bg-[#F3F2EE] text-[#FAFAF7] dark:text-[#111110]'
+                          : 'text-[#595751] dark:text-[#A3A19A] hover:text-[#111110] dark:hover:text-[#F3F2EE]'
+                      }`}
                     >
-                      {item.translated}
-                    </p>
-                    <p className="text-sm text-slate-700 dark:text-slate-300">{item.english}</p>
-                    {item.pronunciation && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {item.pronunciation}
+                      {t.offline.categories[catId]}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div
+                data-testid="offline-phrase-results"
+                className="divide-y divide-[#D1CEC6] dark:divide-[#2A2A27] max-h-[480px] overflow-y-auto"
+                tabIndex={0}
+                role="region"
+                aria-label="Phrase results"
+              >
+                {downloadedCodes.length === 0 ? (
+                  <div className="py-10 text-center text-sm text-[#595751] dark:text-[#A3A19A]">
+                    {t.offline.noPacksMessage}
+                  </div>
+                ) : visibleEntries.length === 0 ? (
+                  <div className="py-10 text-center text-sm text-[#595751] dark:text-[#A3A19A]">
+                    {t.offline.noMatchesMessage}
+                  </div>
+                ) : (
+                  visibleEntries.map((item) => (
+                    <article key={item.id} className="py-4 space-y-2">
+                      <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#595751] dark:text-[#A3A19A] flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-[#111110] dark:text-[#F3F2EE]">
+                          {t.offline.categories[item.category]}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1.5 normal-case tracking-normal font-sans">
+                          <LanguageFlag code="en" size="xs" />
+                          <span>English</span>
+                          <span aria-hidden="true">→</span>
+                          <LanguageFlag code={item.langCode} size="xs" />
+                          <span>
+                            {item.langName} ({item.nativeName})
+                          </span>
+                        </span>
+                      </div>
+
+                      <p
+                        {...textAttributes(item.langCode)}
+                        className="font-display text-lg font-semibold text-[#111110] dark:text-[#F3F2EE] leading-snug rtl:text-right"
+                      >
+                        {item.translated}
                       </p>
-                    )}
-                    {item.note && (
-                      <p className="text-xs text-slate-600 dark:text-slate-400">{item.note}</p>
-                    )}
+                      <p className="text-sm text-[#595751] dark:text-[#A3A19A]">{item.english}</p>
+                      {item.pronunciation && (
+                        <p className="text-xs font-mono text-[#D9381E] dark:text-[#F04E32]">
+                          {item.pronunciation}
+                        </p>
+                      )}
+                      {item.note && (
+                        <p className="text-xs text-[#595751] dark:text-[#9A9891]">{item.note}</p>
+                      )}
 
-                    <div className="pt-1 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handlePlayOfflinePhrase(item.id, item.translated, item.langCode)
-                        }
-                        aria-label={`${playingId === item.id ? 'Stop' : 'Listen'}: “${item.english}” in ${item.langName}`}
-                        className="min-h-[44px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                        <span>{playingId === item.id ? 'Stop' : 'Listen'}</span>
-                      </button>
+                      <div className="pt-1 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handlePlayOfflinePhrase(item.id, item.translated, item.langCode)
+                          }
+                          aria-label={`${playingId === item.id ? 'Stop' : 'Listen'}: “${item.english}” in ${item.langName}`}
+                          className={`min-h-[38px] px-3 py-1.5 rounded-[2px] border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                            playingId === item.id
+                              ? 'bg-[#D9381E] dark:bg-[#F04E32] border-[#D9381E] dark:border-[#F04E32] text-white'
+                              : 'border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#191917] text-[#111110] dark:text-[#F3F2EE] hover:bg-[#ECEAE3] dark:hover:bg-[#22221F]'
+                          }`}
+                        >
+                          {playingId === item.id ? (
+                            <Square className="w-3 h-3 fill-current" />
+                          ) : (
+                            <Volume2 className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {playingId === item.id ? t.speak.stop : t.interpret.listen}
+                          </span>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUseOfflinePhrase({
-                            targetLang: item.langCode,
-                            english: item.english,
-                            translated: item.translated,
-                            note: [item.pronunciation, item.note].filter(Boolean).join(' · '),
-                          })
-                        }
-                        aria-label={`Show in interpreter: “${item.english}”`}
-                        className="min-h-[44px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] inline-flex items-center gap-1.5"
-                      >
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                        <span>Show in interpreter</span>
-                      </button>
-                    </div>
-                  </article>
-                ))
-              )}
+                        {onShowCard && (
+                          <button
+                            type="button"
+                            data-testid="offline-show-card-btn"
+                            onClick={() =>
+                              onShowCard({
+                                sourceLang: 'en',
+                                targetLang: item.langCode,
+                                sourceText: item.english,
+                                translatedText: item.translated,
+                                pronunciation: item.pronunciation,
+                                culturalNote: item.note,
+                              })
+                            }
+                            aria-label={`${t.showCard.openCard}: “${item.english}”`}
+                            className="min-h-[38px] px-3 py-1.5 rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#191917] text-xs font-medium text-[#111110] dark:text-[#F3F2EE] hover:bg-[#ECEAE3] dark:hover:bg-[#22221F] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                          >
+                            <Maximize2 className="w-3.5 h-3.5 text-[#D9381E] dark:text-[#F04E32]" />
+                            <span>{t.showCard.openCard}</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUseOfflinePhrase({
+                              targetLang: item.langCode,
+                              english: item.english,
+                              translated: item.translated,
+                              pronunciation: item.pronunciation,
+                              note: item.note || '',
+                            })
+                          }
+                          aria-label={`Show in interpreter: “${item.english}”`}
+                          className="min-h-[38px] px-3 py-1.5 rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#191917] text-xs font-medium text-[#111110] dark:text-[#F3F2EE] hover:bg-[#ECEAE3] dark:hover:bg-[#22221F] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                          <span>{t.offline.showInInterpreter}</span>
+                        </button>
+                      </div>
+                    </article>
+                  ))
+                )}
+              </div>
             </div>
           </section>
         </div>

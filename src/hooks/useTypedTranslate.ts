@@ -7,12 +7,14 @@ import {
 } from '../utils/bilingualAutoDetect';
 import type { HapticCue } from '../utils/haptics';
 import type { ConversationTurn, SpeakerSide } from '../utils/interpreterState';
+import type { ConversationTone } from '../utils/languages';
 import { translateOffline } from '../utils/offlinePacks';
 import { createOfflineTurn, createTurn } from '../utils/turns';
 
 export function useTypedTranslate(options: {
   sourceLang: string;
   targetLang: string;
+  tone?: ConversationTone;
   effectiveOffline: boolean;
   downloadedCodes: string[];
   isAuthenticated: boolean;
@@ -25,6 +27,7 @@ export function useTypedTranslate(options: {
   const {
     sourceLang,
     targetLang,
+    tone = 'polite',
     effectiveOffline,
     downloadedCodes,
     isAuthenticated,
@@ -120,7 +123,12 @@ export function useTypedTranslate(options: {
         translatedText: string;
         pronunciation?: string;
         briefNote?: string;
-      }>('/api/translate/quick', { text: cleaned, sourceLang: fromCode, targetLang: toCode });
+      }>('/api/translate/quick', {
+        text: cleaned,
+        sourceLang: fromCode,
+        targetLang: toCode,
+        tone,
+      });
 
       onAppendTurn(
         createTurn({
@@ -129,7 +137,9 @@ export function useTypedTranslate(options: {
           targetLang: toCode,
           sourceText: cleaned,
           translatedText: data.translatedText,
-          culturalNote: [data.pronunciation, data.briefNote].filter(Boolean).join(' · '),
+          pronunciation: data.pronunciation?.trim() || undefined,
+          culturalNote: data.briefNote?.trim() || undefined,
+          tone,
         }),
       );
       setTypedText('');

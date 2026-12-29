@@ -1017,6 +1017,7 @@ export interface DynamicQuickPhrase {
   targetLang: string;
   sourceText: string;
   translatedText: string;
+  pronunciation?: string;
   culturalNote: string;
 }
 
@@ -1057,7 +1058,8 @@ export function getQuickPhrasesForPair(
       targetLang: tgt,
       sourceText: entry.english,
       translatedText: entry.translated,
-      culturalNote: entry.pronunciation || entry.note,
+      pronunciation: entry.pronunciation || undefined,
+      culturalNote: entry.note,
     }));
   }
 
@@ -1085,7 +1087,8 @@ export function getQuickPhrasesForPair(
         targetLang: tgt,
         sourceText: srcEntry.translated,
         translatedText: tgtEntry.translated,
-        culturalNote: tgtEntry.pronunciation || tgtEntry.note,
+        pronunciation: tgtEntry.pronunciation || undefined,
+        culturalNote: tgtEntry.note,
       });
     }
     if (paired.length > 0) return paired.slice(0, maxItems);

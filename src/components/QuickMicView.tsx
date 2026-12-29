@@ -1,28 +1,32 @@
 import { Send, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useUiLocale } from '../contexts/UiLocaleContext';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { useTurnActions } from '../hooks/useTurnActions';
+import { fetchPronunciationGuide } from '../lib/apiClient';
 import { detectSpeakerSideFromTranscript } from '../utils/bilingualAutoDetect';
 import { triggerHapticCue, type HapticCue } from '../utils/haptics';
-import {
-  mergeStreamingText,
-  type ConversationTurn,
-  type SpeakerSide,
-} from '../utils/interpreterState';
-import { getLanguageByCode, type VoicePreset } from '../utils/languages';
+import { mergeStreamingText, type ConversationTurn, type SpeakerSide } from '../utils/interpreterState';
+import { getLanguageByCode, usesNonLatinScript, type ConversationTone, type PlaybackRate, type VoicePreset } from '../utils/languages';
 import { deriveQuickMicWave } from '../utils/liveWaveState';
 import { getDelayPresetMeta, type TranslationDelayPreset } from '../utils/speechTurnGate';
 import { createTurn } from '../utils/turns';
 import { QuickLanguageBar, QuickPairShortcuts } from './QuickLanguageBar';
 import { QuickMicCaptions } from './QuickMicCaptions';
 import { QuickMicOrb } from './QuickMicOrb';
+import type { ShowCardPayload } from './ShowCardModal';
+import { SignedOutTryBar } from './SignedOutTryBar';
 import { VoiceStatusAnnouncer } from './SoundWaveVisualizer';
+import { SpeakScenariosStrip } from './SpeakScenariosStrip';
+import { ToneSpeedControl } from './ToneSpeedControl';
 
 interface QuickMicViewProps {
   sourceLang: string;
   targetLang: string;
   voicePreset: VoicePreset;
   delayPreset: TranslationDelayPreset;
+  tone: ConversationTone;
+  playbackRate: PlaybackRate;
   hapticsEnabled: boolean;
   offlineMode: boolean;
   deviceOnline: boolean;
@@ -34,31 +38,24 @@ interface QuickMicViewProps {
   onChangeSourceLang: (code: string) => void;
   onChangeTargetLang: (code: string) => void;
   onSwapLanguages: () => void;
+  onChangeTone: (tone: ConversationTone) => void;
+  onTogglePlaybackRate: () => void;
   onOpenInterpret: () => void;
+  onOpenDualView: () => void;
   onOpenOfflinePacks: () => void;
+  onShowCard: (card: ShowCardPayload) => void;
   onAppendTurn: (turn: ConversationTurn) => void;
+  onUpdateTurn: (turnId: string, updater: (turn: ConversationTurn) => ConversationTurn) => void;
 }
 
-export function QuickMicView({
-  sourceLang,
-  targetLang,
-  voicePreset,
-  delayPreset,
-  hapticsEnabled,
-  offlineMode,
-  deviceOnline,
-  isAuthenticated,
-  authReady,
-  signingIn,
-  recentTurns,
-  onSignIn,
-  onChangeSourceLang,
-  onChangeTargetLang,
-  onSwapLanguages,
-  onOpenInterpret,
-  onOpenOfflinePacks,
-  onAppendTurn,
-}: QuickMicViewProps) {
+export function QuickMicView(props: QuickMicViewProps) {
+  const {
+    sourceLang, targetLang, voicePreset, delayPreset, tone, playbackRate, hapticsEnabled,
+    offlineMode, deviceOnline, isAuthenticated, authReady, signingIn, recentTurns, onSignIn,
+    onChangeSourceLang, onChangeTargetLang, onSwapLanguages, onChangeTone, onTogglePlaybackRate,
+    onOpenInterpret, onOpenDualView, onOpenOfflinePacks, onShowCard, onAppendTurn, onUpdateTurn,
+  } = props;
+  const { t } = useUiLocale();
   const [hapticPulseKey, setHapticPulseKey] = useState(0);
   const [draftInput, setDraftInput] = useState('');
   const [draftOutput, setDraftOutput] = useState('');
@@ -84,11 +81,9 @@ export function QuickMicView({
   const live = useLiveSession({ delayPreset, isAuthenticated, onHaptic: fireHaptic });
   const isEffectiveOffline = offlineMode || !deviceOnline;
   const turnActions = useTurnActions({
-    voicePreset,
+    voicePreset, playbackRate, tone,
     preferOffline: isEffectiveOffline || !isAuthenticated,
-    onError: live.setErrorMessage,
-    onClearError: live.clearError,
-    onHaptic: fireHaptic,
+    onError: live.setErrorMessage, onClearError: live.clearError, onHaptic: fireHaptic,
   });
 
   const langA = getLanguageByCode(sourceLang);
@@ -102,21 +97,29 @@ export function QuickMicView({
     if (translated) {
       const { sourceLang: a, targetLang: b } = langPairRef.current;
       const side = detectSpeakerSideFromTranscript(spoken, a, b, 'a');
-      onAppendTurn(
-        createTurn({
-          speaker: side,
-          sourceLang: side === 'a' ? a : b,
-          targetLang: side === 'a' ? b : a,
-          sourceText: spoken || '(voice)',
-          translatedText: translated,
-        }),
-      );
+      const turnTargetLang = side === 'a' ? b : a;
+      const turn = createTurn({
+        speaker: side,
+        sourceLang: side === 'a' ? a : b,
+        targetLang: turnTargetLang,
+        sourceText: spoken || '(voice)',
+        translatedText: translated,
+        tone,
+      });
+      onAppendTurn(turn);
+      if (!isEffectiveOffline && isAuthenticated && usesNonLatinScript(turnTargetLang, translated)) {
+        const langName = getLanguageByCode(turnTargetLang).name;
+        void fetchPronunciationGuide({ text: translated, langName }).then((pronunciation) => {
+          if (!pronunciation) return;
+          onUpdateTurn(turn.id, (prev) => (prev.pronunciation ? prev : { ...prev, pronunciation }));
+        });
+      }
     }
     draftInputRef.current = '';
     draftOutputRef.current = '';
     setDraftInput('');
     setDraftOutput('');
-  }, [onAppendTurn]);
+  }, [isAuthenticated, isEffectiveOffline, onAppendTurn, onUpdateTurn, tone]);
 
   const startHandsFreeSession = async (overridePair?: {
     sourceCode: string;
@@ -152,6 +155,7 @@ export function QuickMicView({
       sourceLang: activeSourceCode,
       targetLang: activeTargetCode,
       voicePreset,
+      tone,
       autoDetect: true,
       onInputTranscript: (text) => {
         draftInputRef.current = mergeStreamingText(draftInputRef.current, text);
@@ -199,147 +203,191 @@ export function QuickMicView({
   };
 
   const wave = deriveQuickMicWave({
-    liveState: live.liveState,
-    replayingTurnId: turnActions.playingTurnId,
-    outputPlaying: live.outputPlaying,
-    outputLevel: live.outputLevel,
-    micLevel: live.micLevel,
-    gateSnapshot: live.gateSnapshot,
-    needsSignIn,
-    isEffectiveOffline,
-    langAName: langA.name,
-    langBName: langB.name,
-    delayShortLabel: delayMeta.shortLabel,
+    liveState: live.liveState, replayingTurnId: turnActions.playingTurnId,
+    outputPlaying: live.outputPlaying, outputLevel: live.outputLevel, micLevel: live.micLevel,
+    gateSnapshot: live.gateSnapshot, needsSignIn, isEffectiveOffline,
+    langAName: langA.name, langBName: langB.name, delayShortLabel: delayMeta.shortLabel,
   });
 
+  const localizedPrimaryStatus = needsSignIn
+    ? t.speak.signInToStart
+    : live.liveState === 'connecting'
+      ? t.speak.connecting
+      : wave.waveMode === 'speaking'
+        ? turnActions.playingTurnId
+          ? t.speak.replayingTranslation
+          : t.speak.speakingTranslation
+        : wave.waveMode === 'recording'
+          ? t.speak.listeningClosely
+          : wave.waveMode === 'translating'
+            ? t.speak.translating
+            : live.liveState === 'live'
+              ? `${t.speak.listening} · ${langA.name} ↔ ${langB.name}`
+              : isEffectiveOffline
+                ? t.speak.offlineLiveOff
+                : t.speak.tapToSpeak;
+
   return (
-    <section
-      aria-label="Quick hands-free voice interpreter"
-      className="min-h-[calc(100dvh-12.5rem)] flex flex-col items-center justify-between py-4 sm:py-6 gap-6"
-    >
-      <VoiceStatusAnnouncer mode={wave.waveMode} />
+    <div className="space-y-8">
+      <section
+        aria-label="Quick hands-free voice interpreter"
+        className="w-full rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#141413] flex flex-col justify-between overflow-hidden transition-colors"
+      >
+        <VoiceStatusAnnouncer mode={wave.waveMode} />
 
-      <QuickLanguageBar
-        sourceLang={sourceLang}
-        targetLang={targetLang}
-        langA={langA}
-        langB={langB}
-        needsSignIn={needsSignIn}
-        secondaryHint={wave.secondaryHint}
-        onChangeSource={(code) => handleLanguageChange('a', code)}
-        onChangeTarget={(code) => handleLanguageChange('b', code)}
-        onSwap={handleSwap}
-      />
+        <QuickLanguageBar
+          sourceLang={sourceLang}
+          targetLang={targetLang}
+          langA={langA}
+          langB={langB}
+          needsSignIn={needsSignIn}
+          secondaryHint={wave.secondaryHint}
+          onChangeSource={(code) => handleLanguageChange('a', code)}
+          onChangeTarget={(code) => handleLanguageChange('b', code)}
+          onSwap={handleSwap}
+        />
 
-      <div className="flex flex-col items-center justify-center gap-6 my-auto w-full">
-        <div className="flex flex-col items-center gap-2.5 text-center max-w-md px-2 w-full">
-          <QuickMicOrb
-            liveState={live.liveState}
-            isActive={live.isActive}
-            needsSignIn={needsSignIn}
-            signingIn={signingIn}
-            isEffectiveOffline={isEffectiveOffline}
-            replayingTurnId={turnActions.playingTurnId}
-            waveMode={wave.waveMode}
-            activeLevel={wave.activeLevel}
-            micLevel={live.micLevel}
-            speechGate={live.gateSnapshot}
-            hapticPulseKey={hapticPulseKey}
-            primaryStatusLabel={wave.primaryStatusLabel}
-            langA={langA}
-            langB={langB}
-            onToggleMic={handleToggleMic}
-          />
+        <div className="flex flex-col items-center justify-center px-4 sm:px-8 py-8 sm:py-10 gap-5 w-full">
+          <div className="flex flex-col items-center gap-3 text-center max-w-xl w-full">
+            <QuickMicOrb
+              liveState={live.liveState}
+              isActive={live.isActive}
+              needsSignIn={needsSignIn}
+              signingIn={signingIn}
+              isEffectiveOffline={isEffectiveOffline}
+              replayingTurnId={turnActions.playingTurnId}
+              waveMode={wave.waveMode}
+              activeLevel={wave.activeLevel}
+              micLevel={live.micLevel}
+              speechGate={live.gateSnapshot}
+              hapticPulseKey={hapticPulseKey}
+              primaryStatusLabel={localizedPrimaryStatus}
+              langA={langA}
+              langB={langB}
+              onToggleMic={handleToggleMic}
+            />
 
-          {needsSignIn && (
-            <p className="max-w-xs text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-              Live audio is translated by Google Gemini. Verba saves the text of your conversations
-              to your account, not the audio. You can clear it at any time.
-            </p>
-          )}
-
-          <QuickPairShortcuts
-            langAName={langA.name}
-            targetLang={targetLang}
-            isActive={live.isActive}
-            onSelectShortcut={handleQuickPairShortcut}
-          />
-
-          {live.isActive && (live.gateSnapshot.canCommitNow || live.outputPlaying) && (
-            <div className="flex items-center justify-center gap-3 pt-1">
-              {live.gateSnapshot.canCommitNow && !live.outputPlaying && (
-                <button
-                  type="button"
-                  onClick={() => live.commitCurrentTurn()}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#c59633] hover:bg-[#b58626] dark:bg-[#d9ac48] dark:hover:bg-[#e5bc5e] text-[#0b1220] text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Translate now</span>
-                </button>
-              )}
-              {live.outputPlaying && (
-                <button
-                  type="button"
-                  onClick={() => live.interruptPlayback()}
-                  className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0f172a] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  Stop voice
-                </button>
-              )}
-            </div>
-          )}
-
-          {live.remainingMinutes !== null &&
-            live.remainingMinutes > 0 &&
-            live.remainingMinutes < 5 && (
-              <p
-                role="status"
-                className="text-xs font-medium text-amber-800 dark:text-amber-300 bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded-xl px-3.5 py-2"
-              >
-                {live.remainingMinutes === 1
-                  ? 'About 1 minute of live voice left today. Typed translation and offline packs stay available.'
-                  : `About ${live.remainingMinutes} minutes of live voice left today. Typed translation and offline packs stay available.`}
+            {needsSignIn && (
+              <p className="max-w-md text-xs leading-relaxed text-[#595751] dark:text-[#A3A19A]">
+                {t.speak.signInNotice}
               </p>
             )}
 
-          {live.statusNotice && !live.errorMessage && (
-            <p role="status" className="text-xs text-slate-600 dark:text-slate-400">
-              {live.statusNotice}
-            </p>
-          )}
+            <QuickPairShortcuts
+              langAName={langA.name}
+              targetLang={targetLang}
+              isActive={live.isActive}
+              onSelectShortcut={handleQuickPairShortcut}
+            />
 
-          {live.errorMessage && (
-            <div
-              role="alert"
-              className="mt-1 text-xs text-red-700 dark:text-red-300 bg-red-50/90 dark:bg-red-950/40 border border-red-200/80 dark:border-red-900/60 rounded-xl px-4 py-2.5 flex flex-col items-center gap-2"
-            >
-              <span>{live.errorMessage}</span>
-              {isEffectiveOffline && (
-                <button
-                  type="button"
-                  onClick={onOpenOfflinePacks}
-                  className="inline-flex items-center gap-1.5 font-semibold text-[#8f6814] dark:text-[#d9ac48] hover:underline"
+            {!live.isActive && (
+              <div className="pt-1">
+                <ToneSpeedControl
+                  compact
+                  tone={tone}
+                  playbackRate={playbackRate}
+                  onChangeTone={(nextTone) => { fireHaptic('buttonTap'); onChangeTone(nextTone); }}
+                  onTogglePlaybackRate={() => { fireHaptic('buttonTap'); onTogglePlaybackRate(); }}
+                />
+              </div>
+            )}
+
+            {needsSignIn && !live.isActive && (
+              <SignedOutTryBar
+                sourceLang={sourceLang}
+                targetLang={targetLang}
+                voicePreset={voicePreset}
+                playbackRate={playbackRate}
+                onShowCard={onShowCard}
+                onOpenOfflinePacks={onOpenOfflinePacks}
+              />
+            )}
+
+            {live.isActive && (live.gateSnapshot.canCommitNow || live.outputPlaying) && (
+              <div className="flex items-center justify-center gap-2.5 pt-1">
+                {live.gateSnapshot.canCommitNow && !live.outputPlaying && (
+                  <button
+                    type="button"
+                    onClick={() => live.commitCurrentTurn()}
+                    className="min-h-[42px] px-4 py-2 rounded-[2px] bg-[#D9381E] hover:bg-[#BE2D16] text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{t.speak.translateNow}</span>
+                  </button>
+                )}
+                {live.outputPlaying && (
+                  <button
+                    type="button"
+                    onClick={() => live.interruptPlayback()}
+                    className="min-h-[42px] px-4 py-2 rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#1A1A18] hover:bg-[#EFECE6] dark:hover:bg-[#242421] text-[#111110] dark:text-[#F3F2EE] text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    {t.speak.stopVoice}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {live.remainingMinutes !== null &&
+              live.remainingMinutes > 0 &&
+              live.remainingMinutes < 5 && (
+                <p
+                  role="status"
+                  className="text-xs font-medium text-[#92400E] dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800/60 rounded-[2px] px-3.5 py-2"
                 >
-                  <WifiOff className="w-3.5 h-3.5" />
-                  <span>Open saved phrases</span>
-                </button>
+                  {live.remainingMinutes === 1
+                    ? 'About 1 minute of live voice left today. Typed translation and offline packs stay available.'
+                    : `About ${live.remainingMinutes} minutes of live voice left today. Typed translation and offline packs stay available.`}
+                </p>
               )}
-            </div>
-          )}
-        </div>
-      </div>
 
-      <QuickMicCaptions
-        recentTurns={recentTurns}
-        draftInput={draftInput}
-        draftOutput={draftOutput}
-        draftSourceLang={detectedDraftSide === 'a' ? langA : langB}
-        draftTargetLang={detectedDraftSide === 'a' ? langB : langA}
-        replayingTurnId={turnActions.playingTurnId}
-        onReplayTurn={(turn) => void turnActions.playTurn(turn)}
-        onOpenInterpret={onOpenInterpret}
-        onOpenOfflinePacks={onOpenOfflinePacks}
-      />
-    </section>
+            {live.statusNotice && !live.errorMessage && (
+              <p role="status" className="text-xs font-mono text-[#595751] dark:text-[#A3A19A]">
+                {live.statusNotice}
+              </p>
+            )}
+
+            {live.errorMessage && (
+              <div
+                role="alert"
+                className="mt-1 text-xs text-red-800 dark:text-red-200 bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-900/70 rounded-[2px] px-4 py-2.5 flex flex-col items-center gap-2"
+              >
+                <span>{live.errorMessage}</span>
+                {isEffectiveOffline && (
+                  <button
+                    type="button"
+                    onClick={onOpenOfflinePacks}
+                    className="inline-flex items-center gap-1.5 font-semibold text-[#D9381E] dark:text-[#F04E32] hover:underline cursor-pointer"
+                  >
+                    <WifiOff className="w-3.5 h-3.5" />
+                    <span>{t.speak.openSavedPhrases}</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <QuickMicCaptions
+          recentTurns={recentTurns}
+          draftInput={draftInput}
+          draftOutput={draftOutput}
+          draftSourceLang={detectedDraftSide === 'a' ? langA : langB}
+          draftTargetLang={detectedDraftSide === 'a' ? langB : langA}
+          replayingTurnId={turnActions.playingTurnId}
+          onReplayTurn={(turn) => void turnActions.playTurn(turn)}
+          onShowCard={onShowCard}
+          onOpenInterpret={onOpenInterpret}
+          onOpenOfflinePacks={onOpenOfflinePacks}
+        />
+      </section>
+
+      {!live.isActive && (
+        <SpeakScenariosStrip
+          onOpenInterpret={onOpenInterpret}
+          onOpenDualView={onOpenDualView}
+          onOpenOfflinePacks={onOpenOfflinePacks}
+        />
+      )}
+    </div>
   );
 }

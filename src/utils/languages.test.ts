@@ -3,6 +3,10 @@ import test from 'node:test';
 import {
   detectDefaultLanguageCode,
   detectDefaultLanguagePair,
+  getLanguageByCode,
+  languageLabel,
+  sanitizeVoicePreset,
+  textAttributes,
 } from './languages';
 
 test('defaults to Bengali (bn) for explicit Bengali locales (Bangladesh & West Bengal)', () => {
@@ -66,4 +70,13 @@ test('defaults to Bengali -> English when no other non-English country locale is
     sourceLang: 'bn',
     targetLang: 'en',
   });
+});
+
+test('sanitizes voice presets and resolves RTL/LTR text attributes cleanly', () => {
+  assert.equal(sanitizeVoicePreset('Kore'), 'Kore');
+  assert.equal(sanitizeVoicePreset('unknown'), 'mirror');
+  assert.equal(languageLabel(getLanguageByCode('en')), 'English');
+  assert.equal(languageLabel(getLanguageByCode('bn')), 'Bengali (বাংলা)');
+  assert.deepEqual(textAttributes('ar'), { lang: 'ar-SA', dir: 'rtl' });
+  assert.deepEqual(textAttributes('bn'), { lang: 'bn-BD', dir: 'ltr' });
 });

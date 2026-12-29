@@ -1,6 +1,5 @@
 import {
   ArrowLeftRight,
-  Download,
   FlipVertical2,
   MessageSquareWarning,
   Timer,
@@ -9,10 +8,14 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { useUiLocale } from '../contexts/UiLocaleContext';
+import type { ExportFormat } from '../utils/exportTranscript';
 import {
   languageLabel,
   TRAVEL_LANGUAGES,
   VOICE_OPTIONS,
+  type ConversationTone,
+  type PlaybackRate,
   type TravelLanguage,
   type VoicePreset,
 } from '../utils/languages';
@@ -20,6 +23,9 @@ import {
   TRANSLATION_DELAY_PRESETS,
   type TranslationDelayPreset,
 } from '../utils/speechTurnGate';
+import { ExportFormatMenu } from './ExportFormatMenu';
+import { LanguageFlag } from './OpenSourceMedia';
+import { ToneSpeedControl } from './ToneSpeedControl';
 
 interface InterpreterControlsProps {
   sourceLang: string;
@@ -28,6 +34,8 @@ interface InterpreterControlsProps {
   langB: TravelLanguage;
   voicePreset: VoicePreset;
   delayPreset: TranslationDelayPreset;
+  tone: ConversationTone;
+  playbackRate: PlaybackRate;
   faceToFace: boolean;
   offlineMode: boolean;
   effectiveOffline: boolean;
@@ -40,14 +48,20 @@ interface InterpreterControlsProps {
   onSwapLanguages: () => void;
   onChangeVoicePreset: (voice: VoicePreset) => void;
   onChangeDelayPreset: (preset: TranslationDelayPreset) => void;
+  onChangeTone: (tone: ConversationTone) => void;
+  onTogglePlaybackRate: () => void;
   onToggleFaceToFace: () => void;
   onToggleOfflineMode: () => void;
   onToggleHaptics: () => void;
   onOpenOfflinePacks: () => void;
   onOpenPartnerNotice?: () => void;
-  onExportTranscript: () => void;
+  onExportTranscript: (format: ExportFormat) => void;
+  onCopyMarkdownTranscript?: () => void;
   onRequestClear: () => void;
 }
+
+const SELECT_CLS =
+  'w-full min-h-[42px] bg-[#E5E2DB]/60 dark:bg-[#191917] border border-[#D1CEC6] dark:border-[#2A2A27] rounded-[2px] text-[13px] sm:text-sm font-medium text-[#111110] dark:text-[#F3F2EE] cursor-pointer transition-colors hover:border-[#9E9B93] dark:hover:border-[#42423D] focus:outline-none focus:ring-2 focus:ring-[#D9381E]';
 
 export function InterpreterControls({
   sourceLang,
@@ -56,6 +70,8 @@ export function InterpreterControls({
   langB,
   voicePreset,
   delayPreset,
+  tone,
+  playbackRate,
   faceToFace,
   offlineMode,
   effectiveOffline,
@@ -68,47 +84,58 @@ export function InterpreterControls({
   onSwapLanguages,
   onChangeVoicePreset,
   onChangeDelayPreset,
+  onChangeTone,
+  onTogglePlaybackRate,
   onToggleFaceToFace,
   onToggleOfflineMode,
   onToggleHaptics,
   onOpenOfflinePacks,
   onOpenPartnerNotice,
   onExportTranscript,
+  onCopyMarkdownTranscript,
   onRequestClear,
 }: InterpreterControlsProps) {
+  const { t } = useUiLocale();
+
   return (
     <section
       aria-label="Interpreter controls"
-      className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 transition-colors"
+      className="bg-[#FAFAF7] dark:bg-[#141413] border border-[#D1CEC6] dark:border-[#2A2A27] rounded-[2px] transition-colors"
     >
-      <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-[1fr_auto_1fr_170px_190px] lg:items-end lg:gap-3">
+      {/* Top Rack: Channels + Acoustic Parameters */}
+      <div className="p-4 sm:p-5 space-y-3 lg:space-y-0 lg:grid lg:grid-cols-[1fr_auto_1fr_192px_196px] lg:items-end lg:gap-3">
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2 lg:contents">
           <div className="min-w-0">
             <label
               htmlFor="source-language-select"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+              className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.14em] text-[#595751] dark:text-[#A3A19A] mb-1.5"
             >
-              Your language
+              <span>CH A · {t.interpret.yourLanguage}</span>
             </label>
-            <select
-              id="source-language-select"
-              value={sourceLang}
-              onChange={(e) => onChangeSourceLang(e.target.value)}
-              className="w-full min-h-[44px] px-2.5 sm:px-3.5 py-2 bg-slate-50 dark:bg-[#141f35] border border-slate-200 dark:border-slate-700/90 rounded-xl text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
-            >
-              {TRAVEL_LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  {languageLabel(lang)}
-                </option>
-              ))}
-            </select>
+            <div className="relative flex items-center">
+              <span className="pointer-events-none absolute start-2.5 sm:start-3 z-10 inline-flex items-center">
+                <LanguageFlag code={sourceLang} size="sm" />
+              </span>
+              <select
+                id="source-language-select"
+                value={sourceLang}
+                onChange={(e) => onChangeSourceLang(e.target.value)}
+                className={`${SELECT_CLS} ps-9 pe-2 sm:ps-10 sm:pe-3 py-2`}
+              >
+                {TRAVEL_LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {languageLabel(lang)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={onSwapLanguages}
             aria-label={`Swap ${langA.name} and ${langB.name}`}
-            className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-[#141f35] hover:bg-slate-50 dark:hover:bg-[#1c2a42] text-slate-700 dark:text-slate-200 inline-flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-[#c59633]"
+            className="min-h-[42px] min-w-[42px] px-2.5 rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#191917] hover:bg-[#ECEAE3] dark:hover:bg-[#22221F] hover:text-[#D9381E] dark:hover:text-[#F04E32] text-[#111110] dark:text-[#F3F2EE] inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#D9381E]"
           >
             <ArrowLeftRight className="w-4 h-4" />
           </button>
@@ -116,22 +143,27 @@ export function InterpreterControls({
           <div className="min-w-0">
             <label
               htmlFor="target-language-select"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+              className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.14em] text-[#595751] dark:text-[#A3A19A] mb-1.5"
             >
-              Their language
+              <span>CH B · {t.interpret.theirLanguage}</span>
             </label>
-            <select
-              id="target-language-select"
-              value={targetLang}
-              onChange={(e) => onChangeTargetLang(e.target.value)}
-              className="w-full min-h-[44px] px-2.5 sm:px-3.5 py-2 bg-slate-50 dark:bg-[#141f35] border border-slate-200 dark:border-slate-700/90 rounded-xl text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
-            >
-              {TRAVEL_LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  {languageLabel(lang)}
-                </option>
-              ))}
-            </select>
+            <div className="relative flex items-center">
+              <span className="pointer-events-none absolute start-2.5 sm:start-3 z-10 inline-flex items-center">
+                <LanguageFlag code={targetLang} size="sm" />
+              </span>
+              <select
+                id="target-language-select"
+                value={targetLang}
+                onChange={(e) => onChangeTargetLang(e.target.value)}
+                className={`${SELECT_CLS} ps-9 pe-2 sm:ps-10 sm:pe-3 py-2`}
+              >
+                {TRAVEL_LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {languageLabel(lang)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -139,15 +171,15 @@ export function InterpreterControls({
           <div className="min-w-0">
             <label
               htmlFor="voice-preset-select"
-              className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+              className="block text-[10px] font-mono uppercase tracking-[0.14em] text-[#595751] dark:text-[#A3A19A] mb-1.5"
             >
-              Voice
+              {t.interpret.voice}
             </label>
             <select
               id="voice-preset-select"
               value={voicePreset}
               onChange={(e) => onChangeVoicePreset(e.target.value as VoicePreset)}
-              className="w-full min-h-[44px] px-2.5 sm:px-3 py-2 bg-slate-50 dark:bg-[#141f35] border border-slate-200 dark:border-slate-700/90 rounded-xl text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
+              className={`${SELECT_CLS} px-2.5 sm:px-3 py-2`}
             >
               {VOICE_OPTIONS.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -160,16 +192,16 @@ export function InterpreterControls({
           <div className="min-w-0">
             <label
               htmlFor="translation-delay-select"
-              className="flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+              className="flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.14em] text-[#595751] dark:text-[#A3A19A] mb-1.5"
             >
-              <Timer className="w-3.5 h-3.5 text-[#8f6814] dark:text-[#d9ac48] shrink-0" />
-              <span className="truncate">When to translate</span>
+              <Timer className="w-3 h-3 text-[#D9381E] dark:text-[#F04E32] shrink-0" />
+              <span className="truncate">{t.interpret.whenToTranslate}</span>
             </label>
             <select
               id="translation-delay-select"
               value={delayPreset}
               onChange={(e) => onChangeDelayPreset(e.target.value as TranslationDelayPreset)}
-              className="w-full min-h-[44px] px-2.5 sm:px-3 py-2 bg-slate-50 dark:bg-[#141f35] border border-slate-200 dark:border-slate-700/90 rounded-xl text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#c59633]"
+              className={`${SELECT_CLS} px-2.5 sm:px-3 py-2`}
             >
               {TRANSLATION_DELAY_PRESETS.map((preset) => (
                 <option key={preset.id} value={preset.id}>
@@ -181,38 +213,35 @@ export function InterpreterControls({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+      {/* Lower Rail: Mode Switches, Tone/Speed Console, Session Utilities */}
+      <div className="px-4 sm:px-5 py-3 bg-[#E5E2DB]/45 dark:bg-[#111110] border-t border-[#D1CEC6] dark:border-[#2A2A27] flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onToggleFaceToFace}
             aria-pressed={faceToFace}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
+            className={`min-h-[38px] px-3 py-1.5 rounded-[2px] text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
               faceToFace
-                ? 'bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220] border-[#0b1220] dark:border-[#c59633]'
-                : 'bg-white dark:bg-[#141f35] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/90 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
+                ? 'bg-[#D9381E] dark:bg-[#F04E32] text-white border-[#D9381E] dark:border-[#F04E32]'
+                : 'bg-[#FAFAF7] dark:bg-[#191917] text-[#111110] dark:text-[#F3F2EE] border-[#D1CEC6] dark:border-[#2A2A27] hover:bg-[#ECEAE3] dark:hover:bg-[#22221F]'
             }`}
           >
             <FlipVertical2 className="w-3.5 h-3.5" />
-            <span>Dual-View</span>
+            <span>{t.interpret.dualView}</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleOfflineMode}
             aria-pressed={offlineMode}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
+            className={`min-h-[38px] px-3 py-1.5 rounded-[2px] text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
               effectiveOffline
-                ? 'bg-[#0b1220] dark:bg-[#c59633] text-white dark:text-[#0b1220] border-[#0b1220] dark:border-[#c59633]'
-                : 'bg-white dark:bg-[#141f35] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/90 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
+                ? 'bg-[#111110] dark:bg-[#F3F2EE] text-[#FAFAF7] dark:text-[#111110] border-[#111110] dark:border-[#F3F2EE]'
+                : 'bg-[#FAFAF7] dark:bg-[#191917] text-[#111110] dark:text-[#F3F2EE] border-[#D1CEC6] dark:border-[#2A2A27] hover:bg-[#ECEAE3] dark:hover:bg-[#22221F]'
             }`}
           >
-            {effectiveOffline ? (
-              <WifiOff className="w-3.5 h-3.5" />
-            ) : (
-              <Wifi className="w-3.5 h-3.5" />
-            )}
-            <span>{effectiveOffline ? 'Offline Mode' : 'Online'}</span>
+            {effectiveOffline ? <WifiOff className="w-3.5 h-3.5" /> : <Wifi className="w-3.5 h-3.5" />}
+            <span>{effectiveOffline ? t.interpret.offlineMode : t.interpret.online}</span>
           </button>
 
           <button
@@ -220,14 +249,14 @@ export function InterpreterControls({
             onClick={onToggleHaptics}
             aria-pressed={hapticsEnabled}
             data-testid="haptics-toggle-btn"
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
+            className={`min-h-[38px] px-3 py-1.5 rounded-[2px] text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
               hapticsEnabled
-                ? 'bg-amber-50 dark:bg-amber-500/15 text-[#8f6814] dark:text-[#d9ac48] border-amber-200 dark:border-amber-500/35'
-                : 'bg-white dark:bg-[#141f35] text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700/90 hover:bg-slate-50 dark:hover:bg-[#1c2a42]'
+                ? 'bg-[#FAFAF7] dark:bg-[#191917] text-[#111110] dark:text-[#F3F2EE] border-[#111110] dark:border-[#6B6A64]'
+                : 'bg-[#FAFAF7] dark:bg-[#191917] text-[#787670] dark:text-[#787670] border-[#D1CEC6] dark:border-[#2A2A27] hover:text-[#111110] dark:hover:text-[#F3F2EE]'
             }`}
           >
             <Vibrate className="w-3.5 h-3.5" />
-            <span>{hapticsEnabled ? 'Haptics On' : 'Haptics Off'}</span>
+            <span>{hapticsEnabled ? t.interpret.hapticsOn : t.interpret.hapticsOff}</span>
           </button>
 
           {onOpenPartnerNotice && (
@@ -235,10 +264,10 @@ export function InterpreterControls({
               type="button"
               onClick={onOpenPartnerNotice}
               data-testid="notify-speaker-btn"
-              className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-[#141f35] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1c2a42] transition-colors"
+              className="min-h-[38px] px-3 py-1.5 rounded-[2px] text-xs font-semibold inline-flex items-center gap-1.5 border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#191917] text-[#111110] dark:text-[#F3F2EE] hover:bg-[#ECEAE3] dark:hover:bg-[#22221F] transition-colors cursor-pointer"
             >
-              <MessageSquareWarning className="w-3.5 h-3.5 text-[#8f6814] dark:text-[#d9ac48]" />
-              <span>Notify speaker</span>
+              <MessageSquareWarning className="w-3.5 h-3.5 text-[#D9381E] dark:text-[#F04E32]" />
+              <span>{t.interpret.notifySpeaker}</span>
             </button>
           )}
 
@@ -246,36 +275,41 @@ export function InterpreterControls({
             <button
               type="button"
               onClick={onOpenOfflinePacks}
-              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium text-[#8f6814] dark:text-[#d9ac48] hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors"
+              className="min-h-[38px] px-3 py-1.5 rounded-[2px] text-xs font-semibold text-[#D9381E] dark:text-[#F04E32] hover:underline transition-colors cursor-pointer"
             >
               {hasPackForPair
                 ? `${downloadedCount} pack${downloadedCount === 1 ? '' : 's'} ready`
-                : 'Download offline packs'}
+                : t.interpret.downloadOfflinePacks}
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={turnCount === 0}
-            onClick={onExportTranscript}
-            aria-label="Export conversation transcript as text file"
-            className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-[#141f35] hover:bg-slate-50 dark:hover:bg-[#1c2a42] text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 disabled:opacity-45"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export</span>
-          </button>
-          <button
-            type="button"
-            disabled={turnCount === 0}
-            onClick={onRequestClear}
-            aria-label="Clear conversation history"
-            className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-[#141f35] hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 dark:hover:text-red-300 text-xs font-medium text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 disabled:opacity-45"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Clear</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ToneSpeedControl
+            tone={tone}
+            playbackRate={playbackRate}
+            onChangeTone={onChangeTone}
+            onTogglePlaybackRate={onTogglePlaybackRate}
+            compact
+          />
+
+          <div className="inline-flex items-stretch border border-[#D1CEC6] dark:border-[#2A2A27] rounded-[2px] divide-x divide-[#D1CEC6] dark:divide-[#2A2A27] bg-[#FAFAF7] dark:bg-[#191917]">
+            <ExportFormatMenu
+              disabled={turnCount === 0}
+              onSelectFormat={onExportTranscript}
+              onCopyMarkdown={onCopyMarkdownTranscript}
+            />
+            <button
+              type="button"
+              disabled={turnCount === 0}
+              onClick={onRequestClear}
+              aria-label="Clear conversation history"
+              className="min-h-[38px] px-3 py-1.5 hover:bg-[#FEF2F2] dark:hover:bg-[#251212] hover:text-[#B91C1C] dark:hover:text-[#FCA5A5] text-xs font-medium text-[#595751] dark:text-[#A3A19A] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{t.interpret.clearBtn}</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { fetchPronunciationGuide } from '../lib/apiClient';
 import { detectSpeakerSideFromTranscript } from '../utils/bilingualAutoDetect';
 import type { HapticCue } from '../utils/haptics';
 import {
@@ -7,7 +8,12 @@ import {
   type ConversationTurn,
   type SpeakerSide,
 } from '../utils/interpreterState';
-import type { VoicePreset } from '../utils/languages';
+import {
+  getLanguageByCode,
+  usesNonLatinScript,
+  type ConversationTone,
+  type VoicePreset,
+} from '../utils/languages';
 import type { TranslationDelayPreset } from '../utils/speechTurnGate';
 import { currentTimeLabel } from '../utils/turns';
 import { useLiveSession, type LiveSpeakerMode } from './useLiveSession';
@@ -18,6 +24,7 @@ export function useInterpreterLive(options: {
   targetLang: string;
   voicePreset: VoicePreset;
   delayPreset: TranslationDelayPreset;
+  tone?: ConversationTone;
   effectiveOffline: boolean;
   downloadedCodes: string[];
   isAuthenticated: boolean;
@@ -31,6 +38,7 @@ export function useInterpreterLive(options: {
     targetLang,
     voicePreset,
     delayPreset,
+    tone = 'polite',
     effectiveOffline,
     downloadedCodes,
     isAuthenticated,
@@ -46,6 +54,7 @@ export function useInterpreterLive(options: {
   const autoDetectedSideRef = useRef<SpeakerSide>('a');
   const autoInputBufferRef = useRef('');
   const langRef = useRef({ sourceLang, targetLang });
+  const requestedPronunciationIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     langRef.current = { sourceLang, targetLang };
@@ -71,6 +80,45 @@ export function useInterpreterLive(options: {
     [onUpdateTurns],
   );
 
+  const finalizeAndEnrichDrafts = useCallback(() => {
+    const candidates: { id: string; text: string; targetLang: string }[] = [];
+    onUpdateTurns((prev) => {
+      for (const turn of prev) {
+        if (
+          turn.isLiveDraft &&
+          !turn.pronunciation &&
+          !requestedPronunciationIdsRef.current.has(turn.id) &&
+          turn.translatedText.trim().length > 0 &&
+          usesNonLatinScript(turn.targetLang, turn.translatedText)
+        ) {
+          requestedPronunciationIdsRef.current.add(turn.id);
+          candidates.push({
+            id: turn.id,
+            text: turn.translatedText.trim(),
+            targetLang: turn.targetLang,
+          });
+        }
+      }
+      return finalizeLiveDraftTurns(prev);
+    });
+
+    if (!effectiveOffline && isAuthenticated && candidates.length > 0) {
+      for (const candidate of candidates) {
+        const langName = getLanguageByCode(candidate.targetLang).name;
+        void fetchPronunciationGuide({ text: candidate.text, langName }).then((pronunciation) => {
+          if (!pronunciation) return;
+          onUpdateTurns((prev) =>
+            prev.map((turn) =>
+              turn.id === candidate.id && !turn.pronunciation
+                ? { ...turn, pronunciation }
+                : turn,
+            ),
+          );
+        });
+      }
+    }
+  }, [effectiveOffline, isAuthenticated, onUpdateTurns]);
+
   const offlineSpeech = useOfflineSpeech({
     sourceLang,
     targetLang,
@@ -89,9 +137,9 @@ export function useInterpreterLive(options: {
       offlineSpeech.stop();
       live.stop({ announceHaptic });
       autoInputBufferRef.current = '';
-      onUpdateTurns((prev) => finalizeLiveDraftTurns(prev));
+      finalizeAndEnrichDrafts();
     },
-    [live, offlineSpeech, onUpdateTurns],
+    [finalizeAndEnrichDrafts, live, offlineSpeech],
   );
 
   const toggleLiveSpeaker = useCallback(
@@ -134,6 +182,7 @@ export function useInterpreterLive(options: {
         sourceLang: sessionSource,
         targetLang: sessionTarget,
         voicePreset,
+        tone,
         autoDetect: isAuto,
         onInputTranscript: (text) => {
           let side: SpeakerSide = mode === 'b' ? 'b' : 'a';
@@ -156,6 +205,7 @@ export function useInterpreterLive(options: {
               targetLang: pair.to,
               inputDelta: text,
               timestamp: currentTimeLabel(),
+              tone,
             }),
           );
         },
@@ -169,16 +219,17 @@ export function useInterpreterLive(options: {
               targetLang: pair.to,
               outputDelta: text,
               timestamp: currentTimeLabel(),
+              tone,
             }),
           );
         },
         onTurnComplete: () => {
           autoInputBufferRef.current = '';
-          onUpdateTurns((prev) => finalizeLiveDraftTurns(prev));
+          finalizeAndEnrichDrafts();
         },
         onEnded: () => {
           autoInputBufferRef.current = '';
-          onUpdateTurns((prev) => finalizeLiveDraftTurns(prev));
+          finalizeAndEnrichDrafts();
         },
         onIdleTimeout: () => {
           live.setErrorMessage(
@@ -191,6 +242,7 @@ export function useInterpreterLive(options: {
       activeSpeaker,
       clearAllErrors,
       effectiveOffline,
+      finalizeAndEnrichDrafts,
       isAuthenticated,
       live,
       offlineSpeech,
@@ -201,6 +253,7 @@ export function useInterpreterLive(options: {
       sourceLang,
       stopAllLive,
       targetLang,
+      tone,
       voicePreset,
     ],
   );

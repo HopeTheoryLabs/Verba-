@@ -32,8 +32,8 @@ export function PWAInstallButton({
 
   const buttonClasses =
     variant === 'header'
-      ? 'px-3 py-2 min-h-[44px] text-xs font-semibold text-slate-200 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 rounded-xl inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c59633]'
-      : 'min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#141f35] hover:bg-slate-50 dark:hover:bg-[#1c2a42] text-[#0b1220] dark:text-slate-100 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#c59633]';
+      ? 'px-3 py-2 min-h-[40px] text-xs font-medium text-[#111110] dark:text-[#F3F2EE] bg-[#FAFAF7] dark:bg-[#141413] hover:bg-[#ECEAE3] dark:hover:bg-[#1E1E1C] border border-[#D1CEC6] dark:border-[#2A2A27] rounded-[2px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9381E]'
+      : 'min-h-[44px] px-4 py-2.5 rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#141413] hover:bg-[#ECEAE3] dark:hover:bg-[#1E1E1C] text-[#111110] dark:text-[#F3F2EE] text-xs font-semibold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#D9381E]';
 
   return (
     <>
@@ -43,7 +43,7 @@ export function PWAInstallButton({
         data-testid="pwa-install-button"
         className={buttonClasses}
       >
-        <Download className="w-4 h-4 text-[#c59633]" />
+        <Download className="w-3.5 h-3.5 text-[#D9381E] dark:text-[#F04E32]" />
         <span>{variant === 'header' ? 'Install' : 'Install Verba'}</span>
       </button>
 
