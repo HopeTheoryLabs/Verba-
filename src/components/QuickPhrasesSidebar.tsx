@@ -186,7 +186,7 @@ export function QuickPhrasesSidebar({
                   {...textAttributes(phrase.sourceLang)}
                   className="text-sm font-semibold text-[#111110] dark:text-[#F3F2EE] leading-snug"
                 >
-                  <span className="font-mono text-[10px] text-[#787670] mr-2 tabular-nums">
+                  <span className="font-mono text-[10px] text-[#595751] dark:text-[#A3A19A] mr-2 tabular-nums">
                     {String(idx + 1).padStart(2, '0')}
                   </span>
                   {phrase.sourceText}
@@ -198,7 +198,7 @@ export function QuickPhrasesSidebar({
                   {phrase.translatedText}
                 </p>
                 {phrase.pronunciation && (
-                  <p className="text-[11px] font-mono text-[#787670] dark:text-[#8B8982] pl-6">
+                  <p className="text-[11px] font-mono text-[#595751] dark:text-[#A3A19A] pl-6">
                     {phrase.pronunciation}
                   </p>
                 )}

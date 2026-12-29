@@ -32,16 +32,17 @@ export function LocaleSelector() {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label={`${t.nav.switchLocaleLabel}: ${currentMeta.nativeName}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         data-testid="ui-locale-toggle-btn"
         className="min-h-[38px] px-2.5 sm:px-3 py-1.5 text-xs font-mono font-medium text-[#111110] dark:text-[#F3F2EE] hover:bg-[#E5E2DB] dark:hover:bg-[#242421] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#D9381E]"
       >
         <Globe className="w-3.5 h-3.5 text-[#595751] dark:text-[#A3A19A] shrink-0" />
+        <span className="sr-only">{t.nav.switchLocaleLabel}: {currentMeta.nativeName} (</span>
         <span>{currentMeta.shortLabel}</span>
+        <span className="sr-only">)</span>
         <ChevronDown
-          className={`w-3 h-3 text-[#787670] transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`w-3 h-3 text-[#595751] dark:text-[#A3A19A] transition-transform ${open ? 'rotate-180' : ''}`}
         />
       </button>
 
@@ -78,14 +79,14 @@ export function LocaleSelector() {
                   <span className="inline-flex items-center gap-2 min-w-0">
                     <span className="truncate">{item.nativeName}</span>
                     {item.nativeName !== item.englishName && (
-                      <span className="text-[11px] text-[#787670] dark:text-[#8E8C85]">
+                      <span className="text-[11px] text-[#595751] dark:text-[#A3A19A]">
                         {item.englishName}
                       </span>
                     )}
                   </span>
                   <span className="inline-flex items-center gap-1.5 shrink-0">
                     {item.dir === 'rtl' && (
-                      <span className="px-1 py-0.5 rounded-[1px] border border-[#D1CEC6] dark:border-[#2A2A27] font-mono text-[9px] uppercase tracking-[0.08em] text-[#787670] dark:text-[#A3A19A]">
+                      <span className="px-1 py-0.5 rounded-[1px] border border-[#D1CEC6] dark:border-[#2A2A27] font-mono text-[9px] uppercase tracking-[0.08em] text-[#595751] dark:text-[#A3A19A]">
                         RTL
                       </span>
                     )}

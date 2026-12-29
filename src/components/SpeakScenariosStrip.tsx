@@ -75,7 +75,7 @@ export function SpeakScenariosStrip({
             key={item.id}
             type="button"
             onClick={item.onClick}
-            aria-label={`${item.heading} — ${item.cta}`}
+            aria-labelledby={`scenario-card-loc-${item.id} scenario-card-body-${item.id}`}
             data-testid={`scenario-card-${item.id}`}
             className="group text-left bg-transparent hover:bg-[#EFECE6]/70 dark:hover:bg-[#1A1A18] transition-colors flex flex-col cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#D9381E]"
           >
@@ -84,28 +84,34 @@ export function SpeakScenariosStrip({
               className="w-full aspect-[16/9]"
               imgClassName="group-hover:scale-[1.03]"
             >
-              <span className="absolute bottom-2 left-3 right-3 text-[11px] font-mono text-white/90 truncate">
+              <span
+                id={`scenario-card-loc-${item.id}`}
+                className="absolute bottom-2 left-3 right-3 text-[11px] font-mono text-white/90 truncate"
+              >
                 {item.photo.location}
               </span>
             </OpenSourcePhotoFrame>
 
-            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-              <div className="space-y-1.5">
-                <span className="font-mono text-[11px] text-[#787670] block">
+            <span
+              id={`scenario-card-body-${item.id}`}
+              className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4"
+            >
+              <span className="space-y-1.5 block">
+                <span className="font-mono text-[11px] text-[#595751] dark:text-[#A3A19A] block">
                   0{idx + 1}.
                 </span>
-                <h3 className="font-display text-sm font-bold tracking-normal text-[#111110] dark:text-[#F3F2EE]">
+                <span className="font-display text-sm font-bold tracking-normal text-[#111110] dark:text-[#F3F2EE] block">
                   {item.heading}
-                </h3>
-                <p className="text-xs leading-relaxed text-[#595751] dark:text-[#A3A19A]">
+                </span>
+                <span className="text-xs leading-relaxed text-[#595751] dark:text-[#A3A19A] block">
                   {item.summary}
-                </p>
-              </div>
+                </span>
+              </span>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111110] dark:text-[#F3F2EE] group-hover:text-[#D9381E] dark:group-hover:text-[#F04E32] transition-colors">
                 <span>{item.cta}</span>
                 <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
               </span>
-            </div>
+            </span>
           </button>
         ))}
       </div>

@@ -67,14 +67,14 @@ export function LiveVoiceCard({
               <LanguageFlag code={langA.code} size="sm" />
               <span>{langA.name}</span>
             </span>
-            <span aria-hidden="true" className="text-[#787670] font-mono text-xs">
+            <span aria-hidden="true" className="text-[#595751] dark:text-[#A3A19A] font-mono text-xs">
               ↔
             </span>
             <span className="inline-flex items-center gap-1.5">
               <LanguageFlag code={langB.code} size="sm" />
               <span>{langB.name}</span>
             </span>
-            <span className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#787670] dark:text-[#A3A19A] ml-1">
+            <span className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#595751] dark:text-[#A3A19A] ml-1">
               {t.interpret.interpreterTitle}
             </span>
           </h1>

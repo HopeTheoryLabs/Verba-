@@ -356,7 +356,7 @@ export function QuickMicView(props: QuickMicViewProps) {
                   <button
                     type="button"
                     onClick={onOpenOfflinePacks}
-                    className="inline-flex items-center gap-1.5 font-semibold text-[#D9381E] dark:text-[#F04E32] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-[#C42E15] dark:text-[#FF6B4F] hover:underline cursor-pointer"
                   >
                     <WifiOff className="w-3.5 h-3.5" />
                     <span>{t.speak.openSavedPhrases}</span>

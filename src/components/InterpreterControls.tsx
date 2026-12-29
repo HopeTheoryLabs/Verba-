@@ -252,7 +252,7 @@ export function InterpreterControls({
             className={`min-h-[38px] px-3 py-1.5 rounded-[2px] text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
               hapticsEnabled
                 ? 'bg-[#FAFAF7] dark:bg-[#191917] text-[#111110] dark:text-[#F3F2EE] border-[#111110] dark:border-[#6B6A64]'
-                : 'bg-[#FAFAF7] dark:bg-[#191917] text-[#787670] dark:text-[#787670] border-[#D1CEC6] dark:border-[#2A2A27] hover:text-[#111110] dark:hover:text-[#F3F2EE]'
+                : 'bg-[#FAFAF7] dark:bg-[#191917] text-[#595751] dark:text-[#A3A19A] border-[#D1CEC6] dark:border-[#2A2A27] hover:text-[#111110] dark:hover:text-[#F3F2EE]'
             }`}
           >
             <Vibrate className="w-3.5 h-3.5" />
@@ -275,7 +275,7 @@ export function InterpreterControls({
             <button
               type="button"
               onClick={onOpenOfflinePacks}
-              className="min-h-[38px] px-3 py-1.5 rounded-[2px] text-xs font-semibold text-[#D9381E] dark:text-[#F04E32] hover:underline transition-colors cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 rounded-[2px] text-xs font-semibold text-[#C42E15] dark:text-[#FF6B4F] hover:underline transition-colors cursor-pointer"
             >
               {hasPackForPair
                 ? `${downloadedCount} pack${downloadedCount === 1 ? '' : 's'} ready`

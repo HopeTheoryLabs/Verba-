@@ -93,7 +93,6 @@ export function AudioDiagnosticMonitor({ variant = 'desktop' }: AudioDiagnosticM
         dir="ltr"
         aria-expanded={open}
         aria-controls={popoverId}
-        aria-label={`Studio audio diagnostics: latency ${latencyText}, buffer health ${diagnostics.bufferHealthPct}% (${STATUS_LABEL[diagnostics.bufferStatus]}), sample rate ${sampleRateText}`}
         data-testid={isMobile ? 'audio-diagnostic-monitor-mobile' : 'audio-diagnostic-monitor'}
         onClick={() => setOpen((prev) => !prev)}
         className={
@@ -102,6 +101,9 @@ export function AudioDiagnosticMonitor({ variant = 'desktop' }: AudioDiagnosticM
             : 'relative min-h-[38px] rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#EFECE6]/85 dark:bg-[#191917] hover:bg-[#E7E4DC] dark:hover:bg-[#22221F] inline-flex items-stretch divide-x divide-[#D1CEC6] dark:divide-[#2A2A27] font-mono tabular-nums text-[#111110] dark:text-[#F3F2EE] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9381E]'
         }
       >
+        <span className="sr-only">
+          Studio audio diagnostics ({STATUS_LABEL[diagnostics.bufferStatus]}):
+        </span>
         {diagnostics.signalActive && !isMobile && (
           <span
             aria-hidden="true"
@@ -117,7 +119,7 @@ export function AudioDiagnosticMonitor({ variant = 'desktop' }: AudioDiagnosticM
               : 'px-2.5 flex flex-col justify-center items-start leading-none'
           }
         >
-          <span className="text-[9px] tracking-[0.08em] text-[#6B6963] dark:text-[#8E8C85]">
+          <span className="text-[9px] tracking-[0.08em] text-[#595751] dark:text-[#A3A19A]">
             LAT
           </span>
           <span className={isMobile ? 'font-semibold' : 'text-[11px] font-semibold mt-0.5'}>
@@ -134,7 +136,7 @@ export function AudioDiagnosticMonitor({ variant = 'desktop' }: AudioDiagnosticM
           }
         >
           <span className="inline-flex items-center gap-1.5">
-            <span className="text-[9px] tracking-[0.08em] text-[#6B6963] dark:text-[#8E8C85]">
+            <span className="text-[9px] tracking-[0.08em] text-[#595751] dark:text-[#A3A19A]">
               BUF
             </span>
             <span className={`text-[9px] font-bold tracking-[0.06em] ${statusTone}`}>
@@ -166,7 +168,7 @@ export function AudioDiagnosticMonitor({ variant = 'desktop' }: AudioDiagnosticM
               : 'px-2.5 flex flex-col justify-center items-start leading-none'
           }
         >
-          <span className="text-[9px] tracking-[0.08em] text-[#6B6963] dark:text-[#8E8C85]">
+          <span className="text-[9px] tracking-[0.08em] text-[#595751] dark:text-[#A3A19A]">
             SR
           </span>
           <span className={isMobile ? 'font-semibold' : 'text-[11px] font-semibold mt-0.5'}>
@@ -215,13 +217,13 @@ export function AudioDiagnosticMonitor({ variant = 'desktop' }: AudioDiagnosticM
           <div className="p-3.5 space-y-3">
             <dl className="grid grid-cols-2 gap-px bg-[#D1CEC6] dark:bg-[#2A2A27] border border-[#D1CEC6] dark:border-[#2A2A27] rounded-[2px] overflow-hidden font-mono tabular-nums">
               <div className="bg-[#FAFAF7] dark:bg-[#141413] px-2.5 py-2">
-                <dt className="text-[9px] tracking-[0.06em] text-[#6B6963] dark:text-[#8E8C85]">
+                <dt className="text-[9px] tracking-[0.06em] text-[#595751] dark:text-[#A3A19A]">
                   CAPTURE RATE
                 </dt>
                 <dd className="text-xs font-semibold mt-0.5">{sampleRateText}</dd>
               </div>
               <div className="bg-[#FAFAF7] dark:bg-[#141413] px-2.5 py-2">
-                <dt className="text-[9px] tracking-[0.06em] text-[#6B6963] dark:text-[#8E8C85]">
+                <dt className="text-[9px] tracking-[0.06em] text-[#595751] dark:text-[#A3A19A]">
                   OUTPUT RATE
                 </dt>
                 <dd className="text-xs font-semibold mt-0.5">
@@ -229,7 +231,7 @@ export function AudioDiagnosticMonitor({ variant = 'desktop' }: AudioDiagnosticM
                 </dd>
               </div>
               <div className="bg-[#FAFAF7] dark:bg-[#141413] px-2.5 py-2">
-                <dt className="text-[9px] tracking-[0.06em] text-[#6B6963] dark:text-[#8E8C85]">
+                <dt className="text-[9px] tracking-[0.06em] text-[#595751] dark:text-[#A3A19A]">
                   AUDIO BASE LAT
                 </dt>
                 <dd className="text-xs font-semibold mt-0.5">
@@ -237,7 +239,7 @@ export function AudioDiagnosticMonitor({ variant = 'desktop' }: AudioDiagnosticM
                 </dd>
               </div>
               <div className="bg-[#FAFAF7] dark:bg-[#141413] px-2.5 py-2">
-                <dt className="text-[9px] tracking-[0.06em] text-[#6B6963] dark:text-[#8E8C85]">
+                <dt className="text-[9px] tracking-[0.06em] text-[#595751] dark:text-[#A3A19A]">
                   LINK RTT
                 </dt>
                 <dd className="text-xs font-semibold mt-0.5">
@@ -245,7 +247,7 @@ export function AudioDiagnosticMonitor({ variant = 'desktop' }: AudioDiagnosticM
                 </dd>
               </div>
               <div className="bg-[#FAFAF7] dark:bg-[#141413] px-2.5 py-2">
-                <dt className="text-[9px] tracking-[0.06em] text-[#6B6963] dark:text-[#8E8C85]">
+                <dt className="text-[9px] tracking-[0.06em] text-[#595751] dark:text-[#A3A19A]">
                   DSP ENGINE
                 </dt>
                 <dd className="text-xs font-semibold mt-0.5 truncate">
@@ -253,7 +255,7 @@ export function AudioDiagnosticMonitor({ variant = 'desktop' }: AudioDiagnosticM
                 </dd>
               </div>
               <div className="bg-[#FAFAF7] dark:bg-[#141413] px-2.5 py-2">
-                <dt className="text-[9px] tracking-[0.06em] text-[#6B6963] dark:text-[#8E8C85]">
+                <dt className="text-[9px] tracking-[0.06em] text-[#595751] dark:text-[#A3A19A]">
                   JITTER / QUEUE
                 </dt>
                 <dd className="text-xs font-semibold mt-0.5">
@@ -265,7 +267,7 @@ export function AudioDiagnosticMonitor({ variant = 'desktop' }: AudioDiagnosticM
             {/* Live Peak dBFS Strip */}
             <div className="rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#EFECE6]/70 dark:bg-[#191917] px-2.5 py-2">
               <div className="flex items-center justify-between gap-2 font-mono text-[10px] tabular-nums">
-                <span className="text-[#6B6963] dark:text-[#8E8C85]">PEAK BUS LEVEL</span>
+                <span className="text-[#595751] dark:text-[#A3A19A]">PEAK BUS LEVEL</span>
                 <div className="inline-flex items-center gap-2">
                   {diagnostics.clipping && (
                     <span className="px-1 py-0.5 bg-[#D9381E] text-white text-[9px] font-bold rounded-[1px]">

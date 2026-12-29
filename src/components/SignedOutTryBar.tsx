@@ -117,7 +117,7 @@ export function SignedOutTryBar({
                   {...textAttributes(phrase.targetLang)}
                   className="font-display text-sm font-semibold text-[#111110] dark:text-[#F3F2EE] leading-snug line-clamp-2"
                 >
-                  <span className="font-mono text-[10px] text-[#787670] me-1.5 tabular-nums">
+                  <span className="font-mono text-[10px] text-[#595751] dark:text-[#A3A19A] me-1.5 tabular-nums">
                     {String(idx + 1).padStart(2, '0')}
                   </span>
                   {phrase.translatedText}
@@ -175,7 +175,7 @@ export function SignedOutTryBar({
 
       {/* Footer Jump */}
       <div className="px-4 py-2 border-t border-[#D1CEC6] dark:border-[#2A2A27] bg-[#E5E2DB]/30 dark:bg-[#111110] flex items-center justify-between gap-2 text-[11px]">
-        <span className="font-mono uppercase tracking-[0.08em] text-[#787670]">
+        <span className="font-mono uppercase tracking-[0.08em] text-[#595751] dark:text-[#A3A19A]">
           {t.signedOutTry.tryPhrasesHeading}
         </span>
         <button
