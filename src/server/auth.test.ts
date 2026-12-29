@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import test from 'node:test';
-import { AuthError, createFirebaseTokenVerifier, extractBearerToken } from './auth.ts';
+import {
+  AuthError,
+  createFirebaseTokenVerifier,
+  extractBearerToken,
+  WsTicketStore,
+} from './auth.ts';
 
 const PROJECT = 'demo-project';
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -91,3 +96,22 @@ test('extractBearerToken only accepts well-formed headers', () => {
   assert.equal(extractBearerToken('Bearer a.b'), null);
   assert.equal(extractBearerToken(undefined), null);
 });
+
+test('WsTicketStore with signingSecret validates across instances and blocks replays/tampering', () => {
+  const storeA = new WsTicketStore({ ttlMs: 30_000, signingSecret: 'shared-secret-key' });
+  const storeB = new WsTicketStore({ ttlMs: 30_000, signingSecret: 'shared-secret-key' });
+  const now = 1_700_000_000_000;
+
+  const ticket = storeA.issue('uid-42', now);
+  // Second instance accepts the valid signed ticket once
+  assert.equal(storeB.consume(ticket, now + 5_000), 'uid-42');
+  // Replay on same instance is rejected
+  assert.equal(storeB.consume(ticket, now + 5_001), null);
+  // Expired ticket is rejected
+  const expired = storeA.issue('uid-42', now);
+  assert.equal(storeB.consume(expired, now + 31_000), null);
+  // Tampered ticket is rejected
+  const valid2 = storeA.issue('uid-42', now);
+  assert.equal(storeB.consume(`${valid2.slice(0, -3)}xxx`, now + 1_000), null);
+});
+

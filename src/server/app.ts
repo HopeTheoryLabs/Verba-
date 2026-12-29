@@ -37,6 +37,7 @@ export interface VerbaServerOptions {
   liveIdleTimeoutMs?: number;
   maxLiveSessionMs?: number;
   usageTickMs?: number;
+  ticketSigningSecret?: string;
 }
 
 interface AuthenticatedRequest extends Request {
@@ -66,7 +67,11 @@ export function createVerbaServer(options: VerbaServerOptions) {
   const ttsLimiter = new SlidingWindowRateLimiter({ maxRequests: 40, windowMs: 60_000 });
   const ticketLimiter = new SlidingWindowRateLimiter({ maxRequests: 15, windowMs: 60_000 });
   const ipLimiter = new SlidingWindowRateLimiter({ maxRequests: 90, windowMs: 60_000 });
-  const tickets = new WsTicketStore({ ttlMs: TICKET_TTL_MS, maxTickets: 500 });
+  const tickets = new WsTicketStore({
+    ttlMs: TICKET_TTL_MS,
+    maxTickets: 500,
+    signingSecret: options.ticketSigningSecret,
+  });
   const sessions = new ConcurrentSessionTracker({ maxPerUser: 2, maxGlobal: 50 });
   const defaultMemoryQuota = new MemoryUsageQuotaStore();
   const usageQuota =
