@@ -79,6 +79,25 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpeg,jpg,woff2}'],
+          // Editorial Wikimedia photos (~2.4 MB) load lazily on demand and are cached on first view
+          // instead of forcing every first-time mobile visitor to precache them up front.
+          globIgnores: ['**/assets/open-source/photos/**'],
+          runtimeCaching: [
+            {
+              urlPattern: /\/assets\/open-source\/photos\/.+\.(?:jpg|jpeg|webp|png)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'verba-editorial-photos',
+                expiration: {
+                  maxEntries: 24,
+                  maxAgeSeconds: 30 * 24 * 60 * 60,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+          ],
           navigateFallbackDenylist: [/^\/api\//, /^\/ws\//, /^\/healthz$/],
         },
       }),

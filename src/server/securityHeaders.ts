@@ -41,6 +41,8 @@ export function securityHeaders(options: {
   const csp = buildContentSecurityPolicy(options);
   return (req: Request, res: Response, next: NextFunction): void => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'microphone=(self), camera=(), geolocation=(), payment=()');
     // Vite's dev server injects inline scripts, so the policy applies to production only.

@@ -39,6 +39,34 @@ for (const budget of BUDGETS) {
   }
 }
 
+const DIST_DIR = path.resolve(process.cwd(), 'dist');
+const SW_PATH = path.join(DIST_DIR, 'sw.js');
+const MAX_PRECACHE_KB = 2048;
+
+if (fs.existsSync(SW_PATH)) {
+  const swSource = fs.readFileSync(SW_PATH, 'utf8');
+  const urlMatches = [...swSource.matchAll(/url:"([^"]+)"/g)].map((m) => m[1]);
+  const uniqueUrls = [...new Set(urlMatches)];
+  let totalBytes = 0;
+  for (const rel of uniqueUrls) {
+    const filePath = path.join(DIST_DIR, rel);
+    if (fs.existsSync(filePath)) {
+      totalBytes += fs.statSync(filePath).size;
+    }
+  }
+  const precacheKb = totalBytes / 1024;
+  if (precacheKb > MAX_PRECACHE_KB) {
+    console.error(
+      `FAIL  PWA precache (${uniqueUrls.length} files): ${precacheKb.toFixed(1)} KB > ${MAX_PRECACHE_KB} KB budget`,
+    );
+    failed = true;
+  } else {
+    console.log(
+      `PASS  PWA precache (${uniqueUrls.length} files): ${precacheKb.toFixed(1)} KB <= ${MAX_PRECACHE_KB} KB budget`,
+    );
+  }
+}
+
 if (failed) {
   process.exit(1);
 }

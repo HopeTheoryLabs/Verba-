@@ -71,6 +71,8 @@ export const OpenSourcePhotoFrame = memo(function OpenSourcePhotoFrame({
         <img
           src={photo.localPath}
           alt={photo.alt}
+          width={800}
+          height={450}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"

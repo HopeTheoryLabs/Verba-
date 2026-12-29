@@ -1,4 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import path from 'node:path';
 import type { Duplex } from 'node:stream';
@@ -23,6 +24,7 @@ import {
 
 const HEARTBEAT_MS = 25_000;
 const TICKET_TTL_MS = 30_000;
+const SAFE_REQUEST_ID_RE = /^[a-zA-Z0-9._-]{4,64}$/;
 
 export interface VerbaServerOptions {
   version: string;
@@ -43,6 +45,7 @@ export interface VerbaServerOptions {
 
 interface AuthenticatedRequest extends Request {
   user?: VerifiedFirebaseUser;
+  requestId?: string;
 }
 
 function rejectUpgrade(socket: Duplex, status: string): void {
@@ -55,6 +58,13 @@ export function createVerbaServer(options: VerbaServerOptions) {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  app.use((req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    const incoming = typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'].trim() : '';
+    const requestId = SAFE_REQUEST_ID_RE.test(incoming) ? incoming : randomUUID();
+    req.requestId = requestId;
+    res.setHeader('X-Request-Id', requestId);
+    next();
+  });
   app.use(
     securityHeaders({
       isProduction: options.isProduction,
@@ -242,9 +252,15 @@ export function createVerbaServer(options: VerbaServerOptions) {
       }
       try {
         const tone = parseConversationTone(body.tone);
-        res.json(await options.provider.translate({ text, sourceLang, targetLang, tone }));
+        const started = performance.now();
+        const result = await options.provider.translate({ text, sourceLang, targetLang, tone });
+        res.setHeader('Server-Timing', `gen;dur=${(performance.now() - started).toFixed(1)}`);
+        res.json(result);
       } catch (err) {
-        log.error('translate.failed', { error: describeError(err) });
+        log.error('translate.failed', {
+          requestId: (req as AuthenticatedRequest).requestId,
+          error: describeError(err),
+        });
         res.status(502).json({ error: 'Translation is unavailable right now. Please try again.' });
       }
     },
@@ -276,9 +292,15 @@ export function createVerbaServer(options: VerbaServerOptions) {
         return;
       }
       try {
-        res.json(await options.provider.pronounce({ text, langName: rawLangName }));
+        const started = performance.now();
+        const result = await options.provider.pronounce({ text, langName: rawLangName });
+        res.setHeader('Server-Timing', `gen;dur=${(performance.now() - started).toFixed(1)}`);
+        res.json(result);
       } catch (err) {
-        log.error('pronounce.failed', { error: describeError(err) });
+        log.error('pronounce.failed', {
+          requestId: (req as AuthenticatedRequest).requestId,
+          error: describeError(err),
+        });
         res.status(502).json({ error: 'Pronunciation guide is unavailable right now.' });
       }
     },
@@ -308,9 +330,15 @@ export function createVerbaServer(options: VerbaServerOptions) {
       }
       try {
         const voice = typeof body.voice === 'string' ? body.voice.trim() : undefined;
-        res.json(await options.provider.speak({ text, lang, voice }));
+        const started = performance.now();
+        const result = await options.provider.speak({ text, lang, voice });
+        res.setHeader('Server-Timing', `gen;dur=${(performance.now() - started).toFixed(1)}`);
+        res.json(result);
       } catch (err) {
-        log.error('tts.failed', { error: describeError(err) });
+        log.error('tts.failed', {
+          requestId: (req as AuthenticatedRequest).requestId,
+          error: describeError(err),
+        });
         res.status(502).json({ error: 'Voice playback is unavailable right now.' });
       }
     },
