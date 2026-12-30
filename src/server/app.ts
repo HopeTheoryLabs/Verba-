@@ -1,4 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Server } from 'node:http';
 import path from 'node:path';
@@ -114,6 +115,28 @@ export function createVerbaServer(options: VerbaServerOptions) {
     });
   };
 
+  const apiIpLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 90,
+    standardHeaders: false,
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false },
+    handler: (_req, res) => {
+      sendRateLimited(res, 60);
+    },
+  });
+
+  const adminPackLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 20,
+    standardHeaders: false,
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false },
+    handler: (_req, res) => {
+      sendRateLimited(res, 60);
+    },
+  });
+
   const limitByIp = (req: Request, res: Response, next: NextFunction): void => {
     const result = ipLimiter.check(`ip:${req.ip || req.socket.remoteAddress || 'unknown'}`);
     if (!result.allowed) {
@@ -201,7 +224,7 @@ export function createVerbaServer(options: VerbaServerOptions) {
   });
 
   // Rate limiting runs before the body is parsed, so rejected requests stay cheap.
-  app.use('/api', limitByIp, (_req, res, next) => {
+  app.use('/api', apiIpLimiter, limitByIp, (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
@@ -209,7 +232,11 @@ export function createVerbaServer(options: VerbaServerOptions) {
 
   if (options.adminPackApiKey) {
     const expectedAdminKey = options.adminPackApiKey;
-    app.post('/api/admin/packs/grant', parseBody, async (req: AuthenticatedRequest, res: Response) => {
+    app.post(
+      '/api/admin/packs/grant',
+      adminPackLimiter,
+      parseBody,
+      async (req: AuthenticatedRequest, res: Response) => {
       const headerKey =
         typeof req.headers['x-admin-api-key'] === 'string'
           ? req.headers['x-admin-api-key'].trim()
