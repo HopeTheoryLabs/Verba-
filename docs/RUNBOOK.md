@@ -132,3 +132,43 @@ node scripts/smoke.mjs "$SERVICE_URL"
    - **API restrictions**: Identity Toolkit API, Token Service API, Cloud Firestore API, Firebase App Check API, Firebase Installations API.
 2. Enable **reCAPTCHA Enterprise** in Firebase Console → **App Check** for the Web App, set `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` at build time, and set `APP_CHECK_ENFORCED=true` + `FIREBASE_PROJECT_NUMBER=<number>` on Cloud Run.
 3. Once verified in monitoring mode, enforce App Check on **Cloud Firestore** in Firebase Console.
+
+---
+
+## 7. Commercial Pilot Packs (\$10 Starter Pack · 120 Min / 60 Days)
+
+For paid hospitality & tourism pilots, run Verba on **Cloud Run** (`--timeout=3600`) with a **paid-tier `GEMINI_API_KEY`**, persistent Firestore entitlements (`usage/{uid}/entitlements/active`, client-denied in `firestore.rules`), and a high-entropy `ADMIN_PACK_API_KEY` stored in Secret Manager:
+
+```bash
+# 1. Create operator pack-grant secret and WebSocket ticket signing secret
+openssl rand -hex 32 | gcloud secrets create verba-admin-pack-key \
+  --project="$PROJECT_ID" --replication-policy="automatic" --data-file=-
+openssl rand -hex 32 | gcloud secrets create verba-ws-ticket-secret \
+  --project="$PROJECT_ID" --replication-policy="automatic" --data-file=-
+
+# 2. Deploy Cloud Run with pilot pack secrets & optional strict pack gate
+#    Set REQUIRE_PILOT_PACK=false to allow free daily preview minutes, or true for pack-only workspaces.
+gcloud run deploy "$SERVICE_NAME" \
+  --project="$PROJECT_ID" \
+  --region="us-east1" \
+  --source=. \
+  --allow-unauthenticated \
+  --timeout=3600 \
+  --concurrency=40 \
+  --min-instances=0 \
+  --max-instances=10 \
+  --memory=512Mi \
+  --cpu=1 \
+  --set-secrets="GEMINI_API_KEY=verba-gemini-api-key:latest,ADMIN_PACK_API_KEY=verba-admin-pack-key:latest,WS_TICKET_SECRET=verba-ws-ticket-secret:latest" \
+  --set-env-vars="NODE_ENV=production,DAILY_LIVE_MINUTES_LIMIT=30,REQUIRE_PILOT_PACK=false,LIVE_IDLE_TIMEOUT_MS=90000,MAX_LIVE_SESSION_MS=900000,APP_CHECK_ENFORCED=true,FIREBASE_PROJECT_NUMBER=${PROJECT_NUMBER}"
+
+# 3. Grant a hotel or tour operator their $10 Starter Pack (120 live minutes, 60-day validity)
+VERBA_URL="$SERVICE_URL" \
+ADMIN_PACK_API_KEY="$(gcloud secrets versions access latest --secret=verba-admin-pack-key --project="$PROJECT_ID")" \
+  node scripts/grant-pilot-pack.mjs "<FIREBASE_UID>" 120 60 starter_pack "Dhaka Boutique Hotel Pilot"
+```
+
+- Authenticated clients can read their live quota or pack balance at `GET /api/usage`.
+- `POST /api/admin/packs/grant` is **not mounted** unless `ADMIN_PACK_API_KEY` is explicitly configured and verified using constant-time comparison (`timingSafeEqual`).
+- Repeated grants for an unexpired pack stack remaining minutes automatically unless `"resetUsed": true` is passed.
+

@@ -5,13 +5,25 @@ import { createAppCheckVerifier } from '../src/server/appCheck.ts';
 import { createFirebaseTokenVerifier } from '../src/server/auth.ts';
 import { loadServerConfig } from '../src/server/config.ts';
 import { createGeminiProvider } from '../src/server/gemini.ts';
-import { DailyUsageLimiter, MemoryUsageQuotaStore } from '../src/server/usageQuota.ts';
+import {
+  DailyUsageLimiter,
+  FirestoreUsageQuotaStore,
+  MemoryUsageQuotaStore,
+} from '../src/server/usageQuota.ts';
 
 const config = loadServerConfig();
 
+const quotaStore = process.env.GOOGLE_OAUTH_ACCESS_TOKEN?.trim()
+  ? new FirestoreUsageQuotaStore({
+      projectId: config.firebaseProjectId,
+      databaseId: config.firestoreDatabaseId,
+    })
+  : new MemoryUsageQuotaStore();
+
 const usageQuota = new DailyUsageLimiter({
-  store: new MemoryUsageQuotaStore(),
+  store: quotaStore,
   dailyLimitMinutes: config.dailyLiveMinutesLimit,
+  requireActivePack: config.requirePilotPack,
 });
 
 const verifyAppCheck = config.appCheckEnforced
@@ -40,6 +52,7 @@ const verba = createVerbaServer({
   liveIdleTimeoutMs: config.liveIdleTimeoutMs,
   maxLiveSessionMs: config.maxLiveSessionMs,
   ticketSigningSecret,
+  adminPackApiKey: config.adminPackApiKey,
 });
 
 verba.handleErrors();

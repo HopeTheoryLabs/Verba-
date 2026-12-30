@@ -41,6 +41,8 @@ export interface ServerConfig {
   frameAncestors: string[];
   hasGeminiKey: boolean;
   dailyLiveMinutesLimit: number;
+  requirePilotPack: boolean;
+  adminPackApiKey?: string;
   liveIdleTimeoutMs: number;
   maxLiveSessionMs: number;
 }
@@ -48,6 +50,8 @@ export interface ServerConfig {
 export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const appCheckFlag = (env.APP_CHECK_ENFORCED ?? '').trim().toLowerCase();
   const appCheckEnforced = appCheckFlag === 'true' || appCheckFlag === '1';
+  const requirePackFlag = (env.REQUIRE_PILOT_PACK ?? '').trim().toLowerCase();
+  const requirePilotPack = requirePackFlag === 'true' || requirePackFlag === '1';
   const firebaseProjectNumber =
     env.FIREBASE_PROJECT_NUMBER?.trim() ||
     (typeof firebaseConfig.messagingSenderId === 'string' ? firebaseConfig.messagingSenderId : '');
@@ -70,6 +74,8 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
       30,
       'DAILY_LIVE_MINUTES_LIMIT',
     ),
+    requirePilotPack,
+    adminPackApiKey: env.ADMIN_PACK_API_KEY?.trim() || undefined,
     liveIdleTimeoutMs: parseNonNegativeInt(env.LIVE_IDLE_TIMEOUT_MS, 90_000, 'LIVE_IDLE_TIMEOUT_MS'),
     maxLiveSessionMs: parseNonNegativeInt(
       env.MAX_LIVE_SESSION_MS,

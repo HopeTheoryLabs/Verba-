@@ -33,6 +33,7 @@ async function main(): Promise<void> {
   const usageQuota = new DailyUsageLimiter({
     store: quotaStore,
     dailyLimitMinutes: config.dailyLiveMinutesLimit,
+    requireActivePack: config.requirePilotPack,
   });
 
   const verifyAppCheck = config.appCheckEnforced
@@ -54,6 +55,7 @@ async function main(): Promise<void> {
     usageQuota,
     liveIdleTimeoutMs: config.liveIdleTimeoutMs,
     maxLiveSessionMs: config.maxLiveSessionMs,
+    adminPackApiKey: config.adminPackApiKey,
   });
   const server = http.createServer(verba.app);
 

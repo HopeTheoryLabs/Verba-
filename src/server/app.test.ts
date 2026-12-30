@@ -500,5 +500,106 @@ test('POST /api/pronounce validates inputs, propagates X-Request-Id, and emits S
   assert.match(tr.headers.get('server-timing') ?? '', /^gen;dur=\d+\.\d$/);
 });
 
+test('GET /api/usage and POST /api/admin/packs/grant manage hospitality pilot packs securely', async (t) => {
+  const { base } = await startServer(t, {}, {
+    adminPackApiKey: 'super-secret-pilot-key-32chars!!',
+  });
+
+  // Unauthenticated /api/usage is rejected
+  const unauthUsage = await fetch(`${base}/api/usage`);
+  assert.equal(unauthUsage.status, 401);
+
+  // Authenticated default daily status
+  const dailyRes = await fetch(`${base}/api/usage`, {
+    headers: { Authorization: 'Bearer good.user.token' },
+  });
+  assert.equal(dailyRes.status, 200);
+  const dailyBody = (await dailyRes.json()) as {
+    allowed: boolean;
+    quotaMode: string;
+    planId: string;
+    limitMinutes: number;
+  };
+  assert.equal(dailyBody.allowed, true);
+  assert.equal(dailyBody.quotaMode, 'daily');
+  assert.equal(dailyBody.planId, 'free');
+  assert.equal(dailyBody.limitMinutes, 30);
+
+  // Wrong admin key is rejected
+  const badAdmin = await fetch(`${base}/api/admin/packs/grant`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Admin-Api-Key': 'wrong-key' },
+    body: JSON.stringify({ uid: 'user-1', minutes: 120, validDays: 60 }),
+  });
+  assert.equal(badAdmin.status, 401);
+
+  // Invalid payload rejected
+  const badBody = await fetch(`${base}/api/admin/packs/grant`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Admin-Api-Key': 'super-secret-pilot-key-32chars!!',
+    },
+    body: JSON.stringify({ uid: 'user-1', minutes: 0, validDays: 60 }),
+  });
+  assert.equal(badBody.status, 400);
+
+  // Valid $10 Starter Pack grant succeeds and reflects immediately in /api/usage & /api/ws-ticket
+  const grantRes = await fetch(`${base}/api/admin/packs/grant`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Admin-Api-Key': 'super-secret-pilot-key-32chars!!',
+    },
+    body: JSON.stringify({
+      uid: 'user-1',
+      minutes: 120,
+      validDays: 60,
+      planId: 'starter_pack',
+      note: 'Dhaka Boutique Hotel',
+    }),
+  });
+  assert.equal(grantRes.status, 200);
+  const grantBody = (await grantRes.json()) as {
+    ok: boolean;
+    quotaMode: string;
+    planId: string;
+    remainingMinutes: number;
+  };
+  assert.equal(grantBody.ok, true);
+  assert.equal(grantBody.quotaMode, 'pack');
+  assert.equal(grantBody.planId, 'starter_pack');
+  assert.equal(grantBody.remainingMinutes, 120);
+
+  const packUsage = await fetch(`${base}/api/usage`, {
+    headers: { Authorization: 'Bearer good.user.token' },
+  });
+  assert.equal(packUsage.status, 200);
+  const packUsageBody = (await packUsage.json()) as {
+    quotaMode: string;
+    planId: string;
+    remainingMinutes: number;
+    packExpiresAt: string | null;
+  };
+  assert.equal(packUsageBody.quotaMode, 'pack');
+  assert.equal(packUsageBody.planId, 'starter_pack');
+  assert.equal(packUsageBody.remainingMinutes, 120);
+  assert.ok(packUsageBody.packExpiresAt);
+
+  const ticketRes = await fetch(`${base}/api/ws-ticket`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer good.user.token' },
+  });
+  assert.equal(ticketRes.status, 200);
+  const ticketBody = (await ticketRes.json()) as {
+    quotaMode: string;
+    planId: string;
+    remainingMinutes: number;
+  };
+  assert.equal(ticketBody.quotaMode, 'pack');
+  assert.equal(ticketBody.planId, 'starter_pack');
+  assert.equal(ticketBody.remainingMinutes, 120);
+});
+
 
 

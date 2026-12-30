@@ -172,5 +172,10 @@ service cloud.firestore {
     match /usage/{userId}/days/{dayId} {
       allow read, write: if false;
     }
+
+    // Server-only commercial pilot minute-pack entitlements (never readable or writable by clients)
+    match /usage/{userId}/entitlements/{docId} {
+      allow read, write: if false;
+    }
   }
 }
