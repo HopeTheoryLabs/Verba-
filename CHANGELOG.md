@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-30
+
+This pilot release expands Verba's conversation workspace, audio diagnostics, deployment options, and usage controls.
+
 ### Added
 - **Industrial Broadcast Studio Console overhaul**: Redesigned light (`#EFECE6` / `#FAFAF7` / `#111110` / `#D9381E`) and dark (`#0B0B0A` / `#141413` / `#F3F2EE` / `#F04E32`) hardware aesthetic with engraved 48-tick acoustic transducer dial, hairline-divided console panels, bundled Wikimedia Commons photography, and local MIT SVG flags.
 - **Studio Audio Diagnostic Monitor (`AudioDiagnosticMonitor`)**: Real-time top console readout for Web Audio latency, buffer health percentage + status tier (`OK`/`STB`/`ADV`/`DEG`), and capture sample rate, plus an inspector popover with DSP engine stats, `/healthz` link RTT, peak-hold reset, live `getUserMedia` Mic Check, and silent Web Audio Test Bus calibration.
@@ -18,6 +22,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Self-hosted fonts, bundle budgets & audio/UX polish (WP 2.5, 2.8)**: Self-hosted `@fontsource` fonts (zero external Google Fonts requests/CSP), `npm run check:budgets` gzip ceilings, split audio diagnostics contexts (eliminating 24Hz full-tree re-renders), lazy-loaded secondary modals, hover-prefetched tab chunks, Screen Wake Lock (`useWakeLock`), Butterworth anti-aliased `StreamingResampler`, synchronous iOS Safari `AudioContext` unlock, Arabic RTL polish, cursor-based history pagination, and one-tap **Flip direction** correction.
 - **Observability, Firebase App Check, Privacy & Data Controls (WP 1.5–1.8)**: Turn-latency structured logging (`live.turn_latency`), opt-in PII-scrubbed frontend error reporting (`src/lib/errorReporting.ts`), `docs/RUNBOOK.md`, optional Firebase App Check JWKS enforcement (`src/server/appCheck.ts`), draft Privacy Policy & Terms modals (18+ & non-medical/legal disclaimers), one-tap localized **Notify speaker** consent card, per-turn **Delete**, **Save history** toggle, **Delete my account** flow, 365-day turn TTL, and `npm run export:phrases-csv` for native/medical offline phrase review.
 - **Supply-chain hardening (WP 2.6)**: Added `.github/CODEOWNERS`, `.github/dependabot.yml`, `.github/workflows/codeql.yml`, and pinned all GitHub Actions in `.github/workflows/*.yml` to full 40-character commit SHAs.
+- **Vercel deployment support**: Added a serverless Express entry point with API and WebSocket routing, plus deployment configuration and smoke coverage. The app can also be packaged as a production Docker image for Cloud Run.
+- **Pilot usage packs & in-app balance badge**: Added persistent Firestore-backed pilot entitlements, an operator grant flow (`POST /api/admin/packs/grant` & `scripts/grant-pilot-pack.mjs`), `GET /api/usage`, and an accessible WCAG 2.2 AA `UsageBalanceBadge` pill and popover in `TopBar` across all 5 UI locales (`EN`, `BN`, `ES`, `JA`, `AR` RTL) showing remaining minutes, low/exhausted states, and pack expiry.
+- **Production safeguards**: Added request rate limits (with isolated `/api/usage` read quota), additional security headers, request IDs, latency telemetry, and a production operations runbook.
+
+### Changed
+- Upgraded `@google/genai` to `3.12.0` and updated SHA-pinned `actions/setup-node` to `v7.2.0` in CI.
+- Refined the product, privacy, and deployment documentation, aligned the sign-out button accessible name for WCAG 2.5.3 compliance, and standardized user-facing interface copy.
 
 ## [1.3.0] — 2026-12-26
 
