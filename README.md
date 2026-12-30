@@ -55,8 +55,9 @@ Offline mode provides a local phrasebook rather than unrestricted machine transl
 
 ### Prerequisites
 
-- **Node.js 22+** (LTS)
+- **Node.js 24 LTS** recommended (`>=22` supported; CI and Docker run Node 24 LTS)
 - **npm 10+**
+- **JDK 25+** (only required to run `npm run test:rules` locally with `firebase-tools@16`)
 - A server-side **Gemini API key**
 - A **Firebase project** with Google sign-in and Firestore. `firebase-applet-config.json` points to the Hope Theory Labs project; replace it to use your own.
 
@@ -126,11 +127,11 @@ Open `http://localhost:3000` in a modern browser with microphone access enabled.
 │   ├── lib/                  # Browser side effects: live audio, speech, Firebase/App Check, error scrubbing
 │   ├── server/               # HTTP API, live sessions, auth, App Check, quotas, rate limits, Gemini
 │   └── utils/                # Pure logic: turn gate, Butterworth PCM DSP, language detection, offline phrases
-├── public/                   # Icons, theme script, microphone worklet
+├── public/                   # Icons, theme script, microphone worklet, /hospitality draft landing page
 ├── scripts/                  # Server bundling, structure/budget guards, phrase CSV export, smoke test
 ├── tests/                    # Firestore rules emulator tests and Playwright E2E/a11y suite
-├── docs/                     # Architecture, runbook, roadmap, work packages, launch checklist
-├── firestore.rules           # Who can read and write what (tested in CI)
+├── docs/                     # Architecture, deployment, hospitality review, runbook, roadmap, checklists
+├── firestore.rules           # Who can read and write what (audited 5/5, 24 emulator tests in CI)
 └── firestore.indexes.json    # Index that loading history needs
 ```
 
@@ -146,7 +147,7 @@ Supported operations links:
 - [Launch checklist](docs/LAUNCH_CHECKLIST.md) — release and launch gates
 - [CI workflow](.github/workflows/ci.yml) — automated verification and container smoke tests
 - [Vercel configuration](vercel.json) — hosting routes and security headers
-- [Dockerfile](Dockerfile) — production container build
+- [Dockerfile](Dockerfile) — production container build (`node:24-alpine`)
 
 ### Quick container deployment
 
@@ -181,6 +182,7 @@ Rate limits, WebSocket tickets, and session counts are currently held in memory.
 
 - [Deployment Guide](docs/DEPLOYMENT.md) — Docker, Vercel, Cloud Run, Firebase, verification, and rollback.
 - [Architecture Guide](docs/ARCHITECTURE.md) — Deep dive into the audio pipeline, speech pause gating, WebSocket protocol, and PWA caching.
+- [Hospitality Landing Page Review](docs/HOSPITALITY_LANDING.md) — Release checklist and contact handling for the `/hospitality` draft route.
 - [Roadmap](docs/ROADMAP.md) — What 10/10 means for Verba and the route to it.
 - [Work packages](docs/WORK_PACKAGES.md) — Steps and a pass/fail test for every roadmap item.
 - [Launch checklist](docs/LAUNCH_CHECKLIST.md) — What must be true before a release.

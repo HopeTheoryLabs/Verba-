@@ -10,15 +10,18 @@ This guide describes the supported deployment targets for **Verba by Hope Theory
 | Continuous integration | [Verba CI](https://github.com/HopeTheoryLabs/Verba-/actions/workflows/ci.yml) |
 | Issues | [GitHub Issues](https://github.com/HopeTheoryLabs/Verba-/issues) |
 | Releases | [GitHub Releases](https://github.com/HopeTheoryLabs/Verba-/releases) |
+| Live production app | [verba-htl.vercel.app](https://verba-htl.vercel.app/) |
+| Hospitality draft page | [verba-htl.vercel.app/hospitality](https://verba-htl.vercel.app/hospitality) (`noindex, nofollow` draft — see [HOSPITALITY_LANDING.md](HOSPITALITY_LANDING.md)) |
 | Operations runbook | [RUNBOOK.md](RUNBOOK.md) |
 
-The application metadata declares `https://verba-htl.vercel.app/` as its production address. At the time of this document, that hostname does not resolve, so it must be verified or replaced before public release. Do not publish the hostname as live until its health endpoint returns `200`.
+`https://verba-htl.vercel.app/` is live on Vercel (`GET /healthz` returns `200 OK` and `node scripts/smoke.mjs https://verba-htl.vercel.app` passes 9/9). For persistent multi-minute live voice WebSocket sessions without serverless timeout constraints, deploy the container to Google Cloud Run (`--timeout=3600`) as described in Section 4.
 
 ---
 
 ## 1. Deployment prerequisites
 
-- Node.js 22 or newer and npm 10 or newer
+- **Node.js 24 LTS** recommended (`>=22` supported locally; CI and Docker run Node 24 LTS) and **npm 10+**
+- **JDK 25+** (only needed to run `npm run test:rules` locally with `firebase-tools@16`)
 - A server-side Gemini API key
 - A Firebase project with Google sign-in and Firestore enabled
 - The Firebase browser configuration used by `firebase-applet-config.json`
@@ -159,6 +162,14 @@ For complete traffic, rollback, secret rotation, monitoring, and pilot procedure
 Deploy the rules and composite indexes once and after every change:
 
 ```bash
+# Release audited firestore.rules via gcloud (works for Starter Tier and standard projects)
+gcloud alpha firebase security-rules release \
+  "cloud.firestore/${FIRESTORE_DB_ID}" \
+  --source=firestore.rules \
+  --project="$PROJECT_ID" \
+  --quiet
+
+# Or deploy rules + indexes together via Firebase CLI on standard projects
 npx firebase-tools deploy \
   --only firestore \
   --project YOUR_PROJECT_ID
@@ -166,13 +177,10 @@ npx firebase-tools deploy \
 
 The [`firestore.rules`](../firestore.rules) and [`firestore.indexes.json`](../firestore.indexes.json) files must match the project identified by `firebase-applet-config.json`.
 
-Verify rules locally before deployment:
+Verify all 24 rules tests locally against the Firestore emulator before deployment (requires Node.js 24+ and JDK 25+):
 
 ```bash
-npx firebase-tools emulators:exec \
-  --only firestore \
-  --project verba-rules-test \
-  "npm run test:rules"
+npm run test:rules
 ```
 
 ---
@@ -184,7 +192,7 @@ Record the exact commit SHA, deployment URL, environment, and verification resul
 Check:
 
 1. `GET /healthz` returns `200` and `{"status":"ok",...}`.
-2. The application loads over HTTPS.
+2. The application loads over HTTPS (`/` and `/hospitality`, which serves `Cache-Control: no-cache` and `noindex, nofollow` while in draft).
 3. Google sign-in works on the production domain.
 4. Microphone access works in a supported browser.
 5. Typed translation succeeds with `GEMINI_API_KEY`.
@@ -197,8 +205,9 @@ Check:
 Example verification:
 
 ```bash
-node scripts/smoke.mjs https://YOUR_PUBLIC_DOMAIN
-curl -fsS https://YOUR_PUBLIC_DOMAIN/healthz
+node scripts/smoke.mjs https://verba-htl.vercel.app
+curl -fsS https://verba-htl.vercel.app/healthz
+curl -fsSI https://verba-htl.vercel.app/hospitality
 ```
 
 ---
