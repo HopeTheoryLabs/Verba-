@@ -87,6 +87,7 @@ export function createVerbaServer(options: VerbaServerOptions) {
   const translateLimiter = new SlidingWindowRateLimiter({ maxRequests: 30, windowMs: 60_000 });
   const ttsLimiter = new SlidingWindowRateLimiter({ maxRequests: 40, windowMs: 60_000 });
   const ticketLimiter = new SlidingWindowRateLimiter({ maxRequests: 15, windowMs: 60_000 });
+  const usageLimiter = new SlidingWindowRateLimiter({ maxRequests: 120, windowMs: 60_000 });
   const ipLimiter = new SlidingWindowRateLimiter({ maxRequests: 90, windowMs: 60_000 });
   const tickets = new WsTicketStore({
     ttlMs: TICKET_TTL_MS,
@@ -100,7 +101,14 @@ export function createVerbaServer(options: VerbaServerOptions) {
     new DailyUsageLimiter({ store: defaultMemoryQuota, dailyLimitMinutes: 30 });
 
   const pruneTimer = setInterval(() => {
-    for (const store of [translateLimiter, ttsLimiter, ticketLimiter, ipLimiter, tickets]) {
+    for (const store of [
+      translateLimiter,
+      ttsLimiter,
+      ticketLimiter,
+      usageLimiter,
+      ipLimiter,
+      tickets,
+    ]) {
       store.prune();
     }
     defaultMemoryQuota.prune();
@@ -315,7 +323,7 @@ export function createVerbaServer(options: VerbaServerOptions) {
   app.get(
     '/api/usage',
     requireAuth,
-    limitByUser(ticketLimiter),
+    limitByUser(usageLimiter),
     async (req: AuthenticatedRequest, res: Response) => {
       const uid = req.user!.uid;
       const quota = await usageQuota.check(uid);
