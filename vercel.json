@@ -44,6 +44,7 @@
     }
   ],
   "rewrites": [
+    { "source": "/hospitality", "destination": "/hospitality.html" },
     { "source": "/healthz", "destination": "/api/server" },
     { "source": "/api/(.*)", "destination": "/api/server" },
     { "source": "/ws/(.*)", "destination": "/api/server" },

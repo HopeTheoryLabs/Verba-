@@ -62,6 +62,10 @@ async function main(): Promise<void> {
   if (config.isProduction) {
     verba.serveClient(path.resolve(process.cwd(), 'dist'));
   } else {
+    verba.app.get('/hospitality', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.resolve(process.cwd(), 'public/hospitality.html'));
+    });
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true, ws: { server } },

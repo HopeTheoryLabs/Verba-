@@ -519,6 +519,10 @@ export function createVerbaServer(options: VerbaServerOptions) {
         },
       }),
     );
+    app.get('/hospitality', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distDir, 'hospitality.html'));
+    });
     app.get('/{*splat}', (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));

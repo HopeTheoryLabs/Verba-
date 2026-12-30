@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Explore Verba for routine hospitality conversations and prepare a demo enquiry.">
+    <title>Verba for hospitality | Hope Theory Labs</title>
+    <link rel="stylesheet" href="/hospitality.css">
+    <script src="/hospitality.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="header wrap">
+      <a class="wordmark" href="/" aria-label="Verba app home"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <path fill="#111110" d="M4 8h4.5v24H4z M8.5 17.75h9v4.5h-9z M11.5 5H26v4.5H11.5z M16.5 9.5H21V35h-4.5z M25.5 13.5H30V35h-4.5z M30 30.5h2.2V35H30z"/>
+        <path fill="#d9381e" d="M32.2 30.5h4.5V35h-4.5z"/>
+      </svg> Verba</a>
+      <span class="byline">by Hope Theory Labs</span>
+      <a class="header-link" href="#request">Request a demo <span aria-hidden="true">↗</span></a>
+    </header>
+    <main id="main">
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dot"></span> Hospitality · Voice interpretation</p>
+          <h1 id="hero-title">A clearer conversation starts at the front desk.</h1>
+          <p class="intro">Explore Verba, a voice interpretation aid for routine conversations with guests across languages.</p>
+          <a class="button" href="#request">Request a hospitality demo <span aria-hidden="true">↗</span></a>
+          <p class="small">For hotels, guesthouses and tour operators.</p>
+        </div>
+        <figure class="visual">
+          <figcaption><span>Conversation example</span><span>01 / 03</span></figcaption>
+          <div class="wave" aria-hidden="true">
+            <svg viewBox="0 0 480 150" preserveAspectRatio="none">
+              <path d="M0 75 H480" stroke="#595751" stroke-width="1"/>
+              <path d="M0 75 L20 75 30 68 40 83 52 59 65 94 79 47 92 106 105 36 118 115 132 23 147 123 161 35 175 104 188 49 202 96 215 58 228 88 241 66 254 81 268 70 280 76 294 75 310 75 320 66 330 85 342 57 354 96 367 48 380 104 394 39 408 111 422 51 436 98 450 63 462 83 474 73 480 75" fill="none" stroke="#f04e32" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="example"><span>Guest · sample</span><p>“What time is breakfast?”</p></div>
+          <div class="example reply"><span>Reception · sample</span><p>“Breakfast starts at seven.”</p></div>
+          <p class="figure-note">Illustration of a routine exchange. No live session is shown.</p>
+        </figure>
+      </section>
+      <section class="band">
+        <div class="wrap use-cases">
+          <div><p class="eyebrow">01 / Front desk</p><h2>Guest welcomes</h2><p>Explore a routine check-in conversation with reception staff.</p></div>
+          <div><p class="eyebrow">02 / Tours</p><h2>Tour enquiries</h2><p>Discuss a sample question about meeting points or schedules.</p></div>
+          <div><p class="eyebrow">03 / Guesthouse</p><h2>Everyday questions</h2><p>Review a simple exchange about amenities or opening hours.</p></div>
+        </div>
+      </section>
+      <section class="request wrap" id="request" aria-labelledby="request-title">
+        <div>
+          <p class="eyebrow"><span class="dot"></span> Demo enquiry</p>
+          <h2 id="request-title">Tell us what you want to explore.</h2>
+          <p>Prepare an email about your hospitality team’s needs. We can discuss a suitable demo scenario and the languages you use.</p>
+          <p class="small">Verba is a communication aid. Use a qualified interpreter for medical, legal, emergency or other high-stakes situations.</p>
+        </div>
+        <form id="demo-form">
+          <fieldset id="demo-fields" disabled>
+          <legend>Demo enquiry details</legend>
+          <label for="name">Your name</label>
+          <input id="name" name="name" required maxlength="100" autocomplete="name">
+          <label for="email">Work email</label>
+          <input id="email" name="email" type="email" required maxlength="254" autocomplete="email">
+          <label for="business">Business name</label>
+          <input id="business" name="business" required maxlength="150" autocomplete="organization">
+          <label for="type">Business type</label>
+          <select id="type" name="type" required>
+            <option value="">Choose a type</option>
+            <option>Hotel</option><option>Guesthouse</option><option>Tour operator</option><option>Other hospitality business</option>
+          </select>
+          <label for="languages">Languages or scenario <span class="optional">(optional)</span></label>
+          <textarea id="languages" name="languages" maxlength="400" rows="3" placeholder="For example, Bangla and English at reception"></textarea>
+          <p class="small">Please leave out guest records and sensitive information. This form opens an email draft for you to review and send.</p>
+          <button class="button" type="submit">Prepare email <span aria-hidden="true">↗</span></button>
+          </fieldset>
+          <p id="form-status" role="status" aria-live="polite"></p>
+          <noscript><p>JavaScript is needed for the form. To enquire, email <a href="mailto:hopetheorylabs@gmail.com?subject=Verba%20hospitality%20demo">hopetheorylabs@gmail.com</a>.</p></noscript>
+        </form>
+      </section>
+    </main>
+    <footer class="footer wrap"><span>Verba · Hope Theory Labs</span><a href="mailto:hopetheorylabs@gmail.com">hopetheorylabs@gmail.com</a></footer>
+  </body>
+</html>
