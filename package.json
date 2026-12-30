@@ -1,7 +1,7 @@
 {
   "name": "verba-by-hope-theory-labs",
   "private": true,
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Real-time hands-free multilingual voice interpreter with natural pause detection, dual-view split captions, animated audio visualizers, and offline language packs — by Hope Theory Labs.",
   "author": "Hope Theory Labs <hopetheorylabs@gmail.com>",
   "license": "Apache-2.0",

@@ -14,7 +14,6 @@
 - **Issues:** [Report an issue](https://github.com/HopeTheoryLabs/Verba-/issues)
 - **CI:** [Build and test status](https://github.com/HopeTheoryLabs/Verba-/actions/workflows/ci.yml)
 - **Deployment:** [Deployment guide](docs/DEPLOYMENT.md)
-- **Production URL:** Not currently verified. The configured `verba-htl.vercel.app` hostname does not resolve from this environment.
 
 Verba is a focused interpretation workspace for two-person conversations. It identifies the active language, translates speech in the appropriate direction, and provides audible translations, live captions, pronunciation support, configurable tone, and a face-to-face display mode.
 
@@ -24,9 +23,9 @@ The application is delivered as an installable, offline-capable PWA. It combines
 
 ## About Verba
 
-**Deployment:** [Deployment guide](docs/DEPLOYMENT.md) · [Source on GitHub](https://github.com/HopeTheoryLabs/Verba-)
+**Live app:** [Launch Verba](https://verba-htl.vercel.app/)
 
-**Production URL:** `https://verba-htl.vercel.app/` — configured in the application metadata but not currently verified as live.
+**Deployment guide:** [Deploy Verba](docs/DEPLOYMENT.md) · [Source code](https://github.com/HopeTheoryLabs/Verba-)
 
 | Capability | Details |
 | --- | --- |
@@ -35,7 +34,7 @@ The application is delivered as an installable, offline-capable PWA. It combines
 | **Echo prevention** | Temporarily suspends microphone capture while translated audio is playing. |
 | **Audio diagnostics** | Displays Web Audio latency, capture health, sample rate, network round-trip time, microphone status, and test-bus calibration. |
 | **Broadcast-level monitoring** | Provides a 32-band spectrum analyzer and peak meter with peak hold, headroom indication, and clip status. |
-| **Communication controls** | Supports polite and casual tone, phonetic guides, slow replay, saved phrases, and English/Bengali interface localization. |
+| **Communication controls** | Supports polite and casual tone, phonetic guides, slow replay, saved phrases, live balance badge, and 5 UI locales (EN, BN, ES, JA, AR RTL). |
 | **Dual-View mode** | Rotates the upper conversation panel 180° so two people seated opposite each other can read comfortably. |
 | **Typed translation** | Supports text-based interpretation for noisy environments or language that needs precise wording. |
 | **Offline phrase packs** | Includes regional medical, emergency, transit, dining, and hotel phrases for use without network access. |
