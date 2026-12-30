@@ -37,13 +37,14 @@
       ]
     },
     {
-      "source": "/(index\\.html|sw\\.js|manifest\\.webmanifest)?",
+      "source": "/(index\\.html|hospitality|hospitality\\.html|sw\\.js|manifest\\.webmanifest)?",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache" }
       ]
     }
   ],
   "rewrites": [
+    { "source": "/hospitality", "destination": "/hospitality.html" },
     { "source": "/healthz", "destination": "/api/server" },
     { "source": "/api/(.*)", "destination": "/api/server" },
     { "source": "/ws/(.*)", "destination": "/api/server" },

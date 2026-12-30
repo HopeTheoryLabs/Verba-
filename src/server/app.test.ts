@@ -45,6 +45,7 @@ async function startServer(
   const distDir = mkdtempSync(path.join(os.tmpdir(), 'verba-dist-'));
   mkdirSync(path.join(distDir, 'assets'));
   writeFileSync(path.join(distDir, 'index.html'), '<div id="root"></div>');
+  writeFileSync(path.join(distDir, 'hospitality.html'), '<h1>Hospitality demo</h1>');
   writeFileSync(path.join(distDir, 'assets', 'app-abc.js'), 'export {};');
 
   const verba = createVerbaServer({
@@ -119,6 +120,14 @@ test('serves the app at the root and for client-side routes', async (t) => {
     assert.match(await res.text(), /id="root"/);
     assert.equal(res.headers.get('cache-control'), 'no-cache', url);
   }
+});
+
+test('serves the hospitality page without falling back to the app', async (t) => {
+  const { base } = await startServer(t);
+  const response = await fetch(base + '/hospitality');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-cache');
+  assert.match(await response.text(), /Hospitality demo/);
 });
 
 test('caches hashed assets forever and never answers a missing one with HTML', async (t) => {

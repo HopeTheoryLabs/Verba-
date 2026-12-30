@@ -98,7 +98,7 @@ export default defineConfig(() => {
               },
             },
           ],
-          navigateFallbackDenylist: [/^\/api\//, /^\/ws\//, /^\/healthz$/],
+          navigateFallbackDenylist: [/^\/api\//, /^\/ws\//, /^\/healthz$/, /^\/hospitality(?:\.html)?$/],
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
