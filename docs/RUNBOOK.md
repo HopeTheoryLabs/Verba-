@@ -39,9 +39,16 @@ node scripts/smoke.mjs "$SERVICE_URL"
 
 ## 2. Firestore Rules, Composite Index & TTL Policy
 
-Deploy security rules and composite indexes via `gcloud` (or Firebase CLI if preferred for non-Starter-Tier projects), and enable Firestore TTL auto-expiry on `expiresAt` (set to 365 days on every saved conversation turn):
+Deploy the audited `firestore.rules` (currently 5/5 with 24 CI emulator tests), composite index, and 365-day TTL auto-expiry policy on `expiresAt`:
 
 ```bash
+# Release firestore.rules via gcloud (works for both Starter Tier and standard projects)
+gcloud alpha firebase security-rules release \
+  "cloud.firestore/${FIRESTORE_DB_ID}" \
+  --source=firestore.rules \
+  --project="$PROJECT_ID" \
+  --quiet
+
 # Deploy composite index for /users/{uid}/turns (ownerId ASC, createdAt DESC)
 gcloud firestore indexes composite create \
   --project="$PROJECT_ID" \
@@ -135,7 +142,7 @@ node scripts/smoke.mjs "$SERVICE_URL"
 
 ---
 
-## 7. Commercial Pilot Packs (\$10 Starter Pack · 120 Min / 60 Days)
+## 7. Commercial Pilot Packs ($10 Starter Pack · 120 Min / 60 Days)
 
 For paid hospitality & tourism pilots, run Verba on **Cloud Run** (`--timeout=3600`) with a **paid-tier `GEMINI_API_KEY`**, persistent Firestore entitlements (`usage/{uid}/entitlements/active`, client-denied in `firestore.rules`), and a high-entropy `ADMIN_PACK_API_KEY` stored in Secret Manager:
 

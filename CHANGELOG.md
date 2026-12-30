@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Hospitality demo enquiry landing page (`/hospitality`)**: Standalone responsive draft page (`public/hospitality.html`, `public/hospitality.css`, `public/hospitality.js`, `docs/HOSPITALITY_LANDING.md`) with client-side validation, keyboard focus rings, no-JavaScript `mailto:` fallback, `noindex, nofollow` draft safeguard, Express & Vercel routing with `Cache-Control: no-cache`, service-worker denylist exclusion, and Chromium + WebKit E2E coverage (`tests/e2e/hospitality.spec.ts`).
+
+### Changed
+- **5/5 Firestore security rules & emulator coverage**: Hardened `firestore.rules` with claim-safe `request.auth.token.get('email_verified', false) == true`, bounded `turns` list queries (`isValidId(userId) && request.query.limit <= 200`), and idempotent owner deletes (`resource == null || existing().ownerId == request.auth.uid`); expanded `tests/firestore.rules.test.ts` to 24 passing emulator tests and released ruleset `0311bf3d-35ca-41de-bf12-742bd2792934`.
+- **Runtime & supply-chain hardening**: Upgraded CI workflows (`.github/workflows/ci.yml`) and multi-stage `Dockerfile` to **Node 24 LTS** (plus Temurin **JDK 25** for Firestore emulator tests), upgraded `firebase-tools` to `^16.0.1`, updated `glob` / `minimatch` overrides to reach **0 `npm audit` vulnerabilities**, and added `express-rate-limit` middleware (`120 req/min`) to `/hospitality` and SPA fallback page routes.
+- **Accessibility polish**: Removed color transition on the `TopBar` sign-out button to eliminate transient contrast failures during automated WCAG checks.
+
 ## [1.4.0] — 2026-12-30
 
 This pilot release expands Verba's conversation workspace, audio diagnostics, deployment options, and usage controls.
