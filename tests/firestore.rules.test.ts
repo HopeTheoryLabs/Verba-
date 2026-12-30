@@ -383,10 +383,16 @@ describe('firestore.rules — additional collection & quota isolation invariants
     await assertFails(deleteDoc(doc(verifiedDb('uid2'), 'users', 'uid1', 'turns', 'turn_1')));
   });
 
-  it('denies client read and write to server-only /usage/{uid}/days/{day} and unknown collections', async () => {
+  it('denies client read and write to server-only /usage/{uid}/days/{day}, /usage/{uid}/entitlements/{doc}, and unknown collections', async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
       const adminDb = ctx.firestore() as unknown as Firestore;
       await setDoc(doc(adminDb, 'usage', 'uid1', 'days', '2026-12-26'), { secondsUsed: 120 });
+      await setDoc(doc(adminDb, 'usage', 'uid1', 'entitlements', 'active'), {
+        planId: 'starter_pack',
+        totalSeconds: 7200,
+        usedSeconds: 60,
+        expiresAtMs: Date.now() + 60 * 86_400_000,
+      });
     });
 
     const db = verifiedDb('uid1');
@@ -394,6 +400,12 @@ describe('firestore.rules — additional collection & quota isolation invariants
     await assertFails(getDoc(usageRef));
     await assertFails(setDoc(usageRef, { secondsUsed: 0 }));
     await assertFails(deleteDoc(usageRef));
+
+    const packRef = doc(db, 'usage', 'uid1', 'entitlements', 'active');
+    await assertFails(getDoc(packRef));
+    await assertFails(setDoc(packRef, { planId: 'starter_pack', totalSeconds: 999999, usedSeconds: 0 }));
+    await assertFails(deleteDoc(packRef));
+
     await assertFails(getDoc(doc(db, 'admin', 'config')));
     await assertFails(setDoc(doc(db, 'admin', 'config'), { open: true }));
   });

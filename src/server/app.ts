@@ -1,5 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Server } from 'node:http';
 import path from 'node:path';
 import type { Duplex } from 'node:stream';
@@ -11,7 +11,7 @@ import { runLiveSession } from './liveSession.ts';
 import { describeError, log } from './logger.ts';
 import { ConcurrentSessionTracker, SlidingWindowRateLimiter } from './rateLimit.ts';
 import { securityHeaders } from './securityHeaders.ts';
-import { DailyUsageLimiter, MemoryUsageQuotaStore } from './usageQuota.ts';
+import { DailyUsageLimiter, MemoryUsageQuotaStore, type PilotPlanId } from './usageQuota.ts';
 import {
   isAllowedOrigin,
   MAX_TRANSLATE_CHARS,
@@ -25,6 +25,14 @@ import {
 const HEARTBEAT_MS = 25_000;
 const TICKET_TTL_MS = 30_000;
 const SAFE_REQUEST_ID_RE = /^[a-zA-Z0-9._-]{4,64}$/;
+const SAFE_UID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+
+function isMatchingSecret(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || a.length === 0) return false;
+  return timingSafeEqual(a, b);
+}
 
 export interface VerbaServerOptions {
   version: string;
@@ -41,6 +49,7 @@ export interface VerbaServerOptions {
   maxLiveSessionMs?: number;
   usageTickMs?: number;
   ticketSigningSecret?: string;
+  adminPackApiKey?: string;
 }
 
 interface AuthenticatedRequest extends Request {
@@ -196,8 +205,108 @@ export function createVerbaServer(options: VerbaServerOptions) {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
-  app.use('/api', requireAppCheck);
   const parseBody = express.json({ limit: '32kb' });
+
+  if (options.adminPackApiKey) {
+    const expectedAdminKey = options.adminPackApiKey;
+    app.post('/api/admin/packs/grant', parseBody, async (req: AuthenticatedRequest, res: Response) => {
+      const headerKey =
+        typeof req.headers['x-admin-api-key'] === 'string'
+          ? req.headers['x-admin-api-key'].trim()
+          : extractBearerToken(req.headers.authorization) ?? '';
+      if (!isMatchingSecret(headerKey, expectedAdminKey)) {
+        res.status(401).json({ error: 'Unauthorized.' });
+        return;
+      }
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const uid = typeof body.uid === 'string' ? body.uid.trim() : '';
+      const minutes = Number(body.minutes);
+      const validDays = body.validDays === undefined ? 60 : Number(body.validDays);
+      const rawPlanId = typeof body.planId === 'string' ? body.planId.trim() : 'starter_pack';
+      const resetUsed = body.resetUsed === true;
+      const note = typeof body.note === 'string' ? body.note.trim().slice(0, 160) : undefined;
+
+      if (!SAFE_UID_RE.test(uid)) {
+        res.status(400).json({ error: 'A valid Firebase uid is required.' });
+        return;
+      }
+      if (!Number.isInteger(minutes) || minutes < 1 || minutes > 6000) {
+        res.status(400).json({ error: 'minutes must be an integer between 1 and 6000.' });
+        return;
+      }
+      if (!Number.isInteger(validDays) || validDays < 1 || validDays > 365) {
+        res.status(400).json({ error: 'validDays must be an integer between 1 and 365.' });
+        return;
+      }
+      if (
+        rawPlanId !== 'starter_pack' &&
+        rawPlanId !== 'hospitality_pilot' &&
+        rawPlanId !== 'custom_pack'
+      ) {
+        res.status(400).json({
+          error: 'planId must be one of starter_pack, hospitality_pilot, or custom_pack.',
+        });
+        return;
+      }
+
+      try {
+        const granted = await usageQuota.grantPack(uid, {
+          planId: rawPlanId as PilotPlanId,
+          minutes,
+          validDays,
+          resetUsed,
+          note,
+        });
+        log.info('usage.pack_granted', {
+          requestId: req.requestId,
+          planId: granted.planId,
+          limitMinutes: granted.limitMinutes,
+          remainingMinutes: granted.remainingMinutes,
+        });
+        res.json({
+          ok: true,
+          uid,
+          quotaMode: granted.quotaMode,
+          planId: granted.planId,
+          remainingMinutes: granted.remainingMinutes,
+          limitMinutes: granted.limitMinutes,
+          packExpiresAt: granted.packExpiresAt ?? null,
+        });
+      } catch (err) {
+        log.error('usage.pack_grant_failed', {
+          requestId: req.requestId,
+          error: describeError(err),
+        });
+        res.status(500).json({ error: 'Could not activate pilot pack right now.' });
+      }
+    });
+  }
+
+  app.use('/api', requireAppCheck);
+
+  app.get(
+    '/api/usage',
+    requireAuth,
+    limitByUser(ticketLimiter),
+    async (req: AuthenticatedRequest, res: Response) => {
+      const uid = req.user!.uid;
+      const quota = await usageQuota.check(uid);
+      res.json({
+        allowed: quota.allowed,
+        quotaMode: quota.quotaMode,
+        planId: quota.planId,
+        usedSeconds: quota.usedSeconds,
+        limitSeconds: quota.limitSeconds,
+        limitMinutes: quota.limitMinutes,
+        remainingSeconds: quota.remainingSeconds,
+        remainingMinutes: quota.remainingMinutes,
+        retryAfterSec: quota.retryAfterSec,
+        packExpiresAt: quota.packExpiresAt ?? null,
+        ...(quota.message ? { message: quota.message } : {}),
+      });
+    },
+  );
 
   app.post(
     '/api/ws-ticket',
@@ -213,6 +322,9 @@ export function createVerbaServer(options: VerbaServerOptions) {
           retryAfterSec: quota.retryAfterSec,
           remainingMinutes: 0,
           dailyLimitMinutes: quota.limitMinutes,
+          quotaMode: quota.quotaMode,
+          planId: quota.planId,
+          packExpiresAt: quota.packExpiresAt ?? null,
           quotaExceeded: true,
         });
         return;
@@ -222,6 +334,9 @@ export function createVerbaServer(options: VerbaServerOptions) {
         expiresInSec: TICKET_TTL_MS / 1000,
         remainingMinutes: quota.remainingMinutes,
         dailyLimitMinutes: quota.limitMinutes,
+        quotaMode: quota.quotaMode,
+        planId: quota.planId,
+        packExpiresAt: quota.packExpiresAt ?? null,
       });
     },
   );
