@@ -45,10 +45,10 @@ export function LegalModal({ doc, onClose, onSwitchDoc }: LegalModalProps) {
               id="legal-modal-title"
               className="font-display text-lg font-semibold text-[#111110] dark:text-[#F3F2EE]"
             >
-              {isPrivacy ? 'Privacy Policy (Draft)' : 'Terms of Service (Draft)'}
+              {isPrivacy ? 'Privacy Policy' : 'Terms of Service'}
             </h2>
             <p className="text-[11px] font-mono text-[#D9381E] dark:text-[#F04E32] mt-0.5">
-              Draft notice — pending legal counsel sign-off before general public launch
+              Draft review copy — legal counsel approval is pending
             </p>
           </div>
           <button

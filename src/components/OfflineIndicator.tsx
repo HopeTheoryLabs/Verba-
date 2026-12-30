@@ -22,7 +22,7 @@ export function OfflineIndicator({
         <WifiOff className="w-4 h-4 text-[#F04E32] shrink-0" />
         <span className="leading-snug">
           {downloadedCount === 0
-            ? 'You are offline. Add a language pack to keep translating.'
+            ? 'You are offline. Download a language pack to access saved phrases.'
             : `You are offline. ${downloadedCount} language ${downloadedCount === 1 ? 'pack is' : 'packs are'} ready.`}
         </span>
       </div>

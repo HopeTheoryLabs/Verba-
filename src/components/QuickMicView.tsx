@@ -335,8 +335,8 @@ export function QuickMicView(props: QuickMicViewProps) {
                   className="text-xs font-medium text-[#92400E] dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800/60 rounded-[2px] px-3.5 py-2"
                 >
                   {live.remainingMinutes === 1
-                    ? 'About 1 minute of live voice left today. Typed translation and offline packs stay available.'
-                    : `About ${live.remainingMinutes} minutes of live voice left today. Typed translation and offline packs stay available.`}
+                    ? 'Approximately 1 minute of live voice remains today. Typed translation and offline packs remain available.'
+                    : `Approximately ${live.remainingMinutes} minutes of live voice remain today. Typed translation and offline packs remain available.`}
                 </p>
               )}
 

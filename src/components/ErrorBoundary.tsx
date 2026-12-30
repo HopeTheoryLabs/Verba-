@@ -45,8 +45,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
               Something went wrong
             </h1>
             <p className="text-sm text-[#595751] dark:text-[#A3A19A] leading-relaxed break-words">
-              Verba hit an unexpected problem. Reloading usually fixes it, and your settings and
-              offline packs are kept.
+              Verba encountered an unexpected issue. Reload the application to retry; your settings
+              and downloaded offline packs will remain available.
             </p>
             <button
               type="button"

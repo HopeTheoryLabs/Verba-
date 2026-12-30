@@ -105,8 +105,8 @@ export function InterpreterBanners({
           className="px-4 py-2.5 rounded-[2px] bg-[#FEF3C7] dark:bg-[#2A2210] border border-[#D97706]/40 text-xs sm:text-sm text-[#92400E] dark:text-[#FDE68A]"
         >
           {remainingMinutes === 1
-            ? 'About 1 minute of live voice left today. Typed translation and offline packs stay available.'
-            : `About ${remainingMinutes} minutes of live voice left today. Typed translation and offline packs stay available.`}
+            ? 'Approximately 1 minute of live voice remains today. Typed translation and offline packs remain available.'
+            : `Approximately ${remainingMinutes} minutes of live voice remain today. Typed translation and offline packs remain available.`}
         </div>
       )}
 

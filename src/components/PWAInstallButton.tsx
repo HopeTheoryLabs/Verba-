@@ -49,7 +49,7 @@ export function PWAInstallButton({
 
       {showGuideModal && (
         <Dialog title="Install Verba" onClose={() => setShowGuideModal(false)}>
-          <p>Verba opens like any other app and keeps your saved language packs offline.</p>
+          <p>Install Verba for quick access and keep your downloaded language packs available offline.</p>
           <ol className="list-decimal space-y-2 pl-5 text-slate-700 dark:text-slate-200">
             {isIOS ? (
               <>

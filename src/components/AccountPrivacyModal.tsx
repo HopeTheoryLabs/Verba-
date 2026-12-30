@@ -103,12 +103,12 @@ export function AccountPrivacyModal({
           <div className="rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#E5E2DB]/35 dark:bg-[#191917] p-4 flex items-center justify-between gap-4">
             <div className="space-y-1">
               <p className="text-sm font-semibold text-[#111110] dark:text-[#F3F2EE]">
-                Save conversation history to cloud
+                Save conversation history
               </p>
               <p className="text-xs text-[#595751] dark:text-[#A3A19A] leading-relaxed">
                 {saveHistory
-                  ? 'Finished turns sync privately to your Google account and auto-expire after 365 days.'
-                  : 'Off — new translations stay on this screen only and are not written to cloud history.'}
+                  ? 'Completed turns sync privately with your Google account and expire automatically after 365 days.'
+                  : 'New translations remain on this screen only and are not added to cloud history.'}
               </p>
             </div>
             <button

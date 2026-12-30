@@ -13,7 +13,7 @@ export function UpdateNotice() {
       role="status"
       className="fixed inset-x-4 bottom-20 z-40 flex items-center justify-between gap-3 rounded-[2px] border border-[#2A2A27] bg-[#111110] px-4 py-2 text-xs text-[#F3F2EE] shadow-lg sm:left-auto sm:right-5 sm:max-w-sm md:bottom-5"
     >
-      <span>A new version of Verba is ready.</span>
+      <span>A new version of Verba is available.</span>
       <span className="flex shrink-0 gap-1">
         <button
           type="button"
