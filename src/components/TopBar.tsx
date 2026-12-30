@@ -146,7 +146,6 @@ export function TopBar({
                 type="button"
                 onClick={onSignOut}
                 title={`Signed in as ${user.email || user.displayName || 'Google user'} — ${t.nav.signOut}`}
-                aria-label={`${user.displayName?.split(' ')[0] || t.nav.account} — ${t.nav.signOut}`}
                 data-testid="auth-signout-btn"
                 className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#191917] hover:bg-[#E5E2DB] dark:hover:bg-[#242421] text-[#111110] dark:text-[#F3F2EE] text-xs font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9381E]"
               >
@@ -159,6 +158,7 @@ export function TopBar({
                 <span className="hidden sm:inline max-w-[100px] truncate">
                   {user.displayName?.split(' ')[0] || t.nav.account}
                 </span>
+                <span className="sr-only"> {t.nav.signOut}</span>
                 <LogOut aria-hidden="true" className="w-3.5 h-3.5 text-[#595751] dark:text-[#A3A19A]" />
               </button>
             ) : (
