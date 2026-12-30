@@ -17,6 +17,7 @@ import { FavoritesProvider } from './contexts/FavoritesContext';
 import { UiLocaleProvider, useUiLocale } from './contexts/UiLocaleContext';
 import { useCloudAccount } from './hooks/useCloudAccount';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { useUsageBalance } from './hooks/useUsageBalance';
 import type { CloudUserPreferences } from './lib/historyStore';
 import { HAPTICS_STORAGE_KEY } from './utils/haptics';
 import { swapLanguagePair, type ConversationTurn } from './utils/interpreterState';
@@ -197,6 +198,11 @@ function VerbaApp() {
     onPreferencesLoaded: applyCloudPreferences,
   });
   const { user, authReady, signingIn, accountError } = account;
+  const usage = useUsageBalance({
+    userId: user?.uid ?? null,
+    isOnline: deviceOnline && !offlineMode,
+    activitySignal: turns.length,
+  });
 
   useEffect(() => {
     try {
@@ -307,6 +313,9 @@ function VerbaApp() {
         signingIn={signingIn}
         onSignIn={() => void account.signIn()}
         onSignOut={() => void account.signOut()}
+        usageBalance={usage.balance}
+        usageRefreshing={usage.refreshing}
+        onRefreshUsage={() => void usage.refresh()}
       />
 
       <main

@@ -1,11 +1,13 @@
 import { Languages, LogIn, LogOut, Mic, Moon, Sun, WifiOff } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { useUiLocale } from '../contexts/UiLocaleContext';
+import type { UsageBalance } from '../lib/apiClient';
 import type { ThemeMode } from '../utils/theme';
 import { HtlMonogram } from './BrandMark';
 import { AudioDiagnosticMonitor } from './AudioDiagnosticMonitor';
 import { LocaleSelector } from './LocaleSelector';
 import { PWAInstallButton } from './PWAInstallButton';
+import { UsageBalanceBadge } from './UsageBalanceBadge';
 
 export type AppTab = 'speak' | 'interpret' | 'offline';
 
@@ -21,6 +23,9 @@ interface TopBarProps {
   signingIn: boolean;
   onSignIn: () => void;
   onSignOut: () => void;
+  usageBalance?: UsageBalance | null;
+  usageRefreshing?: boolean;
+  onRefreshUsage?: () => void;
 }
 
 export function TopBar({
@@ -35,6 +40,9 @@ export function TopBar({
   signingIn,
   onSignIn,
   onSignOut,
+  usageBalance = null,
+  usageRefreshing = false,
+  onRefreshUsage,
 }: TopBarProps) {
   const { t } = useUiLocale();
   const isDark = theme === 'dark';
@@ -124,23 +132,34 @@ export function TopBar({
             </button>
           </div>
 
+          {authReady && user && usageBalance && (
+            <UsageBalanceBadge
+              balance={usageBalance}
+              refreshing={usageRefreshing}
+              onRefresh={() => onRefreshUsage?.()}
+            />
+          )}
+
           {authReady && (
             user ? (
               <button
                 type="button"
                 onClick={onSignOut}
                 title={`Signed in as ${user.email || user.displayName || 'Google user'} — ${t.nav.signOut}`}
-                aria-label={t.nav.signOut}
                 data-testid="auth-signout-btn"
                 className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-[2px] border border-[#D1CEC6] dark:border-[#2A2A27] bg-[#FAFAF7] dark:bg-[#191917] hover:bg-[#E5E2DB] dark:hover:bg-[#242421] text-[#111110] dark:text-[#F3F2EE] text-xs font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9381E]"
               >
-                <span className="w-5 h-5 rounded-[2px] bg-[#111110] dark:bg-[#F3F2EE] text-[#FAFAF7] dark:text-[#111110] text-[11px] font-mono font-bold inline-flex items-center justify-center shrink-0">
+                <span
+                  aria-hidden="true"
+                  className="w-5 h-5 rounded-[2px] bg-[#111110] dark:bg-[#F3F2EE] text-[#FAFAF7] dark:text-[#111110] text-[11px] font-mono font-bold inline-flex items-center justify-center shrink-0"
+                >
                   {userInitial}
                 </span>
                 <span className="hidden sm:inline max-w-[100px] truncate">
                   {user.displayName?.split(' ')[0] || t.nav.account}
                 </span>
-                <LogOut className="w-3.5 h-3.5 text-[#595751] dark:text-[#A3A19A]" />
+                <span className="sr-only"> {t.nav.signOut}</span>
+                <LogOut aria-hidden="true" className="w-3.5 h-3.5 text-[#595751] dark:text-[#A3A19A]" />
               </button>
             ) : (
               <button

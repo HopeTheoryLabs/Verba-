@@ -165,11 +165,25 @@ async function signIn(page: Page): Promise<void> {
 }
 
 test.describe('Verba core E2E journeys', () => {
-  test('1. Sign in unlocks authenticated controls', async ({ page }) => {
+  test('1. Sign in unlocks authenticated controls and displays live-voice balance badge', async ({
+    page,
+  }) => {
     await page.goto('/');
     await expect(page.getByTestId('auth-signin-btn')).toBeVisible();
+    await expect(page.getByTestId('usage-balance-badge')).toHaveCount(0);
     await signIn(page);
     await expect(page.getByTestId('auth-signout-btn')).toContainText(/Verba|Account/);
+
+    const badge = page.getByTestId('usage-balance-badge');
+    await expect(badge).toBeVisible();
+    await expect(badge).toContainText(/Daily/i);
+    await expect(badge).toContainText(/\d+m/);
+    await badge.click();
+    const popover = page.getByTestId('usage-balance-popover');
+    await expect(popover).toBeVisible();
+    await expect(popover).toContainText(/min left/i);
+    await page.keyboard.press('Escape');
+    await expect(popover).toBeHidden();
   });
 
   test('2. Live voice turn streams audio over WebSocket and renders translated caption', async ({
@@ -465,6 +479,20 @@ test.describe('Accessibility (WCAG 2.2 AA via axe-core)', () => {
           )}`,
         ).toEqual([]);
       }
+
+      // Also verify signed-in TopBar + UsageBalanceBadge popover meets WCAG 2.2 AA
+      await signIn(page);
+      const badge = page.getByTestId('usage-balance-badge');
+      await expect(badge).toBeVisible();
+      await badge.click();
+      await expect(page.getByTestId('usage-balance-popover')).toBeVisible();
+      const signedInResults = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      const signedInViolations = signedInResults.violations.filter(
+        (v) => v.impact === 'critical' || v.impact === 'serious',
+      );
+      expect(signedInViolations).toEqual([]);
     });
   }
 });
