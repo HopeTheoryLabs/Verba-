@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { rateLimit } from 'express-rate-limit';
 import http from 'node:http';
 import path from 'node:path';
 import { version } from './package.json';
@@ -62,7 +63,14 @@ async function main(): Promise<void> {
   if (config.isProduction) {
     verba.serveClient(path.resolve(process.cwd(), 'dist'));
   } else {
-    verba.app.get('/hospitality', (_req, res) => {
+    const devPageLimiter = rateLimit({
+      windowMs: 60_000,
+      limit: 120,
+      standardHeaders: false,
+      legacyHeaders: false,
+      validate: { xForwardedForHeader: false },
+    });
+    verba.app.get('/hospitality', devPageLimiter, (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.resolve(process.cwd(), 'public/hospitality.html'));
     });

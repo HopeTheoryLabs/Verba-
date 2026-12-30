@@ -37,7 +37,7 @@
       ]
     },
     {
-      "source": "/(index\\.html|sw\\.js|manifest\\.webmanifest)?",
+      "source": "/(index\\.html|hospitality|hospitality\\.html|sw\\.js|manifest\\.webmanifest)?",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache" }
       ]

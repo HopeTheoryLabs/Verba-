@@ -145,6 +145,14 @@ export function createVerbaServer(options: VerbaServerOptions) {
     },
   });
 
+  const pageLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 120,
+    standardHeaders: false,
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false },
+  });
+
   const limitByIp = (req: Request, res: Response, next: NextFunction): void => {
     const result = ipLimiter.check(`ip:${req.ip || req.socket.remoteAddress || 'unknown'}`);
     if (!result.allowed) {
@@ -513,17 +521,17 @@ export function createVerbaServer(options: VerbaServerOptions) {
         maxAge: '1h',
         index: false,
         setHeaders(res, filePath) {
-          if (/(?:sw\.js|manifest\.webmanifest|index\.html)$/.test(filePath)) {
+          if (/(?:sw\.js|manifest\.webmanifest|index\.html|hospitality\.html)$/.test(filePath)) {
             res.setHeader('Cache-Control', 'no-cache');
           }
         },
       }),
     );
-    app.get('/hospitality', (_req, res) => {
+    app.get('/hospitality', pageLimiter, (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'hospitality.html'));
     });
-    app.get('/{*splat}', (_req, res) => {
+    app.get('/{*splat}', pageLimiter, (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
     });
