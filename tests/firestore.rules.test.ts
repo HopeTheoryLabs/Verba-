@@ -441,5 +441,42 @@ describe('firestore.rules — additional collection & quota isolation invariants
       setDoc(doc(db, 'users', 'uid1', 'turns', 'turn_ttl_str'), validTurn('uid1', { expiresAt: '2030-01-01' })),
     );
   });
+
+  it('denies writes cleanly when auth token omits email_verified claim', async () => {
+    const missingClaimDb = testEnv
+      .authenticatedContext('uid1', { email: 'uid1@example.com' })
+      .firestore() as unknown as Firestore;
+    await assertFails(setDoc(doc(missingClaimDb, 'users', 'uid1'), validPrefs('uid1')));
+    await assertFails(
+      setDoc(doc(missingClaimDb, 'users', 'uid1', 'turns', 'turn_no_claim'), validTurn('uid1')),
+    );
+  });
+
+  it('allows idempotent delete of a non-existent turn by its verified owner, while denying cross-user delete', async () => {
+    await assertSucceeds(
+      deleteDoc(doc(verifiedDb('uid1'), 'users', 'uid1', 'turns', 'turn_already_deleted')),
+    );
+    await assertFails(
+      deleteDoc(doc(verifiedDb('uid2'), 'users', 'uid1', 'turns', 'turn_already_deleted')),
+    );
+  });
+
+  it('enforces request.query.limit <= 200 on owner turns list queries', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const adminDb = ctx.firestore() as unknown as Firestore;
+      await setDoc(doc(adminDb, 'users', 'uid1', 'turns', 'turn_1'), validTurn('uid1'));
+    });
+
+    const db = verifiedDb('uid1');
+    await assertSucceeds(
+      getDocs(query(collection(db, 'users', 'uid1', 'turns'), where('ownerId', '==', 'uid1'), limit(200))),
+    );
+    await assertFails(
+      getDocs(query(collection(db, 'users', 'uid1', 'turns'), where('ownerId', '==', 'uid1'), limit(201))),
+    );
+    await assertFails(
+      getDocs(query(collection(db, 'users', 'uid1', 'turns'), where('ownerId', '==', 'uid1'))),
+    );
+  });
 });
 

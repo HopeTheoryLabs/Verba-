@@ -13,7 +13,7 @@ service cloud.firestore {
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() && request.auth.token.get('email_verified', false) == true;
     }
 
     function isOwner(userId) {
@@ -156,6 +156,8 @@ service cloud.firestore {
           && isValidId(turnId)
           && (resource == null || existing().ownerId == request.auth.uid);
         allow list: if isOwner(userId)
+          && isValidId(userId)
+          && request.query.limit <= 200
           && existing().ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId)
           && isValidId(userId)
@@ -165,7 +167,7 @@ service cloud.firestore {
         allow delete: if isVerifiedOwner(userId)
           && isValidId(userId)
           && isValidId(turnId)
-          && existing().ownerId == request.auth.uid;
+          && (resource == null || existing().ownerId == request.auth.uid);
       }
     }
     // Server-only daily live-minute usage records (never readable or writable by clients)
