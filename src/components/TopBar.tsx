@@ -1,11 +1,13 @@
 import { Languages, LogIn, LogOut, Mic, Moon, Sun, WifiOff } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { useUiLocale } from '../contexts/UiLocaleContext';
+import type { UsageBalance } from '../lib/apiClient';
 import type { ThemeMode } from '../utils/theme';
 import { HtlMonogram } from './BrandMark';
 import { AudioDiagnosticMonitor } from './AudioDiagnosticMonitor';
 import { LocaleSelector } from './LocaleSelector';
 import { PWAInstallButton } from './PWAInstallButton';
+import { UsageBalanceBadge } from './UsageBalanceBadge';
 
 export type AppTab = 'speak' | 'interpret' | 'offline';
 
@@ -21,6 +23,9 @@ interface TopBarProps {
   signingIn: boolean;
   onSignIn: () => void;
   onSignOut: () => void;
+  usageBalance?: UsageBalance | null;
+  usageRefreshing?: boolean;
+  onRefreshUsage?: () => void;
 }
 
 export function TopBar({
@@ -35,6 +40,9 @@ export function TopBar({
   signingIn,
   onSignIn,
   onSignOut,
+  usageBalance = null,
+  usageRefreshing = false,
+  onRefreshUsage,
 }: TopBarProps) {
   const { t } = useUiLocale();
   const isDark = theme === 'dark';
@@ -123,6 +131,14 @@ export function TopBar({
               <span className="hidden sm:inline">{isDark ? t.nav.light : t.nav.dark}</span>
             </button>
           </div>
+
+          {authReady && user && usageBalance && (
+            <UsageBalanceBadge
+              balance={usageBalance}
+              refreshing={usageRefreshing}
+              onRefresh={() => onRefreshUsage?.()}
+            />
+          )}
 
           {authReady && (
             user ? (

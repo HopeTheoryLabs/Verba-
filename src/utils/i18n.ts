@@ -240,6 +240,18 @@ export interface UiStrings {
     tryPhrasesHeading: string;
     browseOffline: string;
   };
+  usage: {
+    starterPack: string;
+    pilotPack: string;
+    minutePack: string;
+    dailyQuota: string;
+    minutesShort: string;
+    minutesLeft: string;
+    expiresOn: string;
+    resetsDailyUtc: string;
+    exhaustedLabel: string;
+    refreshUsage: string;
+  };
   footer: {
     privacy: string;
     terms: string;
@@ -446,6 +458,18 @@ const EN_STRINGS: UiStrings = {
     tryPhrasesHeading: 'Instant offline phrases',
     browseOffline: 'Browse all packs',
   },
+  usage: {
+    starterPack: 'Starter Pack',
+    pilotPack: 'Pilot Pack',
+    minutePack: 'Minute Pack',
+    dailyQuota: 'Daily',
+    minutesShort: 'm',
+    minutesLeft: 'min left',
+    expiresOn: 'Expires',
+    resetsDailyUtc: 'Resets 00:00 UTC',
+    exhaustedLabel: '0 min left',
+    refreshUsage: 'Refresh balance',
+  },
   footer: {
     privacy: 'Privacy',
     terms: 'Terms',
@@ -651,6 +675,18 @@ const BN_STRINGS: UiStrings = {
     stopTestBus: 'সিগন্যাল থামান',
     tryPhrasesHeading: 'তাৎক্ষণিক অফলাইন বাক্য',
     browseOffline: 'সব প্যাক দেখুন',
+  },
+  usage: {
+    starterPack: 'স্টার্টার প্যাক',
+    pilotPack: 'পাইলট প্যাক',
+    minutePack: 'মিনিট প্যাক',
+    dailyQuota: 'দৈনিক',
+    minutesShort: 'মি',
+    minutesLeft: 'মিনিট বাকি',
+    expiresOn: 'মেয়াদ',
+    resetsDailyUtc: 'রিসেট ০০:০০ UTC',
+    exhaustedLabel: '০ মিনিট বাকি',
+    refreshUsage: 'রিফ্রেশ করুন',
   },
   footer: {
     privacy: 'গোপনীয়তা',
