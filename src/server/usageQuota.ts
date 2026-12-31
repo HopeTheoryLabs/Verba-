@@ -1,3 +1,4 @@
+import { createGcpAccessTokenResolver } from './gcpAuth.ts';
 import { describeError, log } from './logger.ts';
 
 export type PilotPlanId = 'starter_pack' | 'hospitality_pilot' | 'custom_pack';
@@ -167,37 +168,13 @@ interface FirestoreUsageStoreOptions {
   databaseId?: string;
   getAccessToken?: () => Promise<string | null>;
   fetchFn?: typeof fetch;
+  env?: NodeJS.ProcessEnv;
 }
 
 interface FirestoreValue {
   stringValue?: string;
   integerValue?: string;
   doubleValue?: number;
-}
-
-const METADATA_TOKEN_URL =
-  'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token';
-
-async function fetchMetadataAccessToken(fetchFn: typeof fetch): Promise<string | null> {
-  if (process.env.GOOGLE_OAUTH_ACCESS_TOKEN?.trim()) {
-    return process.env.GOOGLE_OAUTH_ACCESS_TOKEN.trim();
-  }
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 1500);
-  timeout.unref();
-  try {
-    const res = await fetchFn(METADATA_TOKEN_URL, {
-      headers: { 'Metadata-Flavor': 'Google' },
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { access_token?: string };
-    return typeof data.access_token === 'string' && data.access_token ? data.access_token : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timeout);
-  }
 }
 
 function encodeDocSegment(value: string): string {
@@ -238,16 +215,20 @@ export class FirestoreUsageQuotaStore implements UsageQuotaStore {
   private readonly projectId: string;
   private readonly databaseId: string;
   private readonly fetchFn: typeof fetch;
-  private readonly customTokenProvider?: () => Promise<string | null>;
+  private readonly tokenResolver: () => Promise<string | null>;
   private readonly fallback = new MemoryUsageQuotaStore();
-  private cachedToken: { token: string; expiresAt: number } | null = null;
   private warnedUnavailable = false;
 
   constructor(options: FirestoreUsageStoreOptions) {
     this.projectId = options.projectId;
     this.databaseId = options.databaseId?.trim() || '(default)';
     this.fetchFn = options.fetchFn ?? fetch;
-    this.customTokenProvider = options.getAccessToken;
+    this.tokenResolver =
+      options.getAccessToken ??
+      createGcpAccessTokenResolver({
+        fetchFn: this.fetchFn,
+        env: options.env,
+      });
   }
 
   private documentPath(uid: string, dayKey: string): string {
@@ -262,17 +243,7 @@ export class FirestoreUsageQuotaStore implements UsageQuotaStore {
   }
 
   private async resolveToken(): Promise<string | null> {
-    if (this.customTokenProvider) {
-      return this.customTokenProvider();
-    }
-    if (this.cachedToken && Date.now() < this.cachedToken.expiresAt) {
-      return this.cachedToken.token;
-    }
-    const token = await fetchMetadataAccessToken(this.fetchFn);
-    if (token) {
-      this.cachedToken = { token, expiresAt: Date.now() + 4 * 60_000 };
-    }
-    return token;
+    return this.tokenResolver();
   }
 
   private warnFallback(err: unknown): void {
