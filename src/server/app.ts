@@ -529,11 +529,11 @@ export function createVerbaServer(options: VerbaServerOptions) {
     );
     app.get('/hospitality', pageLimiter, (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(path.join(distDir, 'hospitality.html'));
+      res.sendFile('hospitality.html', { root: distDir });
     });
     app.get('/{*splat}', pageLimiter, (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(path.join(distDir, 'index.html'));
+      res.sendFile('index.html', { root: distDir });
     });
   };
 

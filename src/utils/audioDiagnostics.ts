@@ -240,17 +240,14 @@ export function extractWaveformSamples(
  */
 export function evaluateBufferHealth(params: {
   isLive: boolean;
-  effectiveOffline?: boolean;
   jitterMs: number;
   droppedFrames: number;
   queuedChunks: number;
   reconnectAttempts: number;
 }): { percent: number; status: BufferHealthStatus } {
-  const { isLive, effectiveOffline = false, jitterMs, droppedFrames, queuedChunks, reconnectAttempts } =
-    params;
+  const { isLive, jitterMs, droppedFrames, queuedChunks, reconnectAttempts } = params;
 
   if (!isLive) {
-    if (effectiveOffline) return { percent: 100, status: 'standby' };
     return { percent: 100, status: 'standby' };
   }
 

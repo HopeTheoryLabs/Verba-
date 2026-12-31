@@ -8,7 +8,12 @@
 
 ## 1. High-Level System Overview
 
-Verba uses a thin, stateful-per-session Express + WebSocket backend (`server.ts` / `api/server.ts`) paired with a Vite/React 19 PWA client (`src/`). All AI model credentials remain strictly on the server.
+Verba uses a thin, stateful-per-session Express + WebSocket backend paired with a Vite/React 19 PWA client (`src/`). Two deployment entrypoints share a single bootstrap (`src/server/bootstrap.ts`) so security and quota settings cannot drift:
+
+- `server.ts` — Docker / Google Cloud Run runtime (`dist-server/server.js`)
+- `api/server.ts` — Vercel Fluid Compute serverless runtime (requires `WS_TICKET_SECRET >= 32` chars and persists quotas via `FirestoreUsageQuotaStore` + `src/server/gcpAuth.ts`)
+
+All AI model credentials remain strictly on the server.
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -157,7 +162,7 @@ The service worker precaches the app shell and self-hosted `@fontsource` fonts (
 | --- | --- | --- |
 | Unit | `src/utils/*.test.ts` | Turn gate, language detection, offline safety, Butterworth audio DSP, usage badges |
 | Lifecycle | `src/lib/*.test.ts` | Microphone and reconnect behavior with a fake socket and audio |
-| Integration | `src/server/*.test.ts` | Real HTTP and WebSocket server with a fake Gemini, token/App Check verification, quotas & pilot packs |
+| Integration | `src/server/*.test.ts` | Real HTTP and WebSocket server with a fake Gemini, token/App Check verification, quotas & pilot packs, bootstrap guards, GCP auth JWT minting/caching |
 | Firestore rules | `tests/firestore.rules.test.ts` | 24 automated emulator tests covering all 12 cases in `security_spec.md`, pagination, TTL & quota isolation |
 | Browser E2E & a11y | `tests/e2e/*.spec.ts` | 26 Chromium & WebKit Playwright tests covering core journeys, `/hospitality`, and zero-violation WCAG 2.2 AA axe-core scans |
 | Guards & Smoke | `scripts/check-*.mjs`, `scripts/smoke.mjs` | Component size (`<= 400` LOC), gzip bundle/PWA budgets, and 9/9 production & container smoke checks |

@@ -140,7 +140,9 @@ export function useCloudAccount(options: {
       if (!uid) return;
       loadHistoryStore()
         .then((store) => store.saveUserPreferences(uid, preferences))
-        .catch(() => undefined); // Also kept in localStorage.
+        .catch((err) => {
+          console.warn('Cloud preference sync failed; kept locally.', err);
+        });
     },
     [uid],
   );

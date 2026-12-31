@@ -179,3 +179,25 @@ ADMIN_PACK_API_KEY="$(gcloud secrets versions access latest --secret=verba-admin
 - `POST /api/admin/packs/grant` is **not mounted** unless `ADMIN_PACK_API_KEY` is explicitly configured and verified using constant-time comparison (`timingSafeEqual`).
 - Repeated grants for an unexpired pack stack remaining minutes automatically unless `"resetUsed": true` is passed.
 
+---
+
+## 8. Vercel Deployment (`api/server.ts`)
+
+Both `server.ts` (Cloud Run/Docker) and `api/server.ts` (Vercel Fluid Compute) use the shared runtime bootstrap in `src/server/bootstrap.ts`.
+
+### Required Vercel Environment Variables
+Set these in **Vercel Project → Settings → Environment Variables** (Production & Preview) before deploying:
+
+| Variable | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | Server-side Gemini API key (never exposed to browser, never used to sign WS tickets) |
+| `WS_TICKET_SECRET` | **Required.** Random secret (`>= 32` chars, e.g. `openssl rand -hex 32`) used to sign WebSocket tickets across instances. Startup fails closed if missing or too short. |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` *(or `FIREBASE_SERVICE_ACCOUNT_JSON`)* | Service account JSON (`client_email`, `private_key`) enabling `FirestoreUsageQuotaStore` on Vercel so daily/pack quotas persist across instances and cold starts. |
+| `APP_CHECK_ENFORCED` | Set to `true` once Firebase App Check (reCAPTCHA Enterprise) is configured alongside `FIREBASE_PROJECT_NUMBER` and `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`. |
+| `DAILY_LIVE_MINUTES_LIMIT` | Per-user daily live minutes cap (default `30`). |
+
+### Vercel Rollback
+1. Open **Vercel Project → Deployments**.
+2. Select the previous known-good Production deployment and click **Promote to Production** (instant edge rollback).
+3. Verify health and endpoints with `node scripts/smoke.mjs https://<your-verba-domain>`.
+

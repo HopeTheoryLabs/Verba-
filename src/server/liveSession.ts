@@ -158,6 +158,7 @@ export async function runLiveSession(options: {
     onReleased();
   };
 
+  const idleSeconds = Math.max(1, Math.round(idleTimeoutMs / 1000));
   const resetIdleTimer = () => {
     if (ended || idleTimeoutMs <= 0) return;
     if (idleTimer !== null) clearTimeout(idleTimer);
@@ -165,7 +166,7 @@ export async function runLiveSession(options: {
       if (ended) return;
       sendJson(clientWs, {
         type: 'idleTimeout',
-        message: 'Paused automatically after 90 seconds of silence.',
+        message: `Paused automatically after ${idleSeconds} seconds of silence.`,
       });
       end(1000, 'Idle timeout', 'idle_timeout');
     }, idleTimeoutMs);
